@@ -355,7 +355,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
             if (comma == std::string::npos) comma = list.size();
             const std::string kind = unquote(trim(list.substr(at, comma - at)));
             bool ok = false;
-            for (int k = 0; k <= int(FactKind::Resemblance) && !ok; ++k) ok = kind == toString(FactKind(k));
+            for (int k = 0; k <= int(FactKind::Adoption) && !ok; ++k) ok = kind == toString(FactKind(k));
             if (!ok) return false;
             c.list.push_back(kind);
             at = comma + 1;
@@ -440,6 +440,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
     if (within("fact.Birth in self.household within ", "householdBirthWithin")) return true;
     if (within("fact.Birth of self.child within ", "childBornWithin")) return true;
     if (within("fact.Birth of a living self.child within ", "livingChildBornWithin")) return true;
+    if (within("fact.Adoption of a living self.child within ", "livingChildAdoptedWithin")) return true; // SIM-06
     if (within("fact.Layoff of self within ", "laidOffWithin")) return true;
     if (within("fact.MovedOut of self within ", "leftHomeWithin")) return true; // left a parent's home (SIM-26)
     if (within("fact.MovedIn next door within ", "movedInNextDoorWithin")) return true;
@@ -1153,6 +1154,13 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
             if (w.today - w.person(ch).birthDay >= 0 && w.today - w.person(ch).birthDay <= Day(c.rhs) &&
                 (!living || w.person(ch).alive()))
               r = true;
+      } else if (k == "livingChildAdoptedWithin") {
+        if (me)
+          for (PersonId ch : me->adoptedChildren) {
+            const Person& c2 = w.person(ch);
+            if (c2.alive() && c2.adoptedOn != kNone && w.today - c2.adoptedOn >= 0 && w.today - c2.adoptedOn <= Day(c.rhs))
+              r = true;
+          }
       } else if (k == "leftHomeWithin") {
         r = me && me->leftHomeOn != kNone && w.today - me->leftHomeOn <= Day(c.rhs);
       } else if (k == "laidOffWithin") {
@@ -1331,10 +1339,12 @@ bool castUnderstood(const std::string& d) {
   return false;
 }
 
-// Parents, children, siblings and grandparents/grandchildren: never a romance cast.
+// Parents, children, siblings and grandparents/grandchildren (adoptive ones too,
+// SIM-06): never a romance cast.
 bool closeKin(const World& w, PersonId a, PersonId b) {
   const Person& pa = w.person(a);
   const Person& pb = w.person(b);
+  if (w.adoptiveKin(a, b)) return true;
   if (pa.mother == b || pa.father == b || pb.mother == a || pb.father == a) return true;
   if ((pa.mother != kNone && pa.mother == pb.mother) || (pa.father != kNone && pa.father == pb.father)) return true;
   for (PersonId g : {pa.mother, pa.father})
@@ -1553,14 +1563,14 @@ FactKind factKindFrom(const std::string& s, bool& ok) {
 bool recordKindFrom(const std::string& s, RecordKind& out) {
   // The enum's own names first ("DeadLetter"), then the display words ("sealed letter").
   static const char* ids[] = {"BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper", "Diary",
-                              "Letter",      "DeadLetter",  "Headstone",      "Almanac", "Will"};
-  static_assert(sizeof(ids) / sizeof(ids[0]) == size_t(RecordKind::Will) + 1, "one id per RecordKind");
-  for (int k = 0; k <= int(RecordKind::Will); ++k)
+                              "Letter",      "DeadLetter",  "Headstone",      "Almanac", "Will", "AdoptionRecord"};
+  static_assert(sizeof(ids) / sizeof(ids[0]) == size_t(RecordKind::AdoptionRecord) + 1, "one id per RecordKind");
+  for (int k = 0; k <= int(RecordKind::AdoptionRecord); ++k)
     if (s == ids[k]) {
       out = RecordKind(k);
       return true;
     }
-  for (int k = 0; k <= int(RecordKind::Will); ++k) {
+  for (int k = 0; k <= int(RecordKind::AdoptionRecord); ++k) {
     std::string name = toString(RecordKind(k));
     std::string want = s;
     for (auto& ch : want) ch = char(std::tolower(static_cast<unsigned char>(ch)));

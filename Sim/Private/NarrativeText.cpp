@@ -162,14 +162,23 @@ std::string firstChild(const World& w, const Person& p) {
   return p.children.empty() ? std::string() : w.person(p.children.front()).firstName;
 }
 
-// The most recently born living child (SIM-26 {newest_child}); the newest of all if none live.
+// The living child who most recently arrived (SIM-26 {newest_child}): born to self, or
+// adopted (SIM-06: on its adoptedOn day); the newest of all if none live.
 std::string newestChild(const World& w, const Person& p) {
   PersonId best = kNone, newest = kNone;
-  for (PersonId c : p.children) {
-    const Person& ch = w.person(c);
-    if (newest == kNone || ch.birthDay >= w.person(newest).birthDay) newest = c;
-    if (ch.alive() && (best == kNone || ch.birthDay >= w.person(best).birthDay)) best = c;
-  }
+  Day bestDay = 0, newestDay = 0;
+  auto consider = [&](PersonId c, Day arrived) {
+    if (newest == kNone || arrived >= newestDay) {
+      newest = c;
+      newestDay = arrived;
+    }
+    if (w.person(c).alive() && (best == kNone || arrived >= bestDay)) {
+      best = c;
+      bestDay = arrived;
+    }
+  };
+  for (PersonId c : p.children) consider(c, w.person(c).birthDay);
+  for (PersonId c : p.adoptedChildren) consider(c, w.person(c).adoptedOn);
   if (best == kNone) best = newest;
   return best == kNone ? std::string() : w.person(best).firstName;
 }

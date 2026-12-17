@@ -9,6 +9,7 @@ const char* inkHint(FactKind k) {
     case FactKind::Birth: return "Birth records are kept at the town hall.";
     case FactKind::Death: return "Find the headstone, or the death record at the town hall.";
     case FactKind::Wedding: return "Marriage records are kept at the town hall.";
+    case FactKind::Adoption: return "Adoption records are kept at the town hall.";
     case FactKind::Bond:
     case FactKind::Breakup:
     case FactKind::Conception: return "Ask someone who knew them. Family remembers.";

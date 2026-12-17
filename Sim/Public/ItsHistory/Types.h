@@ -84,7 +84,8 @@ enum class RecordKind : uint8_t {
   DeadLetter,
   Headstone,
   Almanac,
-  Will, // a will at Town Hall (SIM-07); keep last: Save.cpp and recordKindFrom range over it
+  Will,           // a will at Town Hall (SIM-07)
+  AdoptionRecord, // an adoption at Town Hall (SIM-06); keep last: Save.cpp and recordKindFrom range over it
 };
 
 // How a character came to hold a fact. Drives dialogue gating.
@@ -113,6 +114,7 @@ enum class FactKind : uint8_t {
   Killing,
   Omen,
   Resemblance, // someone is said to have a relative's (or a past self's) face
+  Adoption,    // a couple adopted a child (SIM-06)
 };
 
 // How a death came about, decided by the sim (stable for audio, UI and loops).

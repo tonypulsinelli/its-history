@@ -39,6 +39,7 @@ const char* toString(RecordKind k) {
     case RecordKind::Headstone: return "headstone";
     case RecordKind::Almanac: return "almanac";
     case RecordKind::Will: return "will";
+    case RecordKind::AdoptionRecord: return "adoption record";
   }
   return "?";
 }
@@ -76,6 +77,7 @@ const char* toString(FactKind k) {
     case FactKind::Killing: return "Killing";
     case FactKind::Omen: return "Omen";
     case FactKind::Resemblance: return "Resemblance";
+    case FactKind::Adoption: return "Adoption";
   }
   return "?";
 }

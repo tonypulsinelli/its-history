@@ -312,6 +312,23 @@ bool World::isDescendantOf(PersonId p, PersonId ancestor, int maxDepth) const {
   return isDescendantOf(x.mother, ancestor, maxDepth - 1) || isDescendantOf(x.father, ancestor, maxDepth - 1);
 }
 
+bool World::adoptiveKin(PersonId a, PersonId b) const {
+  if (a == b) return false;
+  const Person& x = people[size_t(a)];
+  const Person& y = people[size_t(b)];
+  auto hasParent = [](const Person& p, PersonId par, bool adoptiveOnly) {
+    if (par == kNone) return false;
+    if (p.adoptiveParents[0] == par || p.adoptiveParents[1] == par) return true;
+    return !adoptiveOnly && (p.mother == par || p.father == par);
+  };
+  if (hasParent(x, b, true) || hasParent(y, a, true)) return true;
+  for (PersonId par : x.adoptiveParents)
+    if (hasParent(y, par, false)) return true;
+  for (PersonId par : y.adoptiveParents)
+    if (hasParent(x, par, false)) return true;
+  return false;
+}
+
 bool World::closeKin(PersonId a, PersonId b) const {
   if (a == b) return true;
   const Person& x = people[size_t(a)];
@@ -320,6 +337,7 @@ bool World::closeKin(PersonId a, PersonId b) const {
   if (x.mother != kNone && (x.mother == y.mother)) return true;
   if (x.father != kNone && (x.father == y.father)) return true;
   if (isDescendantOf(a, b, 3) || isDescendantOf(b, a, 3)) return true;
+  if (adoptiveKin(a, b)) return true;
   // first cousins share a grandparent
   auto grands = [&](const Person& p) {
     std::vector<PersonId> g;

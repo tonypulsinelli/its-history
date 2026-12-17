@@ -35,18 +35,19 @@ SIM_TOKENS = {
     "past", "testator", "place", "people", "family", "streets", "event", "year",
     "born", "died", "age", "cause", "fact", "epitaph", "achievement", "loop",
     "relation", "features", "omen", "omens", "name_g", "ancestor_g", "killer",
+    "parent", "partner",
 }
 SIM_ID_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 
 FACT_KINDS = {
     "Birth", "Death", "Bond", "Breakup", "Wedding", "Conception", "Sabotage",
     "Insult", "Friendship", "Feud", "MovedIn", "MovedOut", "Building", "Diary",
-    "Slip", "Town", "Achievement", "Reincarnation", "Killing", "Omen",
+    "Slip", "Town", "Achievement", "Reincarnation", "Killing", "Omen", "Adoption",
 }
 
 RECORD_KINDS = {
     "BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper",
-    "Diary", "Letter", "DeadLetter", "Headstone", "Almanac",
+    "Diary", "Letter", "DeadLetter", "Headstone", "Almanac", "AdoptionRecord",
 }
 # Kinds Narrative has asked Sim for: only allowed on a needs_sim legacy template.
 REQUESTED_RECORD_KINDS = {"Will"}  # SIM-07 wills

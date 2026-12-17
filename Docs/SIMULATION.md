@@ -403,6 +403,8 @@ and the report says which condition):
   (the yearly job market lets everyone go in the tick it closes, so a
   "workplace not open" test would never see them still employed).
 - `fact.Birth of a living self.child within N days`: like the plain form, but only a child still alive (SIM-26)
+- `fact.Adoption of a living self.child within N days`: self adopted a child, still alive, at most N days ago (`Person::adoptedChildren`, `adoptedOn`; SIM-06)
+- `{newest_child}` names the living child who arrived last: born to self (birth day) or adopted by self (adoption day); the newest of all if none live (SIM-26, SIM-06)
 - `fact.MovedOut of self within N days`: they left a household holding a parent of theirs for one with no parent in it (own home, a partner's, a couple's new house) (SIM-26; `Person::leftHomeOn`, a witnessed MovedOut fact and the permanent flag `leftHome`; emigration doesn't count)
 - `fact.MovedIn of self within N days`: self is named on a MovedIn fact at most N days old (moved into a house, was taken in, or arrived in town) (SIM-31)
 - `deed.boughtBy(self.household) within N days`: self's household took a house (a Deed for a move self was part of) at most N days ago. The sim has no separate purchase step: this covers any move into a house (bought, town-assigned, a newly-wed couple's or a leaver's new house, an heir moving in). Buying a bare lot doesn't count; marrying into a household that just moved doesn't either (SIM-31)
@@ -702,11 +704,18 @@ two saves byte for byte.
 
 ## Known limits (next steps)
 
-- Pair bonds are opposite-sex only, because bonding currently doubles as the
-  reproduction model. Same-sex couples and adoption need a decoupled family model.
 - Only the player writes wills; NPCs don't.
 - Town culture effects are first-pass numbers; the design crew should tune them
   with the runner.
+
+## Same-sex couples and adoption (SIM-06)
+- Orientation is fixed at birth with no random draw: `sys::attractedTo` mixes `Person::seed` with a salt and takes it mod 1,000,000. Below `romance.sameSexOnlyShare` (0.05) x 1e6 the person is drawn only to their own sex, below (`sameSexOnlyShare` + `bothSexesShare` (0.05)) x 1e6 to both, else only to the other sex. Player characters follow the same rule; their agent still accepts or refuses a bond.
+- `romanticallyEligible` needs each to be drawn to the other's sex (it was "opposite sex only"). Founding couples and arriving families are still a man and a woman.
+- Only a woman whose partner is a man conceives. A couple's family name is the man's (75%), or for two women or two men the first's. At a breakup the man moves out, or of two women or two men the second (never the player).
+- Adoption, yearly (`sys::yearlyAdoptions`, from `yearlyTown` after housing): a couple, both alive, grown and at most `adoptMaxAge` (50), not expecting, in one household with a home and `adoptionCost` (100) in its wealth, under `adoptMaxChildren` (3) children of either partner, born or adopted, and who want a child (`npcWantsChild`, which counts adopted children; with the player, the agent's `wantsChild` and the partner goes along). Same-sex couples qualify at once; a man and a woman only after `adoptAfterYearsTogetherNoChildren` (5) years together (`Person::partneredOn`) with no child together. One roll per such couple: `adoptChancePerYear` (0.2).
+- The child: the youngest minor in town with no living parent who was never adopted; if there is none, a baby (under a year) from away with `adoptInfantFromAwayChance` (0.5), named for the household (counted as an immigrant). The fee goes to the treasury. The child joins the household, everyone there gets to know them (familiarity 0.4, the parents 0.6 and fond), and the town gets a `FactKind::Adoption` fact (`fact.adopted_by_couple`, actors child and both parents, witnessed by the household) and a `RecordKind::AdoptionRecord` at Town Hall (`record.adoption_couple`).
+- Links: `Person::adoptiveParents` (the two), `adoptedChildren`, `adoptedOn`. `mother`, `father` and `children` stay biological, so births, Birth records, heirs and Own Father / Own Mother loops are unchanged. `World::closeKin` (and the life events' romance casts) also counts adoptive parent and child, and children who share an adoptive parent or whose adoptive parent is the other's parent (`World::adoptiveKin`). A child leaving adoptive parents' home counts as leaving home (SIM-26).
+- `WorldStats::sameSexBonds`, `adoptions`, `adoptionsFromAway` count them.
 
 ## Hard times and Town Hall (QA-23)
 - Hard times: population under `economy.hardTimesPopulationShare` (0.5) of `World::peakPopulation`, prosperity under `hardTimesProsperityBelow` (0.3), or the treasury under `publicRepairReserve` (400).

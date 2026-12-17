@@ -158,7 +158,15 @@
     "partnerYieldExtraChildren": 3,
     "partnerYieldMaxChildren": 8,
     "partnerYieldMinAffinity": 0.4,
-    "traitInheritanceNoise": 0.12
+    "traitInheritanceNoise": 0.12,
+    "sameSexOnlyShare": 0.05,
+    "bothSexesShare": 0.05,
+    "adoptAfterYearsTogetherNoChildren": 5,
+    "adoptMaxAge": 50,
+    "adoptChancePerYear": 0.2,
+    "adoptInfantFromAwayChance": 0.5,
+    "adoptMaxChildren": 3,
+    "adoptionCost": 100
   },
   "economy": {
     "baseWagePerWeek": 10,

@@ -26,10 +26,25 @@ static void countForPlayer(World& w, PersonId a, PersonId b, int LedgerTotals::*
   s.ledger.*field += 1;
 }
 
+// SIM-06: orientation without a random draw. A few bits of the person's stable
+// seed (mixed with a salt, so it is independent of the appearance genome) pick a
+// number in [0, 1e6); below sameSexOnlyShare*1e6 they are drawn only to their own
+// sex, below (sameSexOnly + bothSexes)*1e6 to both, else only to the other sex.
+// The same for NPCs and player characters (whose agent still accepts or refuses).
+bool attractedTo(const World& w, const Person& p, Sex sex) {
+  const auto& rc = w.cfg.romance;
+  const uint64_t roll = mix64(p.seed ^ 0x0A77AC7ED5EEDull) % 1000000ull;
+  const int64_t sameOnly = int64_t(rc.sameSexOnlyShare * 1e6 + 0.5);
+  const int64_t both = int64_t(rc.bothSexesShare * 1e6 + 0.5);
+  if (int64_t(roll) < sameOnly) return sex == p.sex;
+  if (int64_t(roll) < sameOnly + both) return true;
+  return sex != p.sex;
+}
+
 bool romanticallyEligible(const World& w, const Person& a, const Person& b) {
   const auto& rc = w.cfg.romance;
   if (!a.alive() || !b.alive()) return false;
-  if (a.sex == b.sex) return false; // bonding here models reproduction; see Docs
+  if (!attractedTo(w, a, b.sex) || !attractedTo(w, b, a.sex)) return false; // SIM-06
   if (a.partner != kNone || b.partner != kNone) return false;
   const double ageA = a.ageYears(w.today), ageB = b.ageYears(w.today);
   if (ageA < rc.minAge || ageB < rc.minAge) return false;
@@ -154,8 +169,10 @@ void recordFailedBond(World& w, PersonId a, PersonId b, SoulId causedBy) {
 void formBond(World& w, PersonId aId, PersonId bId) {
   w.person(aId).partner = bId;
   w.person(bId).partner = aId;
+  w.person(aId).partneredOn = w.person(bId).partneredOn = w.today;
   w.thisYear.bonds++;
   w.stats.bonds++;
+  if (w.person(aId).sex == w.person(bId).sex) w.stats.sameSexBonds++;
   const FactId f = w.addFact(FactKind::Bond, 0.5, simLine("fact.couple", {textPerson("name", aId), textPerson("other", bId)}),
                              w.nameOf(aId) + " and " + w.nameOf(bId) + " became a couple",
                              {aId, bId});
@@ -165,8 +182,9 @@ void formBond(World& w, PersonId aId, PersonId bId) {
   // home takes the other in, else they lodge with family.
   Person& a = w.person(aId);
   const Person& b = w.person(bId);
-  const PersonId man = a.sex == Sex::Male ? aId : bId;
-  const std::string family = w.rng.chance(0.75) ? w.person(man).lastName : w.person(aId == man ? bId : aId).lastName;
+  // The family name: usually the man's; a same-sex couple's is usually the first's.
+  const PersonId first = a.sex == b.sex ? aId : a.sex == Sex::Male ? aId : bId;
+  const std::string family = w.rng.chance(0.75) ? w.person(first).lastName : w.person(aId == first ? bId : aId).lastName;
   auto soleOccupant = [&](const Person& p) {
     return p.household != kNone && w.household(p.household).members.size() == 1 &&
            w.household(p.household).home != kNone;
@@ -213,8 +231,9 @@ void breakBond(World& w, PersonId aId, PersonId bId, SoulId causedBy, bool rumor
     w.soul(causedBy).ledger.bondsBroken++;
     w.soul(causedBy).life.bondsBroken++;
   }
-  // One of them moves out (prefer the one who isn't the player, then the man).
-  PersonId leaver = b.sex == Sex::Male ? bId : aId;
+  // One of them moves out (prefer the one who isn't the player, then the man;
+  // of two women or two men, b).
+  PersonId leaver = a.sex == b.sex ? bId : b.sex == Sex::Male ? bId : aId;
   if (w.person(leaver).soul != kNone) leaver = leaver == aId ? bId : aId;
   const BuildingId house = findFreeHouse(w);
   if (house != kNone) {
@@ -286,7 +305,7 @@ static void conceptions(World& w) {
     Person& f = w.person(id);
     if (f.sex != Sex::Female || f.partner == kNone || f.pregnancyDue != kNone) continue;
     const Person& m = w.person(f.partner);
-    if (!m.alive()) continue;
+    if (!m.alive() || m.sex != Sex::Male) continue; // two women adopt instead (SIM-06)
     const double af = f.ageYears(w.today), am = m.ageYears(w.today);
     if (af < rc.fertileMinAge || af > rc.fertileMaxAge || am < rc.fertileMinAge || am > 70) continue;
     auto playerWants = [&](const Person& p) { return isPlayer(p) && w.agent && w.agent->wantsChild(w, p); };
@@ -493,6 +512,125 @@ void yearlySocial(World& w) {
       o->romance *= 0.5;
     }
   }
+}
+
+// ---- adoption (SIM-06) --------------------------------------------------------------
+
+// Distinct children of either partner, born or adopted.
+static int coupleChildren(const World& w, PersonId a, PersonId b) {
+  std::vector<PersonId> kids;
+  for (PersonId p : {a, b}) {
+    const Person& q = w.person(p);
+    kids.insert(kids.end(), q.children.begin(), q.children.end());
+    kids.insert(kids.end(), q.adoptedChildren.begin(), q.adoptedChildren.end());
+  }
+  std::sort(kids.begin(), kids.end());
+  return int(std::unique(kids.begin(), kids.end()) - kids.begin());
+}
+
+// A couple who could adopt this year (before the roll): see RomanceConfig.
+static bool mayAdopt(const World& w, const Person& a, const Person& b) {
+  const auto& rc = w.cfg.romance;
+  const double adult = w.cfg.population.adultAge;
+  if (!a.alive() || !b.alive() || a.partner != b.id || b.partner != a.id) return false;
+  for (const Person* p : {&a, &b}) {
+    const double age = p->ageYears(w.today);
+    if (age < adult || age > rc.adoptMaxAge || p->pregnancyDue != kNone) return false;
+  }
+  if (a.household == kNone || a.household != b.household) return false;
+  const Household& h = w.household(a.household);
+  if (h.home == kNone || h.wealth < rc.adoptionCost) return false;
+  if (coupleChildren(w, a.id, b.id) >= rc.adoptMaxChildren) return false;
+  if (a.sex != b.sex) {
+    if (a.partneredOn == kNone || w.today - a.partneredOn < Day(rc.adoptAfterYearsTogetherNoChildren) * kDaysPerYear)
+      return false;
+    for (PersonId c : a.children)
+      if (w.person(c).mother == b.id || w.person(c).father == b.id) return false; // they have one together
+  }
+  // Both want a child; with the player, their agent decides and the partner goes along.
+  const bool playerA = a.soul != kNone && w.agent, playerB = b.soul != kNone && w.agent;
+  if (playerA || playerB) return w.agent->wantsChild(w, playerA ? a : b);
+  return npcWantsChild(w, a) && npcWantsChild(w, b);
+}
+
+// A minor orphan in town (no living parent, never adopted), youngest first.
+static PersonId orphanToAdopt(const World& w) {
+  PersonId best = kNone;
+  for (PersonId id : w.living) {
+    const Person& c = w.person(id);
+    if (!c.alive() || c.ageYears(w.today) >= w.cfg.population.adultAge) continue;
+    if (c.adoptiveParents[0] != kNone || c.adoptiveParents[1] != kNone || c.partner != kNone) continue;
+    if ((c.mother != kNone && w.person(c.mother).alive()) || (c.father != kNone && w.person(c.father).alive())) continue;
+    if (best == kNone || c.birthDay > w.person(best).birthDay) best = id; // w.living is in id order: ties keep the lower id
+  }
+  return best;
+}
+
+PersonId adopt(World& w, PersonId aId, PersonId bId, PersonId child) {
+  const HouseholdId hh = w.person(aId).household;
+  Person& c = w.person(child);
+  c.adoptiveParents = {{aId, bId}};
+  c.adoptedOn = w.today;
+  w.person(aId).adoptedChildren.push_back(child);
+  w.person(bId).adoptedChildren.push_back(child);
+  w.household(hh).wealth -= w.cfg.romance.adoptionCost;
+  w.treasury += w.cfg.romance.adoptionCost;
+  joinHousehold(w, child, hh);
+  // Like orphans taken in (rehomeOrphans): the household knows the child; the parents are fond of them.
+  for (PersonId m : w.household(hh).members) {
+    if (m == child) continue;
+    const bool parent = m == aId || m == bId;
+    const double fam = parent ? 0.6 : 0.4;
+    Opinion& o = w.touch(m, child);
+    if (o.familiarity < fam) o.familiarity = fam;
+    Opinion& r = w.touch(child, m);
+    if (r.familiarity < fam) r.familiarity = fam;
+    if (parent) {
+      if (o.affinity < 0.6) o.affinity = 0.6;
+      if (r.affinity < 0.5) r.affinity = 0.5;
+    }
+  }
+  const FactId f = w.addFact(FactKind::Adoption, 0.4,
+                             simLine("fact.adopted_by_couple",
+                                     {textPerson("name", child), textPerson("parent", aId), textPerson("partner", bId)}),
+                             w.nameOf(child) + " was adopted by " + w.nameOf(aId) + " and " + w.nameOf(bId),
+                             {child, aId, bId});
+  w.witness(f);
+  w.addRecord(RecordKind::AdoptionRecord, child, kNone, w.townHall,
+              simLine("record.adoption_couple", {textPerson("name", child), textPerson("parent", aId),
+                                                 textPerson("partner", bId), textDay("year", w.today)}),
+              "Adoption: " + w.nameOf(child) + ", to " + w.nameOf(aId) + " and " + w.nameOf(bId) + ", " +
+                  w.yearLabel() + ".",
+              {f});
+  w.stats.adoptions++;
+  return child;
+}
+
+void yearlyAdoptions(World& w) {
+  const auto& rc = w.cfg.romance;
+  const std::vector<PersonId> couples = w.living; // people may arrive below
+  bool arrived = false;
+  for (PersonId id : couples) {
+    const PersonId bId = w.person(id).partner;
+    if (bId == kNone || bId < id) continue; // each couple once, from the lower id
+    if (!mayAdopt(w, w.person(id), w.person(bId))) continue;
+    if (!w.rng.chance(rc.adoptChancePerYear)) continue;
+    const HouseholdId hh = w.person(id).household;
+    PersonId child = orphanToAdopt(w);
+    if (child == kNone) {
+      if (!w.rng.chance(rc.adoptInfantFromAwayChance)) continue;
+      // A baby from away, created like an immigrant's child.
+      const Sex sex = w.rng.chance(0.5) ? Sex::Male : Sex::Female;
+      const Day born = w.today - yearsToDays(w.rng.uniform(0, 1));
+      child = spawnPerson(w, sex, born, w.household(hh).familyName, kNone); // may reallocate people
+      w.thisYear.immigrants++;
+      w.stats.immigrants++;
+      w.stats.adoptionsFromAway++;
+      arrived = true;
+    }
+    adopt(w, id, bId, child);
+  }
+  if (arrived) w.refreshLiving();
 }
 
 } // namespace sys

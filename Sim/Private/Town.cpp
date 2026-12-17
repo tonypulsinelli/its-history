@@ -49,7 +49,8 @@ static bool hasParentOf(const World& w, HouseholdId hh, PersonId pid) {
   if (hh == kNone) return false;
   const Person& p = w.person(pid);
   for (PersonId m : w.household(hh).members)
-    if (m != pid && (m == p.mother || m == p.father)) return true;
+    if (m != pid && (m == p.mother || m == p.father || m == p.adoptiveParents[0] || m == p.adoptiveParents[1]))
+      return true;
   return false;
 }
 
@@ -691,14 +692,18 @@ static void housing(World& w) {
     if (house != kNone) moveHousehold(w, h.id, house);
   }
   // Couples lodging with family get a place of their own if one can be found or built.
+  // (Each couple once: from the woman, or for two women or two men the lower id.)
   for (PersonId id : std::vector<PersonId>(w.living)) {
     const Person& f = w.person(id);
-    if (f.sex != Sex::Female || f.partner == kNone || f.household == kNone) continue;
+    if (f.partner == kNone || f.household == kNone) continue;
+    const Sex partnerSex = w.person(f.partner).sex;
+    if (partnerSex == f.sex ? f.partner < id : f.sex != Sex::Female) continue;
     const Household& h = w.household(f.household);
     bool others = h.home == kNone;
     for (PersonId m : h.members) {
       const Person& o = w.person(m);
       if (m != id && m != f.partner && o.mother != id && o.father != id &&
+          o.adoptiveParents[0] != id && o.adoptiveParents[1] != id &&
           o.ageYears(w.today) >= w.cfg.population.adultAge)
         others = true;
     }
@@ -707,7 +712,10 @@ static void housing(World& w) {
     if (house == kNone) house = buildOrRebuildHouse(w);
     if (house == kNone) break;
     const PersonId partner = f.partner;
-    const std::vector<PersonId> kids = f.children;
+    std::vector<PersonId> kids = f.children;
+    for (PersonId par : {id, partner}) // children they adopted come along (SIM-06)
+      for (PersonId k : w.person(par).adoptedChildren)
+        if (std::find(kids.begin(), kids.end(), k) == kids.end()) kids.push_back(k);
     const HouseholdId nh = newHouseholdFor(w, id, w.person(partner).lastName);
     joinHousehold(w, partner, nh);
     for (PersonId k : kids)
@@ -752,6 +760,7 @@ static void immigration(World& w) {
       w.person(b).education = clamp01(w.person(b).traits.intelligence * w.rng.uniform(0.5, 1.0));
       w.person(a).partner = b;
       w.person(b).partner = a;
+      w.person(a).partneredOn = w.person(b).partneredOn = w.today; // as far as the town knows
       w.person(a).married = w.person(b).married = true;
       for (auto pr : {std::make_pair(a, b), std::make_pair(b, a)}) {
         Opinion& o = w.touch(pr.first, pr.second);
@@ -863,6 +872,7 @@ void yearlyTown(World& w) {
   yearlyCareers(w);
   jobMarket(w);
   housing(w);
+  yearlyAdoptions(w); // SIM-06: after housing, so a newly housed couple can adopt
   immigration(w);
   emigration(w);
 }

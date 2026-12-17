@@ -227,7 +227,7 @@ int desiredChildren(const World& w, const Person& p) {
 }
 
 bool npcWantsChild(const World& w, const Person& p) {
-  return int(p.children.size()) < desiredChildren(w, p);
+  return int(p.children.size() + p.adoptedChildren.size()) < desiredChildren(w, p); // adopted ones count (SIM-06)
 }
 
 static const char* illnessFor(World& w, double age) {
@@ -437,6 +437,7 @@ void generateTown(World& w) {
     if (b != kNone) {
       w.person(a).partner = b;
       w.person(b).partner = a;
+      w.person(a).partneredOn = w.person(b).partneredOn = w.today;
       w.person(a).married = w.person(b).married = true;
       bondFamily(w, a, b, 0.6, 0.9);
       w.touch(a, b).romance = 0.8;

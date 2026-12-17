@@ -141,6 +141,16 @@
       "note": "Orphans; {people} is a list of children."
     },
     {
+      "id": "fact.adopted_by_couple",
+      "text": "{name} was adopted by {parent} and {partner}",
+      "note": "SIM-06: a couple adopts a child (an orphan in town, or a baby from away)."
+    },
+    {
+      "id": "record.adoption_couple",
+      "text": "Adoption: {name}, to {parent} and {partner}, {year}.",
+      "note": "SIM-06: the adoption record at Town Hall."
+    },
+    {
       "id": "fact.moved_out_of_family_home",
       "text": "{name} moved out of the family home",
       "note": "Leaving a parent's household (SIM-26)."

@@ -29,6 +29,7 @@ const char* recordKindId(ih::RecordKind k) {
     case ih::RecordKind::Headstone: return "Headstone";
     case ih::RecordKind::Almanac: return "Almanac";
     case ih::RecordKind::Will: return "Will";
+    case ih::RecordKind::AdoptionRecord: return "AdoptionRecord";
   }
   return "";
 }

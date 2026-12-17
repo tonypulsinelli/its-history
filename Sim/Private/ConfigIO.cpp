@@ -237,6 +237,14 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("partnerYieldMaxChildren", r.partnerYieldMaxChildren);
     v.f("partnerYieldMinAffinity", r.partnerYieldMinAffinity);
     v.f("traitInheritanceNoise", r.traitInheritanceNoise);
+    v.f("sameSexOnlyShare", r.sameSexOnlyShare);
+    v.f("bothSexesShare", r.bothSexesShare);
+    v.f("adoptAfterYearsTogetherNoChildren", r.adoptAfterYearsTogetherNoChildren);
+    v.f("adoptMaxAge", r.adoptMaxAge);
+    v.f("adoptChancePerYear", r.adoptChancePerYear);
+    v.f("adoptInfantFromAwayChance", r.adoptInfantFromAwayChance);
+    v.f("adoptMaxChildren", r.adoptMaxChildren);
+    v.f("adoptionCost", r.adoptionCost);
   });
   v.obj("economy", [&] {
     auto& e = c.economy;

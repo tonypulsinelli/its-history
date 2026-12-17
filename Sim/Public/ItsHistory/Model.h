@@ -4,6 +4,7 @@
 // simulation) deterministic.
 #include "ItsHistory/Types.h"
 
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -124,6 +125,12 @@ struct Person {
   // Who attended this birth (Nana Bell Knew): a clinic worker, the family midwife
   // (narrative.midwifeFamily) or the mother's mother; kNone if nobody did.
   PersonId deliveredBy = kNone;
+  // SIM-06: adoption. Kept apart from mother/father/children, which stay biological
+  // (births, heirs, own-father loops); World::closeKin counts both.
+  std::array<PersonId, 2> adoptiveParents{{kNone, kNone}}; // the couple who adopted this child
+  std::vector<PersonId> adoptedChildren;                  // children this person adopted, in order
+  Day adoptedOn = kNone;   // the day this person was adopted
+  Day partneredOn = kNone; // the day the current partnership began (bond, founding or arrival)
   bool hasFlag(const std::string& f) const {
     for (const auto& x : flags)
       if (x == f) return true;
