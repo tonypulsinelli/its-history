@@ -1670,7 +1670,7 @@ void applyEffects(World& w, PersonId self, PersonId other, const JVal* effects, 
       const BuildingId where = p.household != kNone ? w.household(p.household).home : w.townHall;
       w.addRecord(rk, self, self, where == kNone ? w.townHall : where, expandText(w, tmpl->str, c), {});
     }
-    // learn, unlock, achievementProgress: need sim features that don't exist yet.
+    // unlock, achievementProgress, and learn items other than record:heritage_plaque: not built yet.
   }
 }
 
