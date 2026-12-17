@@ -258,7 +258,7 @@ private:
     const ih::World& w = api.world();
     if (!ihg::simJobSeeker(w, meId) || !ihg::applyThisSeason(jobHuntChance(), seed, season)) return;
     const ih::BuildingId at = ihg::simPickWorkplace(w, meId, cfg_.jobHunt.outdoWeakest);
-    if (at == ih::kNone) return;
+    if (at == ih::kNone || api.actionsLeft() <= 0) return; // asking costs an action when hired
     ++log.jobAsks;
     if (api.applyForJob(at)) ++log.jobHires;
   }

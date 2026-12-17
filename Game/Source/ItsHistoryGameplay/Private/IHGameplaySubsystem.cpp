@@ -683,7 +683,7 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 	// gameplay.json) at the place SimJobs.h picks. The sim decides (SIM-23);
 	// RefreshLife picks up the new workplace (and first_job) next tick.
 #if IHG_SIM_APPLY_JOB
-	if (Sim && bAutopilot && Sim->player().alive() &&
+	if (Sim && bAutopilot && Sim->player().alive() && Sim->player().actionsLeft() > 0 &&
 	    ihg::applyThisSeason(Cfg.jobHunt.autopilotChance, S.Seed, int64_t(PlayedDay)))
 	{
 		const ih::PersonId Me = Sim->player().self().id;
