@@ -157,6 +157,9 @@ private:
 		bool bSeen = false;
 	};
 	TMap<int32, FVehicleVoice> Vehicles;
+	TMap<FName, iha::VehicleFamily> FamilyCache;
+	iha::VehicleFamily FamilyOf(FName Family);
+	void StopVehicleComponent(UAudioComponent* C);
 	// Components above, kept alive for the garbage collector.
 	UPROPERTY()
 	TArray<TObjectPtr<UAudioComponent>> VehicleComponents;

@@ -45,11 +45,31 @@ USoundAttenuation* UIHAudioDirector::GetVehicleAttenuation()
 	return VehicleAttenuation;
 }
 
+iha::VehicleFamily UIHAudioDirector::FamilyOf(FName Family)
+{
+	// Few distinct names (one per engineSound): cache so we don't convert strings every frame.
+	if (const iha::VehicleFamily* Known = FamilyCache.Find(Family)) return *Known;
+	const iha::VehicleFamily F = iha::vehicleFamilyFromName(TCHAR_TO_ANSI(*Family.ToString()));
+	FamilyCache.Add(Family, F);
+	return F;
+}
+
+void UIHAudioDirector::StopVehicleComponent(UAudioComponent* C)
+{
+	C->Stop();
+	VehicleComponents.Remove(C);
+	C->DestroyComponent();
+}
+
 void UIHAudioDirector::StopVehicles()
 {
 	for (TObjectPtr<UAudioComponent>& C : VehicleComponents)
 	{
-		if (IsValid(C)) C->Stop();
+		if (IsValid(C))
+		{
+			C->Stop();
+			C->DestroyComponent();
+		}
 	}
 	VehicleComponents.Reset();
 	Vehicles.Reset();
@@ -64,7 +84,9 @@ void UIHAudioDirector::UpdateVehicles(float DeltaTime, bool bStreet)
 	if (bStreet && Traffic && Cam)
 	{
 		Traffic->GetAudibleVehicles(Cam->GetCameraLocation(), kHearRadiusCm, Heard);
-		if (Heard.Num() > kMaxVehicles) Heard.SetNum(kMaxVehicles); // nearest first
+		// Families we can't voice don't take one of the 8 slots (list is nearest first).
+		Heard.RemoveAll([this](const FIHAudibleVehicle& V) { return FamilyOf(V.Family) == iha::VehicleFamily::Unknown; });
+		if (Heard.Num() > kMaxVehicles) Heard.SetNum(kMaxVehicles);
 	}
 	if (Heard.Num() == 0 && Vehicles.Num() == 0) return;
 
@@ -92,15 +114,14 @@ void UIHAudioDirector::UpdateVehicles(float DeltaTime, bool bStreet)
 
 	for (const FIHAudibleVehicle& V : Heard)
 	{
-		const iha::VehicleFamily Fam = iha::vehicleFamilyFromName(TCHAR_TO_ANSI(*V.Family.ToString()));
-		if (Fam == iha::VehicleFamily::Unknown) continue;
+		const iha::VehicleFamily Fam = FamilyOf(V.Family);
 		FVehicleVoice* Voice = Vehicles.Find(V.Id);
 		if (Voice && Voice->Family != V.Family)
 		{
 			// The fleet was rebuilt (new day or rebirth) and the id now names another vehicle.
 			for (TWeakObjectPtr<UAudioComponent>* C : { &Voice->Idle, &Voice->Drive, &Voice->Rattle })
 			{
-				if (UAudioComponent* A = C->Get()) A->Stop();
+				if (UAudioComponent* A = C->Get()) StopVehicleComponent(A);
 			}
 			Vehicles.Remove(V.Id);
 			Voice = nullptr;
@@ -162,7 +183,7 @@ void UIHAudioDirector::UpdateVehicles(float DeltaTime, bool bStreet)
 		{
 			for (TWeakObjectPtr<UAudioComponent>* C : { &Voice.Idle, &Voice.Drive, &Voice.Rattle })
 			{
-				if (UAudioComponent* A = C->Get()) A->Stop();
+				if (UAudioComponent* A = C->Get()) StopVehicleComponent(A);
 			}
 		}
 		else
