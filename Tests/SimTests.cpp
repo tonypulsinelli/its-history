@@ -3708,6 +3708,235 @@ TEST_CASE(the_same_name_needs_a_legible_undefaced_stone) {
   for (const auto& fact : f.w().facts) CHECK(fact.text.find(" named ") == std::string::npos || fact.kind != FactKind::Birth);
 }
 
+// --- QA-19: achievement hooks ----------------------------------------------
+
+namespace {
+void loadRealAchievements(Fixture& f) {
+  NarrativeSources src;
+  src.achievements = readData("achievements.json");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+}
+
+bool hasGap(const Simulation& sim, const std::string& name) {
+  for (const auto& g : sim.achievementRuleGaps())
+    if (g.first == name) return true;
+  return false;
+}
+
+// Dies as `past`, and comes back two years on: returns the past self.
+PersonId liveAgain(Fixture& f) {
+  f.makeAdult(Sex::Female, 50);
+  const PersonId past = f.me().id;
+  f.sim.player().die("Fell", false);
+  CHECK(f.sim.resolveAfterlife());
+  return past;
+}
+
+PersonId someoneElse(Fixture& f, PersonId notThis) {
+  for (PersonId id : f.w().living)
+    if (id != f.me().id && id != notThis && f.w().person(id).present() && f.w().person(id).ageYears(f.w().today) >= 20)
+      return id;
+  return kNone;
+}
+} // namespace
+
+TEST_CASE(qa19_rules_compile_from_the_real_achievements_file) {
+  Fixture f(5);
+  loadRealAchievements(f);
+  for (const char* n : {"Boom Town", "Cupid, Unlicensed", "Nana Bell Knew", "Setting the Record Straight",
+                        "Some Things Never Change", "Water Under the Bridge"})
+    CHECK(!hasGap(f.sim, n));
+}
+
+TEST_CASE(introduced_couples_who_marry_count_as_matches) {
+  Fixture f(9);
+  loadRealAchievements(f);
+  f.makeAdult(Sex::Female, 40);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  // Six grown-ups nobody is attached to, for three couples.
+  std::vector<PersonId> pool;
+  for (PersonId id : w.living) {
+    Person& p = w.person(id);
+    if (id == f.me().id || !p.present() || p.ageYears(w.today) < 18 || pool.size() == 6) continue;
+    if (p.partner != kNone) w.person(p.partner).partner = kNone, w.person(p.partner).married = false;
+    p.partner = kNone;
+    p.married = false;
+    p.keepsToSelf = false;
+    pool.push_back(id);
+  }
+  CHECK(pool.size() == 6);
+  int matches = 0;
+  for (size_t i = 0; i + 1 < pool.size(); i += 2) {
+    const PersonId a = pool[i], b = pool[i + 1];
+    w.playerActionsUsed = 0;
+    if (!w.opinion(f.me().id, a) || !w.opinion(f.me().id, b)) CHECK(!api.introduce(a, b)); // you have to have met them
+    w.touch(f.me().id, a);
+    w.touch(f.me().id, b);
+    w.playerActionsUsed = 0;
+    CHECK(api.introduce(a, b));
+    CHECK(!api.introduce(a, a));
+    w.person(a).partner = b;
+    w.person(b).partner = a;
+    w.playerActionsUsed = 0;
+    CHECK(!api.introduce(a, b)); // already a couple
+    w.weddings.push_back(Wedding{a, b, w.today});
+    sys::holdWeddings(w);
+    CHECK(w.person(a).married);
+    ++matches;
+  }
+  CHECK(matches == 3);
+  const Soul& s = w.soul(f.sim.playerSoul());
+  CHECK(s.life.matchesMade == 3);
+  CHECK(s.lifeIntroductions.empty());
+  // A wedding nobody introduced counts for nothing.
+  const PersonId c = f.findSingle(Sex::Male, 20, 60), d = f.findSingle(Sex::Female, 20, 60);
+  if (c != kNone && d != kNone && d != f.me().id) {
+    w.person(c).partner = d;
+    w.person(d).partner = c;
+    w.weddings.push_back(Wedding{c, d, w.today});
+    sys::holdWeddings(w);
+    CHECK(s.life.matchesMade == 3);
+  }
+  sys::achievementHook(w, "yearly", f.me().id, kNone);
+  CHECK(s.hasAchievement("Cupid, Unlicensed"));
+}
+
+TEST_CASE(a_started_business_stays_open_and_boom_town_reads_its_growth) {
+  Fixture f(9);
+  loadRealAchievements(f);
+  f.makeAdult(Sex::Male, 35);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  BuildingId shop = kNone;
+  for (const auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace && shop == kNone) shop = b.id;
+  CHECK(shop != kNone);
+  w.buildings[size_t(shop)].open = true;
+  w.household(f.me().household).wealth = 5000;
+  CHECK(!api.startBusiness(shop)); // already open
+  w.buildings[size_t(shop)].open = false;
+  w.household(f.me().household).wealth = 10;
+  CHECK(!api.startBusiness(shop)); // can't afford it
+  w.household(f.me().household).wealth = 5000;
+  w.playerActionsUsed = 0;
+  CHECK(api.startBusiness(shop));
+  const Building& b = w.building(shop);
+  CHECK(b.open && b.foundedBy == f.me().id && b.foundedPopulation == w.population());
+  CHECK(f.me().workplace == shop);
+  // The town alone would close it in a town this size; the founder keeps it going.
+  for (auto& def : w.cfg.town.workplaces) def.minPopulationToOpen = 100000;
+  for (int d = 0; d < 14; ++d) f.sim.stepDay();
+  CHECK(w.building(shop).open);
+  sys::achievementHook(w, "yearly", f.me().id, kNone);
+  CHECK(!w.soul(f.sim.playerSoul()).hasAchievement("Boom Town"));
+  // Pretend the town was two-thirds this size the day it opened.
+  w.buildings[size_t(shop)].foundedPopulation = std::max(1, w.population() * 2 / 3);
+  sys::achievementHook(w, "yearly", f.me().id, kNone);
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Boom Town"));
+  // Once the founder is gone the town's rules apply again.
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  for (int d = 0; d < 14; ++d) f.sim.stepDay();
+  CHECK(!w.building(shop).open);
+}
+
+TEST_CASE(births_are_attended_and_nana_bell_can_know_you) {
+  Fixture f(31);
+  loadRealAchievements(f);
+  World& w = f.w();
+  // No clinic staff: the eldest grown-up of the midwife family attends.
+  for (PersonId id : w.living) {
+    Person& p = w.person(id);
+    if (p.workplace != kNone &&
+        w.cfg.town.workplaces[size_t(w.building(p.workplace).workplaceDef)].name == w.cfg.health.clinicWorkplace)
+      p.workplace = kNone;
+  }
+  PersonId mother = kNone;
+  setUpPregnancy(f, 3, mother);
+  const PersonId bell = someoneElse(f, mother);
+  CHECK(bell != kNone);
+  w.person(bell).lastName = "Bell";
+  w.person(bell).birthDay = w.today - yearsToDays(95); // the eldest Bell
+  const PersonId baby = sys::giveBirth(w, mother);
+  CHECK(w.person(baby).deliveredBy == bell);
+
+  // A new life, delivered by a Bell who remembers the last one.
+  const PersonId past = liveAgain(f);
+  sys::achievementHook(w, "incarnation", f.me().id, kNone);
+  CHECK(!w.soul(f.sim.playerSoul()).hasAchievement("Nana Bell Knew"));
+  f.me().deliveredBy = bell;
+  Memory m;
+  m.subject = past;
+  m.impression = 0.4;
+  m.strength = 0.8;
+  w.person(bell).memories.push_back(m);
+  sys::achievementHook(w, "incarnation", f.me().id, kNone);
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Nana Bell Knew"));
+}
+
+TEST_CASE(a_wrong_story_answered_from_a_record_sets_the_record_straight) {
+  Fixture f(12);
+  loadRealAchievements(f);
+  const PersonId past = liveAgain(f);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  f.makeAdult(Sex::Male, 30);
+  const PersonId teller = someoneElse(f, past);
+  CHECK(teller != kNone);
+  Memory m;
+  m.subject = past;
+  m.impression = w.reputation(past) >= 0 ? -0.9 : 0.9; // the story gets them backwards
+  m.strength = 1.0;
+  m.hops = 1;
+  w.person(teller).memories = {m};
+  w.playerActionsUsed = 0;
+  const Story s = api.hearStoryFrom(teller);
+  CHECK(s.exists && s.wrong);
+  CHECK(w.soul(f.sim.playerSoul()).lifeWrongStories.size() == 1);
+  const FactId told = w.addFact(FactKind::Town, 0.5, "Something told", {past});
+  const FactId read = w.addFact(FactKind::Town, 0.5, "Something read", {past});
+  w.learn(f.me().id, told, KnowledgeSource::Told);
+  w.learn(f.me().id, read, KnowledgeSource::Read);
+  w.playerActionsUsed = 0;
+  CHECK(api.tellFact(teller, told)); // hearsay doesn't correct anything
+  CHECK(w.soul(f.sim.playerSoul()).life.recordsCorrected == 0);
+  w.playerActionsUsed = 0;
+  CHECK(api.tellFact(teller, read));
+  CHECK(w.soul(f.sim.playerSoul()).life.recordsCorrected == 1);
+  CHECK(w.soul(f.sim.playerSoul()).lifeWrongStories.empty());
+  sys::achievementHook(w, "yearly", f.me().id, kNone);
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Setting the Record Straight"));
+}
+
+TEST_CASE(past_life_enemies_can_stay_enemies_or_become_friends) {
+  Fixture f(14);
+  loadRealAchievements(f);
+  const PersonId past = liveAgain(f);
+  World& w = f.w();
+  const PersonId foe = someoneElse(f, past);
+  const PersonId other = someoneElse(f, foe) == foe ? kNone : someoneElse(f, foe);
+  CHECK(foe != kNone);
+  Soul& soul = w.soul(f.sim.playerSoul());
+  soul.pastEnemies = {foe};
+  const PersonId me = f.me().id;
+  sys::achievementHook(w, "yearly", me, kNone);
+  CHECK(!soul.hasAchievement("Some Things Never Change"));
+  CHECK(!soul.hasAchievement("Water Under the Bridge"));
+  w.touch(me, foe).affinity = w.cfg.social.enemyThreshold - 0.1;
+  sys::achievementHook(w, "yearly", me, kNone);
+  CHECK(soul.hasAchievement("Some Things Never Change"));
+  CHECK(!soul.hasAchievement("Water Under the Bridge"));
+  w.touch(me, foe).affinity = w.cfg.social.friendThreshold + 0.05;
+  sys::achievementHook(w, "yearly", me, kNone);
+  CHECK(!soul.hasAchievement("Water Under the Bridge")); // not friends until it's both ways
+  w.touch(foe, me).affinity = w.cfg.social.friendThreshold + 0.05;
+  sys::achievementHook(w, "yearly", me, kNone);
+  CHECK(soul.hasAchievement("Water Under the Bridge"));
+  (void)other;
+}
+
 TEST_CASE(narrative_hooks_newest_child_living_birth_and_leaving_home) {
   Fixture f(9);
   NarrativeSources src;
@@ -3868,4 +4097,70 @@ TEST_CASE(any_household_can_pay_for_building_work) {
   w.household(hh).dissolved = true; // gone
   CHECK(!f.sim.spendForHousehold(hh, 1.0));
   CHECK(w.household(hh).wealth == now);
+}
+
+TEST_CASE(qa19_fields_survive_a_save_and_load) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 35);
+  World& w = f.w();
+  Soul& s = w.soul(f.sim.playerSoul());
+  const PersonId p0 = w.living[0] == f.me().id ? w.living[1] : w.living[0];
+  w.person(p0).deliveredBy = f.me().id;
+  w.buildings[0].foundedBy = f.me().id;
+  w.buildings[0].foundedPopulation = 42;
+  s.life.matchesMade = 2;
+  s.ledger.recordsCorrected = 1;
+  s.lifeIntroductions = {7, 9};
+  s.lifeWrongStories = {11};
+  const std::string snap = f.sim.save();
+  Simulation b(SimConfig{}, 1);
+  std::string err;
+  CHECK(b.load(snap, err));
+  const World& v = b.world();
+  const Soul& t = v.soul(b.playerSoul());
+  CHECK(v.person(p0).deliveredBy == f.me().id);
+  CHECK(v.buildings[0].foundedBy == f.me().id && v.buildings[0].foundedPopulation == 42);
+  CHECK(t.life.matchesMade == 2 && t.ledger.recordsCorrected == 1);
+  CHECK(t.lifeIntroductions == std::vector<uint64_t>({7, 9}) && t.lifeWrongStories == std::vector<uint64_t>({11}));
+}
+
+TEST_CASE(clinic_staff_attend_births_and_a_bell_on_staff_comes_first) {
+  Fixture f(31);
+  World& w = f.w();
+  BuildingId clinic = kNone;
+  for (const auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace && b.workplaceDef >= 0 &&
+        w.cfg.town.workplaces[size_t(b.workplaceDef)].name == w.cfg.health.clinicWorkplace)
+      clinic = b.id;
+  CHECK(clinic != kNone);
+  w.buildings[size_t(clinic)].open = true;
+  PersonId mother = kNone;
+  setUpPregnancy(f, 3, mother);
+  std::vector<PersonId> staff;
+  for (PersonId id : w.living) {
+    Person& p = w.person(id);
+    if (id == mother || id == f.me().id || !p.present() || p.ageYears(w.today) < 20 || staff.size() == 2) continue;
+    if (p.lastName == "Bell") p.lastName = "Notbell";
+    p.workplace = clinic;
+    staff.push_back(id);
+  }
+  CHECK(staff.size() == 2);
+  for (PersonId id : w.living)
+    if (w.person(id).workplace == clinic && std::find(staff.begin(), staff.end(), id) == staff.end())
+      w.person(id).workplace = kNone;
+  const PersonId first = sys::giveBirth(w, mother);
+  const PersonId att = w.person(first).deliveredBy;
+  CHECK(att == staff[0] || att == staff[1]);
+  w.person(staff[1]).lastName = "Bell";
+  w.person(mother).pregnancyDue = w.today;
+  w.person(mother).pregnancyFather = f.me().id;
+  const PersonId second = sys::giveBirth(w, mother);
+  CHECK(w.person(second).deliveredBy == staff[1]);
+  // No clinic and no Bells: the mother's mother, if she is around.
+  for (PersonId id : staff) w.person(id).workplace = kNone;
+  for (PersonId id : w.living)
+    if (w.person(id).lastName == "Bell") w.person(id).lastName = "Notbell";
+  const PersonId gran = w.person(mother).mother;
+  const PersonId third = sys::giveBirth(w, mother);
+  CHECK(w.person(third).deliveredBy == (gran != kNone && w.person(gran).present() ? gran : kNone));
 }

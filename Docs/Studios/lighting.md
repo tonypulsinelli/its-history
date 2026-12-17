@@ -152,12 +152,41 @@ variation hashes the world seed, played day and house id (never `World::rng`).
   (0 for a windowless basement). Rooms with two windows can be evaluated per
   window. The sim provides occupied, asleep, upkeep and the house id.
 
+## In Unreal: water, rooms and the sim's weather (LGT-11)
+
+`AIHLightingAtmosphere` now also:
+- **`GetWaterState()`** returns `FIHWaterState` (the Falls and the river, from `water.json`),
+  refreshed every `WaterRefreshSeconds` (1 s real time). Town's water material, VFX's Falls
+  Niagara and Audio's Falls loop read it.
+- **`EvaluateRoomLight(RoomKind, bOccupied, bAsleep, WindowAzimuthDeg, WindowSize, Upkeep, HouseId)`**
+  returns `FIHRoomLight` for one room through one window, now (from `interior.json`). Feed it
+  Interiors' `Data/Interiors/windows.csv` (use `AIHInteriorActor::GetWindows()` WorldAzimuth, which accounts for the actor's yaw; size).
+- **Town's water (LGT-13)**: every water update is also pushed into Town's
+  `/Game/ItsHistory/Town/Materials/MPC_ITH_Water` (TWN-13): scalars RiverLevel, RiverSpeed,
+  Turbidity, Ripple, RiverIce, FallsFlow, FallsIce, Icicles and vector Tint (linear). Missing
+  collection = logged once, water keeps Town's defaults.
+- **`SetSimWeather(bStorm, bFlood)`**: Slice passes the sim's storm/flood state here once the sim
+  records them (SIM-25); both stay false until then.
+
+## Season and night grade (LGT-12)
+
+`LightState` carries a light colour grade on top of the per-life grade: `gradeShadowGain`
+and `gradeShadowSat` (moonlit blue, less colourful shadows at night), `gradeHighlightGain`
+(each season's highlight warmth: spring fresh, summer warm, autumn amber, winter cool, times
+a golden-hour warmth when the sun is low on a clear evening) and `gradeMidSat` (winter muted,
+autumn rich, a little less under heavy cloud). Tunables: `seasons[].gradeHighlight` /
+`gradeMidSat` and the `"grade"` object in lighting.json (gains are `[r, g, b]`, 1 = neutral).
+`AIHLightingAtmosphere` writes them to its post-process as ColorGainShadows,
+ColorSaturationShadows, ColorSaturationMidtones and ColorGainHighlights only; the life grade
+(AIHAtmosphere: overall saturation, contrast, tint, white balance, LUT) is never touched.
+
 ## Cards
 
 LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·
 LGT-03 UE lighting actor · LGT-04 wet and snow surfaces · LGT-05 the Falls
 water and mist · LGT-06 night lights · LGT-09 storms and floods from the sim ·
-LGT-08 indoor light.
+LGT-08 indoor light · LGT-10 edge-input fixes · LGT-11 Unreal glue for water,
+rooms and sim weather · LGT-12 season and night grade.
 
 ## Open
 

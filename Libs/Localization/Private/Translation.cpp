@@ -1,10 +1,12 @@
 // Translation checker (LOC-05a). It's History, a game by Apoth/TP.
 #include "ItsHistoryLocalization/Translation.h"
 
+#include "ItsHistoryLocalization/Measure.h"
 #include "ItsHistoryLocalization/Plural.h"
 #include "Parse.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <map>
 #include <string>
 
@@ -122,6 +124,11 @@ std::vector<Issue> checkTranslation(std::string_view source, std::string_view ta
       out.push_back(Issue{0, true, "{" + name + "} is a gender in the source but a plural/ordinal count here"});
     if ((t & kGenderSelector) && (s & kCountSelector) && !(s & kGenderSelector))
       out.push_back(Issue{0, true, "{" + name + "} is a plural/ordinal count in the source but a gender here"});
+    if (s == 0 && std::binary_search(sNames.begin(), sNames.end(), name))
+      out.push_back(Issue{0, false,
+                          "{" + name + "} is used as a " + ((t & kCountSelector) ? "plural/ordinal count" : "gender") +
+                              " here but only as plain text in the source; the game may pass it as text and the "
+                              "selector would then fail. Ask LOC to add the selector to the English first"});
   }
 
   checkBlocks(tp.nodes, 0, canon, out);
@@ -145,7 +152,7 @@ size_t TableCheck::errors() const {
 size_t TableCheck::warnings() const { return issues.size() - errors(); }
 
 TableCheck checkTranslationTable(const StringTable& english, const StringTable& translated,
-                                 std::string_view culture) {
+                                 std::string_view culture, const Glossary* glossary) {
   TableCheck tc;
   tc.total = english.size();
   for (const StringRow& en : english.rows()) {
@@ -153,6 +160,16 @@ TableCheck checkTranslationTable(const StringTable& english, const StringTable& 
     if (!tr) continue;
     ++tc.translated;
     for (Issue& is : checkTranslation(en.source, tr->source, culture)) tc.issues.push_back(RowIssue{en.key, std::move(is)});
+    if (en.maxChars > 0 && !tr->source.empty()) {
+      const Fit f = fits(tr->source, en.maxChars, 100);
+      const std::string len = std::to_string(f.visible) + " chars (args as 8), MaxChars " + std::to_string(en.maxChars);
+      if (!f.fits)
+        tc.issues.push_back(RowIssue{en.key, Issue{0, true, "too long: " + len}});
+      else if (uint64_t(f.visible) * 10 > uint64_t(en.maxChars) * 9)
+        tc.issues.push_back(RowIssue{en.key, Issue{0, false, "over 90% of MaxChars: " + len}});
+    }
+    if (glossary)
+      for (Issue& is : checkGlossary(en.source, tr->source, *glossary)) tc.issues.push_back(RowIssue{en.key, std::move(is)});
   }
   for (const StringRow& tr : translated.rows()) {
     if (english.find(tr.key)) continue;

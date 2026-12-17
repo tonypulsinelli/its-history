@@ -235,6 +235,11 @@ namespace IhUI
 		return ConvertToast(omenToastFromText(FactId, ToUtf8(FactText)));
 	}
 
+	FIhOmenToastVM MakeGatedOmenToast(int32 FactId, const FString& FactText, const std::vector<SignInput>& Signs)
+	{
+		return ConvertToast(gateOmenToast(omenToastFromText(FactId, ToUtf8(FactText)), Signs));
+	}
+
 	TArray<FString> AlmanacSigns(const FString& AlmanacText)
 	{
 		TArray<FString> Out;

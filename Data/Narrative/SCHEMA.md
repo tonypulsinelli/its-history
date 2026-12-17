@@ -63,6 +63,7 @@ other `{...}` fails validation. Each maps to sim data (`Sim/Public/ItsHistory/Mo
 | `{job}` | workplace name | `Building::name` of `Person::workplace` |
 | `{father}` | the father in a birth record | `Fact::actors[2]` of a Birth fact |
 | `{child}` | a child's first name | `Person::children` |
+| `{newest_child}` | first name of self's most recently born living child (the newest of all if none live) | SIM-26 `newestChild` |
 | `{children_count}` | number of children | |
 | `{gap}` | years since the soul's last death | `Soul::lastGapYears` |
 | `{he_she}` `{him_her}` `{his_her}` `{He_She}` `{His_Her}` | the subject's pronouns | `Person::sex` |
@@ -214,6 +215,10 @@ reports any rule it can't compile:
 | `story.subject`, `story.tellerIsSubjectsChild` | `hearStory` | the story heard; whether its teller is a child of its subject |
 | `act.witnesses` | `actOnPastLife` | how many saw the slip |
 | `birth.parentMemoryOfPastSelf` | `incarnation` | the lowest impression either parent holds of a past self |
+| `soul.life.matchesMade`, `soul.life.recordsCorrected` (and `soul.ledger.`) | any hook | couples the player introduced (`PlayerApi::introduce`) who married while that life lasted; wrong stories about a past self answered by telling the teller a fact about that self the player read (QA-19) |
+| `self.business.growth` | any hook | population now / population the day the player started the business (`PlayerApi::startBusiness`), best open one; 0 if none (QA-19) |
+| `self.friends.pastEnemies`, `self.enemies.pastEnemies` | any hook | living people in `Soul::pastEnemies` who are now friends both ways / at or below `social.enemyThreshold` in self's eyes (QA-19) |
+| `birth.attendant.family == <name>`, `birth.attendantRemembersPastSelf` | `incarnation` | who attended self's birth (a clinic worker, else the eldest grown-up of `narrative.midwifeFamily`, else the mother's mother) and whether they hold a memory of a past self (QA-19) |
 
 ## Exceptions to strict JSON
 

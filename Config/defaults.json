@@ -170,6 +170,7 @@
     "rebuildHouseCost": 450,
     "defaultLotPrice": 800,
     "rebuildLandmarkCost": 1200,
+    "startBusinessCost": 800,
     "schoolEducationPerWeek": 0.0019,
     "startingWealthPerHousehold": 120,
     "startingTreasury": 800
@@ -488,7 +489,8 @@
     "newNeighborDays": 60,
     "nextDoorNumberGap": 4,
     "weddingGuestMinFamiliarity": 0.3,
-    "petDiedDays": 30
+    "petDiedDays": 30,
+    "midwifeFamily": "Bell"
   },
   "calendar": {
     "events": [

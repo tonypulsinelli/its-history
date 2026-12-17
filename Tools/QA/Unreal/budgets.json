@@ -1,14 +1,89 @@
 {
   "note": "QA proposal, 2026-12-16: 60 fps at 1440p, Epic scalability, Lumen + Nanite + Virtual Shadow Maps, on Tony's PC (the only Unreal machine). Revise at each milestone gate. Column names are the UE CSV profiler's; the first one present is used.",
   "metrics": [
-    {"name": "Frame time", "columns": ["FrameTime"], "p95": 16.7, "unit": "ms"},
-    {"name": "Game thread", "columns": ["GameThreadTime"], "p95": 10.0, "unit": "ms"},
-    {"name": "Render thread", "columns": ["RenderThreadTime"], "p95": 12.0, "unit": "ms"},
-    {"name": "GPU", "columns": ["GPUTime", "GPU/Total"], "p95": 15.0, "unit": "ms"},
-    {"name": "Lumen (GPU)", "columns": ["GPU/LumenSceneUpdate", "GPU/Lumen"], "p95": 4.0, "unit": "ms"},
-    {"name": "Shadow depths (VSM, GPU)", "columns": ["GPU/ShadowDepths"], "p95": 3.0, "unit": "ms"},
-    {"name": "Nanite (GPU)", "columns": ["GPU/Nanite", "GPU/NaniteVisBuffer"], "p95": 3.0, "unit": "ms"},
-    {"name": "Physical memory used", "columns": ["Memory/PhysicalUsedMB", "PhysicalUsedMB"], "p95": 12000, "unit": "MB"},
-    {"name": "Sim step (game thread)", "columns": ["Exclusive/GameThread/IHSimStep", "IHSimStep"], "p95": 2.0, "unit": "ms"}
-  ]
+    {
+      "name": "Frame time",
+      "columns": [
+        "FrameTime"
+      ],
+      "p95": 16.7,
+      "unit": "ms"
+    },
+    {
+      "name": "Game thread",
+      "columns": [
+        "GameThreadTime"
+      ],
+      "p95": 10.0,
+      "unit": "ms"
+    },
+    {
+      "name": "Render thread",
+      "columns": [
+        "RenderThreadTime"
+      ],
+      "p95": 12.0,
+      "unit": "ms"
+    },
+    {
+      "name": "GPU",
+      "columns": [
+        "GPUTime",
+        "GPU/Total"
+      ],
+      "p95": 15.0,
+      "unit": "ms"
+    },
+    {
+      "name": "Lumen (GPU)",
+      "columns": [
+        "GPU/LumenSceneUpdate",
+        "GPU/Lumen"
+      ],
+      "p95": 4.0,
+      "unit": "ms"
+    },
+    {
+      "name": "Shadow depths (VSM, GPU)",
+      "columns": [
+        "GPU/ShadowDepths"
+      ],
+      "p95": 3.0,
+      "unit": "ms"
+    },
+    {
+      "name": "Nanite (GPU)",
+      "columns": [
+        "GPU/Nanite",
+        "GPU/NaniteVisBuffer"
+      ],
+      "p95": 3.0,
+      "unit": "ms"
+    },
+    {
+      "name": "Physical memory used",
+      "columns": [
+        "Memory/PhysicalUsedMB",
+        "PhysicalUsedMB"
+      ],
+      "p95": 12000,
+      "unit": "MB"
+    },
+    {
+      "name": "Sim step (game thread)",
+      "columns": [
+        "Exclusive/GameThread/IHSimStep",
+        "IHSimStep"
+      ],
+      "p95": 2.0,
+      "unit": "ms"
+    }
+  ],
+  "sim": {
+    "note": "QA proposal 2026-12-16, headless qa_playtest on the Linux reference container (Xeon 2.3 GHz, one core per run). Measure with --no-save-check: the save check plays a second sim through each skip and doubles its cost. The time-skip sim runs on a worker during Cinematics' sequence (lift 2.5 s + title 2.6 s + descend 3.2 s at default tuning), so it must finish before the descent.",
+    "skipSecondsPerYear": 0.1,
+    "skipSecondsWorst": 6.0,
+    "msPerSimYear": 100.0,
+    "measured": "16 Dec, main 50ba3c9, family+striver x 8 seeds, 400 y: skip 0.045 s/gap-year median (0.082 worst), worst skip 2.56 s; 43 ms per sim year median."
+  }
 }

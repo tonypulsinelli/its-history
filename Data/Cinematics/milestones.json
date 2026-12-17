@@ -16,7 +16,11 @@
     {"id": "promoted", "shot": "low_hero", "seconds": 4, "letterbox": 0.8, "slowMo": 1, "echo": 0, "distance": 1.1, "cue": "promoted"},
     {"id": "omen_met", "shot": "push_in", "seconds": 5, "letterbox": 1, "slowMo": 0.7, "echo": 0.6, "distance": 1, "cue": "omen"},
     {"id": "deathbed", "shot": "push_in", "seconds": 7, "letterbox": 1, "slowMo": 0.8, "echo": 0.25, "distance": 1.2, "cue": "deathbed"},
-    {"id": "all_omens_met", "shot": "high_lonely", "seconds": 6.5, "letterbox": 1, "slowMo": 0.6, "echo": 1, "distance": 0.8, "cue": "all_omens"}
+    {"id": "all_omens_met", "shot": "high_lonely", "seconds": 6.5, "letterbox": 1, "slowMo": 0.6, "echo": 1, "distance": 0.8, "cue": "all_omens"},
+    {"id": "recognize_grave", "shot": "high_lonely", "seconds": 6, "letterbox": 1, "slowMo": 0.6, "echo": 0.8, "distance": 0.9, "cue": "recognize_grave"},
+    {"id": "recognize_home", "shot": "wide", "seconds": 5.5, "letterbox": 0.8, "slowMo": 0.85, "echo": 0.6, "distance": 1, "cue": "recognize_home"},
+    {"id": "recognize_face", "shot": "two_shot", "seconds": 4.5, "letterbox": 0.6, "slowMo": 0.9, "echo": 0.5, "distance": 1.2, "cue": "recognize_face"},
+    {"id": "recognize_words", "shot": "push_in", "seconds": 4.5, "letterbox": 0.6, "slowMo": 0.9, "echo": 0.7, "distance": 0.8, "cue": "recognize_words"}
   ],
   "easeInSeconds": 1.1,
   "easeOutSeconds": 1.2,

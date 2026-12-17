@@ -136,3 +136,61 @@ def describe(obj, depth: int = 2, _seen=None):
 
 def methods(obj):
     return sorted(n for n in dir(obj) if not n.startswith("_") and callable(getattr(obj, n, None)))
+
+
+def memory_load():
+    """Windows physical memory in use, percent (None elsewhere or on error).
+    Tony's PC rule: a job stops at 75%; we don't start new work at 62%+."""
+    try:
+        import ctypes
+
+        class MemStatus(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        st = MemStatus()
+        st.dwLength = ctypes.sizeof(MemStatus)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+            return int(st.dwMemoryLoad)
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+def env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        warn("%s is not a number; using %s" % (name, default))
+        return int(default)
+
+
+def read_json(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def write_json(path, doc):
+    """Written to a temp file and swapped in, so a job killed mid-write (RAM
+    guard) never leaves a truncated ledger behind."""
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(doc, f, indent=1, sort_keys=True, default=str)
+        os.replace(tmp, path)
+    except Exception as exc:  # noqa: BLE001
+        warn("write %s: %s" % (path, exc))
+
+
+def collect_garbage():
+    if unreal is not None:
+        try:
+            unreal.SystemLibrary.collect_garbage()
+        except Exception as exc:  # noqa: BLE001
+            warn("collect_garbage: %s" % exc)

@@ -170,13 +170,19 @@ static void everyBeatsMilestoneHasARecipe() {
     if (!has) std::printf("  no recipe for beats.json milestone \"%s\"\n", id.c_str());
     CHECK(has);
   }
+  size_t own = 0;
   for (const MilestoneRecipe& r : t.recipes) {
+    if (r.id.compare(0, 10, "recognize_") == 0) {  // CIN-09: Cinematics' own recognition scenes
+      ++own;
+      continue;
+    }
     bool inBeats = false;
     for (const std::string& id : ids) inBeats = inBeats || id == r.id;
     if (!inBeats) std::printf("  recipe \"%s\" is not a beats.json milestone\n", r.id.c_str());
     CHECK(inBeats);
   }
-  CHECK(t.recipes.size() == ids.size());
+  CHECK(own == 4);
+  CHECK(t.recipes.size() == ids.size() + own);
 }
 
 static void recipesAreThoughtful() {
@@ -190,7 +196,9 @@ static void recipesAreThoughtful() {
   CHECK(findRecipe(t, "omen_met")->echo > 0 && findRecipe(t, "all_omens_met")->echo == 1);
   for (const MilestoneRecipe& r : t.recipes) {
     CHECK(r.seconds >= 3 && r.seconds <= 7);
-    if (r.id != "omen_met" && r.id != "all_omens_met" && r.id != "deathbed") CHECK(r.echo == 0);
+    const bool echoes = r.id == "omen_met" || r.id == "all_omens_met" || r.id == "deathbed" || r.id.compare(0, 10, "recognize_") == 0;
+    if (echoes) CHECK(r.echo > 0);
+    else CHECK(r.echo == 0);
   }
 }
 
@@ -389,7 +397,7 @@ static void sameInputSameFrames() {
   std::printf("milestone frame hash %016llx\n", (unsigned long long)h);
   // GCC = Clang (16 Dec 2026). MSVC must print the same. A deliberate change to the plan or the
   // default tuning moves it: update it in the same commit.
-  CHECK(h == 0xe157119bf83f4708ull);
+  CHECK(h == 0x4e062953b587fe6eull);
 }
 
 int main(int argc, char** argv) {

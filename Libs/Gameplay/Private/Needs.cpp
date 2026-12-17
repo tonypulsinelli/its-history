@@ -1,18 +1,32 @@
 #include "ItsHistoryGameplay/Needs.h"
 
+#include <cmath>
+
 namespace ihg {
 
-static double clamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
+// NaN-safe: a NaN reads as lo (QA-LF-GPL, Needs.cpp:7).
+static double clamp(double v, double lo, double hi) { return !(v >= lo) ? lo : (v > hi ? hi : v); }
 
-void Needs::set(Need n, double v) { values_[size_t(n)] = clamp(v, 0.0, 1.0); }
+void Needs::set(Need n, double v) {
+  if (std::isnan(v)) return; // a NaN can't be a need level: keep the old one
+  values_[size_t(n)] = clamp(v, 0.0, 1.0);
+}
 
 void Needs::tick(const GameplayConfig& cfg, Stage stage, double hours, const ActivityDef* activity,
                  const DrainScale* drain) {
-  if (hours <= 0) return;
+  if (!(hours > 0)) return; // zero, negative or NaN: nothing passes (QA-LF-GPL-3)
+  if (hours > kMaxTickHours) hours = kMaxTickHours; // inf or an absurd tick
   // Integrate in steps of at most a quarter hour so a long tick and many short
   // ones agree closely, and band hours are counted at the mood of each step.
   double left = hours;
   while (left > 1e-9) {
+    // A very long tick that has settled (no moodlets left, no need moving)
+    // can't change any more: count the rest at the current band in one go.
+    // Ticks under kSettleAfterHours never take this path, so play is unchanged.
+    if (left >= kSettleAfterHours && moodlets_.empty() && settled(cfg, stage, activity, drain)) {
+      bandHours_[size_t(band(cfg))] += left;
+      break;
+    }
     const double h = left < 0.25 ? left : 0.25;
     left -= h;
     bandHours_[size_t(band(cfg))] += h;
@@ -27,8 +41,29 @@ void Needs::tick(const GameplayConfig& cfg, Stage stage, double hours, const Act
     }
     for (ActiveMoodlet& m : moodlets_) m.hoursLeft -= h;
     for (size_t k = moodlets_.size(); k-- > 0;)
-      if (moodlets_[k].hoursLeft <= 0) moodlets_.erase(moodlets_.begin() + long(k));
+      if (!(moodlets_[k].hoursLeft > 0)) moodlets_.erase(moodlets_.begin() + long(k));
   }
+}
+
+bool Needs::settled(const GameplayConfig& cfg, Stage stage, const ActivityDef* activity,
+                    const DrainScale* drain) const {
+  for (int i = 0; i < kNeedCount; ++i) {
+    const Need n = Need(i);
+    const NeedDef* d = cfg.need(n);
+    double decay = d ? d->decayPerHour.at(stage) : 0.0;
+    if (drain) decay *= drain->scale[size_t(i)];
+    if (activity && activity->sleep && n != Need::Energy) decay *= cfg.mood.sleepDrain;
+    const double gain = activity ? activity->delta(n) : 0.0;
+    const double rate = gain - decay;
+    const double v = values_[size_t(i)];
+    if (std::isnan(rate)) { // clamp() pins a NaN step to 0
+      if (v > 0.0) return false;
+      continue;
+    }
+    if (rate > 0 && v < 1.0) return false;
+    if (rate < 0 && v > 0.0) return false;
+  }
+  return true;
 }
 
 bool Needs::addMoodlet(const GameplayConfig& cfg, const std::string& id) {
