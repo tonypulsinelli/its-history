@@ -959,3 +959,22 @@ milestone moment by itself after `FIHPacingView::MilestoneSeconds`. The UI follo
   (+0.25 s) after it shows, unless the player closes it sooner. A per-card serial
   makes sure the timer closes only its own card. The UI then never calls
   `EndMoment` for it, because Gameplay already has.
+
+## 23. Finds in the Notebook: what a later life reads of an earlier one (UI-26)
+
+The Notebook's fourth tab, **Finds**, lists the papers *this* life has read
+(registers, headstones, letters, deeds, diaries, newspapers, the Almanac, wills),
+and under "Houses that felt like home" the homes a past self lived in that this life has
+stood near and felt. Words: `Libs/UI` `Finds` (tested, sim-free).
+
+| Rule | How |
+|---|---|
+| Knowledge-gated | Only records this life has read: Slice's `UIHSimSubsystem::GetReadRecords()` (SLC-25; Build.cs switches `IH_UI_SIM_READ_RECORDS` on when it appears), until then the records read through the `ReadRecord`/`VisitHeadstone` verbs this life. Both reset when a life ends (TimeSkip, Boot, Ended, a new run). A home shows only after its echo was felt nearby, and only as a feeling ("You lived here once. Only you feel it."), never as something the character can say. |
+| Echo amber | Records with `bEcho` (by or about a past self) come first, with an amber bar, an amber heading and Narrative's echo line ("This one feels like yours."). Then the most recently read. |
+| The words | `Record::text` exactly as the sim (Narrative) wrote it: line breaks kept, nothing re-cased, at most 40 lines of 600 bytes. Through `ShownString` (a suicide's method out, by subject id and past selves) and then `safeText` per line; one intimate word and the page reads only "Something private happened." |
+| Heading | Per record kind, Narrative's `notebook_record_<kind>` (snake_case: `notebook_record_death_record`), with English defaults in `Finds.cpp` until the string tables are wired. Meta: "Year 61 · Town Hall". Worn pages (condition < 40): "Hard to read in places." |
+| Narrative keys | `notebook_finds_header`, `notebook_finds_empty`, `notebook_finds_echo`, `notebook_finds_house_header` (NAR-18). |
+
+Subsystem: `GetFinds()` (BlueprintPure, `FIhFindsVM`). Screen: `FindsTabButton`,
+`FindsPage`, `FindsList`, `FindsEmptyText`, `FindsHomesHeaderText`,
+`FoundHomesList` (all optional for a designer tree), `OnFindsUpdated`.
