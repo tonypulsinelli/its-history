@@ -56,7 +56,7 @@ std::vector<OmenVM> buildOmens(const World& w, SoulId soul) {
     o.fulfilled = st.met;
     if (almanac && i < almanac->facts.size()) o.almanacFact = almanac->facts[i];
     o.bReadInAlmanac = cur != kNone && o.almanacFact != kNone && w.knows(cur, o.almanacFact);
-    o.hint = o.bReadInAlmanac ? kAlmanacReadHint : kAlmanacHint;
+    o.hint = o.bReadInAlmanac ? almanacReadHint() : almanacHint();
     out.push_back(o);
   }
   return out;
@@ -64,7 +64,7 @@ std::vector<OmenVM> buildOmens(const World& w, SoulId soul) {
 
 OmenMeterVM buildOmenMeter(const World& w, SoulId soul) {
   OmenMeterVM m;
-  m.place = kAlmanacPlace;
+  m.place = almanacPlace();
   m.birthChoices = w.cfg.rebirthChoice.choices;
   if (!detail::validSoulId(w, soul)) return m;
   const Soul& s = w.soul(soul);

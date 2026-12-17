@@ -25,19 +25,6 @@ std::string deathEpitaph(const Record& r) {
   return lines[2];
 }
 
-// The last home's state in the UI's words (never the sim's enum text).
-std::string deathHouseStage(BuildingStage st) {
-  switch (st) {
-    case BuildingStage::Pristine: return tr("ui.death.house_stage_pristine");
-    case BuildingStage::Worn: return tr("ui.death.house_stage_worn");
-    case BuildingStage::Shabby: return tr("ui.death.house_stage_shabby");
-    case BuildingStage::Derelict: return tr("ui.death.house_stage_derelict");
-    case BuildingStage::Ruin: return tr("ui.death.house_stage_ruin");
-    case BuildingStage::EmptyLot: return tr("ui.death.house_stage_empty_lot");
-  }
-  return tr("ui.death.house_stage_worn");
-}
-
 } // namespace
 
 DeathVM buildDeath(const World& w, SoulId soul) {
@@ -66,7 +53,7 @@ DeathVM buildDeath(const World& w, SoulId soul) {
   // A death the sim never classified (or a move away) keeps the sim's words.
   vm.cause = deathCauseText(vm.deathKind, p.causeOfDeath, vm.killedByName);
   if (vm.bSuicide)
-    vm.careNote = kSuicideCareNote;
+    vm.careNote = suicideCareNote();
 
   LegacyLedgerVM& L = vm.ledger;
   if (p.headstone != kNone && p.headstone < RecordId(w.records.size())) {
@@ -84,7 +71,7 @@ DeathVM buildDeath(const World& w, SoulId soul) {
     L.houseName = safeText(b.name);
     const BuildingStage st = detail::buildingStage(w, b);
     L.houseStanding = b.generation == h.generation && st < BuildingStage::Ruin;
-    L.houseStage = b.generation == h.generation ? deathHouseStage(st) : tr("ui.death.house_gone");
+    L.houseStage = b.generation == h.generation ? buildingStageText(st) : tr("ui.death.house_gone");
   }
   for (PersonId c : p.children) {
     ++L.childrenTotal;

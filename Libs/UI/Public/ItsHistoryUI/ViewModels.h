@@ -45,7 +45,7 @@ struct OmenVM {
   bool fulfilled = false;      // OmenState::met
   FactId almanacFact = kNone;  // the Almanac's line for it (an Omen fact)
   bool bReadInAlmanac = false; // the current character has read it there
-  std::string hint;            // where it is written (kAlmanacHint / kAlmanacReadHint)
+  std::string hint;            // where it is written (almanacHint() / almanacReadHint())
 };
 
 // This life's omens and the birth choice they unlock.
@@ -56,7 +56,7 @@ struct OmenMeterVM {
   bool bBirthChoiceUnlocked = false; // Soul::rebirthChoiceUnlocked: next time, you choose
   int birthChoices = 0;          // rebirthChoice.choices: births offered when unlocked
   RecordId almanac = kNone;      // Soul::almanac
-  std::string place;             // kAlmanacPlace
+  std::string place;             // almanacPlace()
 };
 
 std::vector<OmenVM> buildOmens(const World& w, SoulId soul);
@@ -65,14 +65,19 @@ OmenMeterVM buildOmenMeter(const World& w, SoulId soul);
 // "Oct, Year 34" for a sim day: the town's own calendar (World::yearLabel).
 // The sim year is 52 weeks; months are 1/12 of it.
 std::string formatMonthYear(const World& w, Day d);
-const char* stageLabel(LifeStage s);
+std::string stageLabel(LifeStage s);
+// What the player reads for these enums (UI-LOC-4; toString() stays an id).
+std::string relationLabelText(RelationLabel l);
+// A building's state in plain words, lower case ("well kept", "a ruin").
+std::string buildingStageText(BuildingStage s);
 // Stamp for an ink entry: "LIVED IT", "TOLD", "READ IT", "PUBLIC RECORD".
-const char* sourceStamp(KnowledgeSource s);
+std::string sourceStamp(KnowledgeSource s);
 
 // --- HUD ------------------------------------------------------------------
 
 enum class NeedKind : uint8_t { Hunger, Energy, Hygiene, Social, Fun, Purpose };
 const char* toString(NeedKind k);
+std::string needLabelText(NeedKind k); // the HUD's word for it
 constexpr float kNeedCriticalBelow = 0.2f;
 
 // The sim core has no needs yet; the engine owns them and passes them in (0..1).
@@ -202,6 +207,7 @@ NotebookVM buildNotebook(const World& w, SoulId soul);
 
 enum class Verb : uint8_t { Talk, Joke, Flirt, Comfort, Argue, Gossip, Insult, Introduce, Sabotage };
 const char* toString(Verb v);
+std::string verbLabelText(Verb v); // the wheel's word for it
 constexpr int kVerbCount = 9;
 
 struct WheelVerbVM {
@@ -252,7 +258,7 @@ constexpr int kMaxInkTopics = 24;  // over all pages (3 pages)
 constexpr int kMaxGatedTopics = 6; // over all pages (3 pages)
 // Who counts as an adult (romance, people labels) is the sim's
 // SimConfig::population.adultAge, never a UI constant.
-extern const char* const kGatedTopicReason;
+std::string gatedTopicReason();
 
 // topicPage picks which page of topics to return (clamped to the last one).
 WheelVM buildWheel(const World& w, SoulId soul, PersonId target, int topicPage = 0);

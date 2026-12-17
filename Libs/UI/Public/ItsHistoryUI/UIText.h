@@ -46,14 +46,20 @@ size_t uiTextRows();
 // The raw pattern for a key, or nullptr.
 const std::string* uiPattern(std::string_view key);
 
+// A person's grammatical gender for {g}|gender(...) blocks. Neuter (they) when
+// the sex is unknown or must not be revealed.
+enum class TextGender : uint8_t { Masculine, Feminine, Neuter };
+
 // One named argument for tr().
 struct TextArg {
-  enum class Kind : uint8_t { Int, Text };
+  enum class Kind : uint8_t { Int, Text, Gender };
   std::string name;
   Kind kind = Kind::Text;
   int64_t i = 0;
   std::string s;
+  TextGender g = TextGender::Neuter;
 
+  TextArg(const char* n, TextGender v);
   TextArg(const char* n, int v);
   TextArg(const char* n, int64_t v);
   TextArg(const char* n, std::string_view v);

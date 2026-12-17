@@ -50,8 +50,8 @@ bool readFile(const std::string& path, std::string& out) {
 
 const std::vector<std::string>& uiTextTables() {
   static const std::vector<std::string> stems = {
-      "UI_DayPlan", "UI_DeathRebirth", "UI_HouseKit", "UI_LifeLength",
-      "UI_Notebook", "UI_SettingsMenu", "UI_SkipOverlay",
+      "UI_Common", "UI_DayPlan", "UI_DeathRebirth", "UI_Echo", "UI_HouseKit", "UI_Hud", "UI_LifeLength",
+      "UI_Notebook", "UI_Omen", "UI_Safety", "UI_SettingsMenu", "UI_SkipOverlay", "UI_TimeSkip", "UI_Wheel",
   };
   return stems;
 }
@@ -116,6 +116,7 @@ const std::string* uiPattern(std::string_view key) {
   return it == c.rows.end() ? nullptr : &it->second;
 }
 
+TextArg::TextArg(const char* n, TextGender v) : name(n), kind(Kind::Gender), g(v) {}
 TextArg::TextArg(const char* n, int v) : name(n), kind(Kind::Int), i(v) {}
 TextArg::TextArg(const char* n, int64_t v) : name(n), kind(Kind::Int), i(v) {}
 TextArg::TextArg(const char* n, std::string_view v) : name(n), kind(Kind::Text), s(v) {}
@@ -129,8 +130,15 @@ std::string tr(std::string_view key, const std::vector<TextArg>& args) {
   if (!pattern) return std::string(key);
   loc::Args a;
   for (const TextArg& t : args) {
-    if (t.kind == TextArg::Kind::Int) a.setInt(t.name, t.i);
-    else a.setText(t.name, t.s);
+    if (t.kind == TextArg::Kind::Int) {
+      a.setInt(t.name, t.i);
+    } else if (t.kind == TextArg::Kind::Gender) {
+      a.setGender(t.name, t.g == TextGender::Masculine   ? loc::Gender::Masculine
+                          : t.g == TextGender::Feminine ? loc::Gender::Feminine
+                                                        : loc::Gender::Neuter);
+    } else {
+      a.setText(t.name, t.s);
+    }
   }
   return loc::format(*pattern, a, catalog().culture).text;
 }
