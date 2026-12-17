@@ -47,6 +47,7 @@ namespace
 		int32 SeasonsSeen = 0;
 		int32 LastSeasonDay = -1;
 		int32 Cards = 0;
+		FName LastBeat;         // the beat card already answered (its view stays valid all season)
 		double StepStart = 0.0;
 		double Start = 0.0;
 	};
@@ -73,10 +74,12 @@ namespace
 
 	void Finish()
 	{
+		UIHSimSubsystem* S = Sim();
 		if (UIHGameplaySubsystem* G = Gameplay())
 		{
 			G->SetAutopilotForced(false);
-			G->ReturnToDirector();
+			// Not over a death card or a time skip: only a living life gets the director back.
+			if (S && S->GetPhase() == EIHPhase::Living) G->ReturnToDirector();
 		}
 		UE_LOG(LogItsHistory, Display, TEXT("IH_GPL_CHAPTER done pass=%d seconds=%.0f"), GChapter.bPass ? 1 : 0,
 			FPlatformTime::Seconds() - GChapter.Start);
@@ -102,7 +105,13 @@ namespace
 		GChapter.SeasonsSeen = 0;
 		GChapter.Cards = 0;
 		GChapter.StepStart = FPlatformTime::Seconds();
-		if (UIHGameplaySubsystem* G = Gameplay()) GChapter.LastSeasonDay = G->GetLastSeason().PlayedDay;
+		if (UIHGameplaySubsystem* G = Gameplay())
+		{
+			GChapter.LastSeasonDay = G->GetLastSeason().PlayedDay;
+			// Hold the clock until the step has aged the character, so no part of the
+			// last step's season leaks into this one.
+			if (Next == EStep::School || Next == EStep::Work) G->SetPlayerSpeed(EIHSpeed::Paused);
+		}
 	}
 
 	// Answer whatever card holds the clock, the way a player would.
@@ -113,8 +122,11 @@ namespace
 		const FIHObligationView Ob = G.GetObligation();
 		if (Ob.Kind != EIHObligation::None && !Ob.bStanceChosen)
 			G.ChooseStance(EIHStance::HeadDown);
-		else if (G.GetBeat().bValid)
+		else if (G.GetBeat().bValid && G.GetBeat().Id != GChapter.LastBeat)
+		{
+			GChapter.LastBeat = G.GetBeat().Id;
 			G.AnswerBeatChoice(0);
+		}
 		else
 			G.EndMoment();
 	}
@@ -135,6 +147,8 @@ namespace
 		if (Sum.PlayedDay == GChapter.LastSeasonDay) return;
 		GChapter.LastSeasonDay = Sum.PlayedDay;
 		++GChapter.SeasonsSeen;
+		// The first season to close after the age jump began before it: skip it.
+		if (GChapter.SeasonsSeen == 1) return;
 		if (Sum.Obligation == Want)
 		{
 			if (Want == EIHObligation::School)

@@ -435,7 +435,7 @@ To check a log, run
 `python SourceArt/Gameplay/Smoke/check_chapter.py <log>`. It exits with 0 only if school, work and
 the dare all passed.
 
-Slice's `-ihsmoke` script runs the command after the new game loads. It needs a Development
+Slice is asked to run the command from the `-ihsmoke` script after the new game loads; that call isn't in the repo yet. It needs a Development
 build, because Shipping has no console commands.
 
 ### Sim hooks that are not merged yet

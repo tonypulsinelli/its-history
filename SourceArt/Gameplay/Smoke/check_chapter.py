@@ -14,6 +14,9 @@ def check(lines):
     fails = []
     done = None
     for line in lines:
+        if re.search(r"IH_GPL_CHAPTER start\b", line):  # a later run replaces an earlier one
+            seen, fails, done = {}, [], None
+            continue
         m = re.search(r"IH_GPL_CHAPTER done pass=(\d)", line)
         if m:
             done = m.group(1) == "1"
