@@ -40,6 +40,7 @@ struct FIHBuildKitModule
 	float GradeZ = 0.f;                 // ground level inside a below-grade module: place at Z = -GradeZ
 	EIHBuildKitMount Mount = EIHBuildKitMount::None;
 	bool bCatalogSized = false;         // kit_build.json: Size = [catalog d, catalog w, height]
+	bool bCentrePivot = false;          // Interiors' props: pivot at the footprint centre, base at z 0 (front +X)
 	TArray<FString> Variants;           // the first is the base mesh
 	TMap<FString, FVector> VariantSizes;
 	TMap<FString, FString> CatalogVariant; // catalog piece id -> variant

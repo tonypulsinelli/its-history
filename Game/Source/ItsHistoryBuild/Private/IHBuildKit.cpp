@@ -127,6 +127,7 @@ void FIHBuildKit::LoadInteriorProps()
 		FIHBuildKitModule M;
 		M.Id = TEXT("SM_INT_") + F[IdCol];
 		M.Size = FVector(FCString::Atof(*F[DCol]), FCString::Atof(*F[WCol]), FCString::Atof(*F[HCol]));
+		M.bCentrePivot = true; // IHInteriorActor.h: props pivot at the footprint centre, front +X
 		Modules.Add(TEXT("INT:") + F[IdCol], MoveTemp(M));
 		++Added;
 	}

@@ -900,7 +900,7 @@ bool AIHBuildPreview::DrawKitPiece(const FIHBuildPieceView& P, const TMap<FIntVe
 			Z = P.Floor == 0 ? PlinthCm - (RoomSlabCm - 1.f) : StoreyBaseZ(P.Floor) - RoomSlabCm;
 		}
 		(void)bComposite;
-		Placed += AddKitInstance(PartMesh, Part.Size, Turns, BoxMin, BoxMax, Z, bFitX, bFitY, P.Wear, Part.MeshName);
+		Placed += AddKitInstance(PartMesh, Part.Size, Turns, BoxMin, BoxMax, Z, bFitX, bFitY, P.Wear, Part.MeshName, PartMod.bCentrePivot);
 	}
 	if (!Placed.IsValid) return false;
 	Min = Placed.Min;
@@ -964,7 +964,8 @@ UInstancedStaticMeshComponent* AIHBuildPreview::KitGroup(UStaticMesh* Mesh)
 }
 
 FBox AIHBuildPreview::AddKitInstance(UStaticMesh* Mesh, const FVector& ModuleSize, int32 QuarterTurns, const FVector& BoxMin,
-                                     const FVector& BoxMax, float BaseZ, bool bFitX, bool bFitY, float Wear, const FString& MeshName)
+                                     const FVector& BoxMax, float BaseZ, bool bFitX, bool bFitY, float Wear, const FString& MeshName,
+                                     bool bCentrePivot)
 {
 	static const int32 FrontX[4] = {1, 0, -1, 0};
 	static const int32 FrontY[4] = {0, 1, 0, -1};
@@ -980,6 +981,18 @@ FBox AIHBuildPreview::AddKitInstance(UStaticMesh* Mesh, const FVector& ModuleSiz
 	{
 		WarnOnce(MeshName + TEXT("#scale"), FString::Printf(TEXT("%s is %.0f x %.0f cm but its plan footprint is %.0f x %.0f; scaled to fit."),
 			*MeshName, ModuleSize.X, ModuleSize.Y, AlongFront, AlongSide));
+	}
+	if (bCentrePivot)
+	{
+		// Interiors' props: pivot at the footprint centre, base at z 0. Stand it
+		// in the middle of its catalog footprint (never stretched: bFit* are off).
+		const FVector Centre((BoxMin.X + BoxMax.X) * 0.5, (BoxMin.Y + BoxMax.Y) * 0.5, BaseZ);
+		const FTransform C(FRotator(0.f, Q * 90.f, 0.f), Centre, Scale);
+		UInstancedStaticMeshComponent* CG = KitGroup(Mesh);
+		const int32 CIndex = CG->AddInstance(C);
+		CG->SetCustomDataValue(CIndex, 0, Wear, true);
+		const FVector Half(ModuleSize.X * 0.5, ModuleSize.Y * 0.5, 0.0);
+		return FBox(-Half, FVector(Half.X, Half.Y, ModuleSize.Z)).TransformBy(C);
 	}
 	// Pivot (bottom-left-back) on the footprint corner at the back and on the left.
 	const float PivotX = (Fx + Rx) > 0 ? BoxMin.X : BoxMax.X;
