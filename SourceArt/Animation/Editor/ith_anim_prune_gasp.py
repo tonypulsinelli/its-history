@@ -120,7 +120,6 @@ def plan_replacements(by_name: dict, referencers_of, replace=None) -> dict:
     """{old package: new package} for REPLACE entries whose both ends exist (by asset name)
     and whose old asset is used only by the allowed referencer names (or by nothing)."""
     replace = REPLACE if replace is None else replace
-    allowed_pkgs = {}
     out = {}
     for old, (new, allowed) in sorted(replace.items()):
         if old not in by_name or new not in by_name or by_name[old] == by_name[new]:
@@ -256,7 +255,7 @@ def main():
         by_name.setdefault(name, pkg)
         if name in group_of_name:
             groups[group_of_name[name]].add(pkg)
-        elif _class_of(pkg) in PRUNE_CLASSES:
+        elif _class_of(pkg) in PRUNE_CLASSES and not any(pkg.startswith(f + "/") for f in FOLDERS):
             groups["maps"].add(pkg)
         if name in NOTIFY_NAMES:
             notify_pkgs.add(pkg)
@@ -289,10 +288,10 @@ def main():
     report["outside_classes"] = classes
     allowed, blocked = gate_groups(groups, lambda t: refs.get(t) or _referencers(t),
                                    lambda p: classes.get(p) or _class_of(p), notify_pkgs)
-    if force:
-        allowed, blocked = sorted(groups), {}
     report["allowed_groups"] = allowed
-    report["blocked"] = blocked
+    report["blocked"] = blocked  # the real gate result, also on a forced run
+    if force:
+        allowed = sorted(groups)
     report["fragile"] = frag = sorted({p for v in blocked.values() for p in v})
     C.log("gasp prune: %d targets in %d groups; allowed %s; blocked %s"
           % (len(targets), len(groups), allowed, sorted(blocked)))
@@ -303,6 +302,13 @@ def main():
     if apply:
         for old, new in replacements.items():
             _replace(old, new, report)
+            if _exists(old):  # consolidation left the package (or a redirector) behind
+                C.warn("%s still there after consolidating; deleting it" % old)
+                try:
+                    unreal.EditorAssetLibrary.delete_asset(old)
+                except Exception as exc:  # noqa: BLE001
+                    C.warn("delete %s: %s" % (old, exc))
+            report.setdefault("replace_gone", {})[old] = not _exists(old)
         doomed = sorted(set().union(*(groups[g] for g in allowed))) if allowed else []
         for t in doomed:
             ok = False
@@ -312,7 +318,7 @@ def main():
                 C.warn("delete %s: %s" % (t, exc))
             (report["deleted"] if ok else report["failed"]).append(t)
         C.log("gasp prune: deleted %d, failed %d" % (len(report["deleted"]), len(report["failed"])))
-        if frag and not force:
+        if blocked and not force:
             C.warn("%d group(s) kept back by fragile referencers (see report; ITH_PRUNE_FORCE=1 deletes anyway)"
                    % len(blocked))
         C.scan((GASP,))
