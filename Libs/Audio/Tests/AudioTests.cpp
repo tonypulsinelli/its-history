@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <set>
 #include <string>
 
@@ -232,6 +233,27 @@ static void skipCues() {
   for (int i = 0; i < 8; ++i) CHECK(bellPitch(i) > 0.95 && bellPitch(i) < 1.05);
 }
 
+// QA fuzz findings (2026-12-16): non-finite input must not reach the mixer,
+// and huge life indices must not overflow.
+static void edgeInputs() {
+  const double inf = std::numeric_limits<double>::infinity(), nan = std::numeric_limits<double>::quiet_NaN();
+  for (double bad : {nan, inf, -inf}) {
+    CHECK(std::isfinite(nightAmount(bad)));
+    CHECK(std::isfinite(decayMix(bad, 200)));
+    CHECK(std::isfinite(approach(bad, 1, 0.1, 2)) && std::isfinite(approach(0.5, bad, 0.1, 2)));
+    CHECK(std::isfinite(approach(0.5, 1, bad, 2)) && std::isfinite(approach(0.5, 1, 0.1, bad)));
+    DirectorInput in; in.phase = Phase::Living; in.hour = bad; in.townUpkeep = bad;
+    BedMix m = bedMix(in);
+    CHECK(std::isfinite(m.thrivingDay) && std::isfinite(m.decayedNight) && std::isfinite(m.stageMusic));
+    TapeWear t = tapeWearForAge(bad);
+    CHECK(std::isfinite(t.wowDepthCents) && std::isfinite(t.lowpassHz) && std::isfinite(t.hissDb));
+    CHECK(std::isfinite(decayAmountForCondition(bad)));
+  }
+  CHECK(tonicForLife(1000000000) >= 57 && tonicForLife(1000000000) <= 68);
+  CHECK(tonicForLife(2147483647) >= 57 && tonicForLife(2147483647) <= 68);
+  for (int i = 0; i < 24; ++i) CHECK(tonicForLife(i) == tonicForLife(i + 12 * 1000));
+}
+
 int main() {
   headIsInvariant();
   tailsFillOneBar();
@@ -246,6 +268,7 @@ int main() {
   directorBeds();
   footsteps();
   skipCues();
+  edgeInputs();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

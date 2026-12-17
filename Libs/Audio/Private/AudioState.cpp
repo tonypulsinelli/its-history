@@ -6,7 +6,8 @@
 namespace iha {
 
 namespace {
-double clamp01(double x) { return std::min(1.0, std::max(0.0, x)); }
+// NaN counts as 0 (std::min/max would pass it through).
+double clamp01(double x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 double smooth(double e0, double e1, double x) {
   const double t = clamp01((x - e0) / (e1 - e0));
   return t * t * (3.0 - 2.0 * t);

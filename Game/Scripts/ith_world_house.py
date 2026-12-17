@@ -10,7 +10,8 @@ What it does, in order (safe to re-run; it only replaces its own assets):
      (SourceArt/World/Tools/kitgen.py -> SourceArt/World/Generated/Meshes).
   3. Creates placeholder master materials in /Game/ItsHistory/World/Materials/Masters
      (BaseColor, Wear 0..1, LayerIndex, Survivor, BuildingHeight) with a staged
-     Wear response, plus MPC_ITH_World. A master is rebuilt in place only when it
+     Wear response, plus MPC_ITH_World. M_ITH_Foliage (WLD-09) is seasonal instead:
+     masked two-sided leaves coloured and dropped by MPC_ITH_World.Season. A master is rebuilt in place only when it
      carries an older Placeholder* tag parameter (or ITH_REBUILD_MASTERS=1 is set);
      any other existing master, such as a hand-authored one from
      SourceArt/World/Docs/Materials.md, is never touched.
@@ -82,9 +83,11 @@ MASTERS = {
     "M_ITH_Glass": ("#9FC3D6", 0.08, "glass"),
     "M_ITH_Ground": ("#86B25C", 0.85, "ground"),
     "M_ITH_Sign": ("#D8473C", 0.4, "sign"),
+    # WLD-09: leaves (masked, two-sided); colour and leaf drop from MPC_ITH_World.Season, never scanned
+    "M_ITH_Foliage": ("#5E9A48", 0.8, "foliage"),
 }
 # Bump when the placeholder graph changes: masters without this parameter are rebuilt in place.
-PLACEHOLDER_TAG = "Placeholder4"
+PLACEHOLDER_TAG = "Placeholder5"   # 5: Wear + PerInstanceCustomData[0] (instanced kit, Build #162)
 MPC_PATH = "/Game/ItsHistory/World/Materials/MPC_ITH_World"
 MPC_SCALARS = ["Night", "Snow", "Wet", "Season", "Upkeep", "EchoActive"]
 # Survivor parts never vanish (Survivor = 1 on their own instances): the thread between lives.
@@ -100,6 +103,14 @@ BOARDS = "#A88B62"
 LIT_WINDOW = "#FFD58A"
 DRY_GRASS = "#C4B46C"
 SOIL = "#7A5C42"
+# foliage (art_tokens palette.foliage / ground.snow)
+SPRING_LEAF = "#9CCB63"
+AUTUMN_YELLOW = "#E7C04A"
+AUTUMN_ORANGE = "#E0893A"
+AUTUMN_RED = "#C4452F"
+DEAD_LEAF = "#8A6B45"
+WINTER_NEEDLE = "#3E4A3C"
+SNOW_WHITE = "#F3F1EC"
 
 
 # ---------------------------------------------------------------------------
@@ -303,6 +314,10 @@ class _G:
         self.link(pos, e, "Position")
         return e
 
+    def expr(self, cls_name, **props):
+        """Any expression by class name (unreal.MaterialExpression<...>)."""
+        return self.node(getattr(unreal, cls_name), **props)
+
     def mpc(self, name):
         try:
             coll = unreal.EditorAssetLibrary.load_asset(MPC_PATH)
@@ -333,11 +348,23 @@ def ensure_mpc():
     log(f"made {MPC_PATH} with {MPC_SCALARS}")
 
 
+def _instance_wear(g):
+    """PerInstanceCustomData[0]: wear added on top of the Wear parameter for instanced meshes
+    (dressgen's wear bias, Build's per-piece wear). 0 on a plain static mesh component."""
+    try:
+        return g.expr("MaterialExpressionPerInstanceCustomData", data_index=0)
+    except Exception as ex:  # noqa: BLE001
+        log(f"WARNING per-instance custom data unavailable ({ex}); instanced wear ignored")
+        return g.const(0.0)
+
+
 def _build_graph(mat, colour, rough, kind):
     """Placeholder master with a strong, staged Wear response (Docs/Materials.md, simplified).
     Returns dict of output pins -> nodes."""
+    if kind == "foliage":
+        return _build_foliage_graph(_G(mat), colour, rough)
     g = _G(mat)
-    W = g.scalar("Wear", 0.0)
+    W = g.sat(g.add(g.scalar("Wear", 0.0), _instance_wear(g)))
     base = g.vector("BaseColor", colour)
     layer = g.scalar("LayerIndex", 0.0)
     tag = g.scalar(PLACEHOLDER_TAG, 1.0)
@@ -402,6 +429,78 @@ def _build_graph(mat, colour, rough, kind):
         out["base"] = c
         out["rough"] = g.add(rough, keep_params)
     return out
+
+
+def _build_foliage_graph(g, colour, rough):
+    """M_ITH_Foliage (WLD-09, Docs/Materials.md): leaves that follow the season.
+
+    MPC_ITH_World.Season s = 0..4 (whole part 0 Spring, 1 Summer, 2 Autumn, 3 Winter; the fraction is
+    the overnight blend into the next season). Per-clump random r = vertex colour B (kitgen writes one
+    stable value in 0.02..0.98 per leaf clump); a clump shows while r > drop.
+      s 0    spring  : SPRING_LEAF, all clumps                     (drop 0)
+      s 0-1          : -> BaseColor (summer green)
+      s 1-2          : crown tops first, -> autumn gradient per clump (yellow/orange/red by LeafHue)
+      s 2    autumn  : autumn colours, ~15 % of clumps already down (drop 0.15 +- 0.08 per tree)
+      s 2-3          : leaves brown and drop clump by clump        (drop -> 1.1)
+      s 3    winter  : bare -- only the Wood-slot limbs remain
+      s 3-4          : buds back in SPRING_LEAF, clumps return     (drop 1.1 -> 0)
+    Evergreen = 1 ignores the seasonal drop: BaseColor all year, fresh tint in spring, darker and greyer
+    in winter. Wear (+ per-instance custom data 0 = dressgen wear bias) browns the leaves from 0.2 and
+    thins them from 0.3 (85 % gone at 1, evergreens too). MPC Snow whitens up-facing leaves.
+    Per-tree variety: PerInstanceRandom (HISM) + object-position noise shift hue and drop timing.
+    Returns dict of output pins -> nodes (base, rough, mask)."""
+    W0 = g.scalar("Wear", 0.0)
+    base = g.vector("BaseColor", colour)
+    ever = g.scalar("Evergreen", 0.0)
+    hue = g.scalar("LeafHue", 0.5)
+    huev = g.scalar("LeafHueVariation", 0.6)
+    tag = g.scalar(PLACEHOLDER_TAG, 1.0)
+    season = g.mpc("Season")
+    if season is None:   # no MPC yet: look-dev value (summer)
+        season = g.scalar("SeasonPreview", 1.0)
+    vc = g.expr("MaterialExpressionVertexColor")
+    clump = g.mask(vc, "b")                      # per-clump random (drop order)
+    vh = g.mask(vc, "g")                         # height in the mesh 0..1
+    hue2 = g.frac(g.mul(clump, 7.31))            # second per-clump random (colour), decorrelated
+    tree = g.frac(g.add(g.expr("MaterialExpressionPerInstanceRandom"),
+                        g.noise(g.expr("MaterialExpressionObjectPositionWS"), 0.0013)))
+    bias = _instance_wear(g)
+    # street_dressing.json upkeep contract: dressed props wear with the town, sat((1 - Upkeep) * 0.9 + bias);
+    # trees on a building's lot also follow the building's Wear, so take the larger of the two
+    upkeep = g.mpc("Upkeep")
+    town = g.mul(g.one_minus(upkeep), 0.9) if upkeep is not None else g.const(0.0)
+    W = g.sat(g.add(g.max(W0, town), bias))
+    w_sum = g.ramp(season, 0.0, 1.0)             # spring -> summer
+    w_aut = g.ramp(season, 1.0, 2.0)             # summer -> autumn
+    w_win = g.ramp(season, 2.0, 3.0)             # autumn -> winter
+    w_spr = g.ramp(season, 3.0, 4.0)             # winter -> spring
+    winter = g.sub(w_win, w_spr)                 # 1 in winter only
+    spring = g.col(SPRING_LEAF)
+    # deciduous colour
+    green = g.lerp(spring, base, w_sum)
+    h = g.sat(g.add(g.add(hue, g.mul(g.sub(hue2, 0.5), huev)), g.mul(g.sub(tree, 0.5), 0.3)))
+    aut = g.lerp(g.lerp(g.col(AUTUMN_YELLOW), g.col(AUTUMN_ORANGE), g.sat(g.mul(h, 2.0))),
+                 g.col(AUTUMN_RED), g.sat(g.sub(g.mul(h, 2.0), 1.0)))
+    turn = g.sat(g.sub(g.mul(w_aut, 1.3), g.mul(g.one_minus(vh), 0.3)))   # crown tops turn first
+    c = g.lerp(green, aut, turn)
+    c = g.lerp(c, g.col(DEAD_LEAF), g.mul(w_win, 0.6))                     # what is left browns as it drops
+    c = g.lerp(c, spring, g.ramp(season, 3.0, 3.02))                       # buds come back spring green
+    # evergreen colour
+    ev = g.lerp(base, spring, g.mul(g.add(g.one_minus(w_sum), w_spr), 0.18))
+    ev = g.lerp(ev, g.col(WINTER_NEEDLE), g.mul(winter, 0.45))
+    c = g.lerp(c, ev, ever)
+    c = g.mul(c, g.add(0.85, g.mul(hue2, 0.3)))                           # clump-to-clump brightness
+    c = g.lerp(c, g.col(DEAD_LEAF), g.mul(g.ramp(W, 0.2, 0.8), 0.85))     # Wear: browns
+    snow = g.mpc("Snow")
+    if snow is not None:
+        up = g.mask(g.expr("MaterialExpressionVertexNormalWS"), "b")
+        c = g.lerp(c, g.col(SNOW_WHITE), g.mul(g.mul(snow, g.ramp(up, 0.2, 0.8)), 0.9))
+    # leaf drop threshold
+    seasonal = g.sub(g.add(g.mul(w_aut, 0.15), g.mul(w_win, 0.95)), g.mul(w_spr, 1.1))
+    seasonal = g.add(seasonal, g.mul(g.mul(g.sub(tree, 0.5), 0.16), g.sub(w_aut, w_spr)))
+    drop = g.add(g.mul(seasonal, g.one_minus(ever)), g.mul(g.ramp(W, 0.3, 1.0), 0.85))
+    keep = g.sat(g.mul(g.sub(clump, drop), 1000.0))
+    return {"base": c, "rough": g.add(rough, g.mul(tag, 0.0)), "mask": keep}
 
 
 def _wire_legacy(mat, out):
@@ -599,7 +698,8 @@ def build_house_bp():
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     unreal.EditorAssetLibrary.save_loaded_asset(bp)
     log(f"{HOUSE_BP}: {placed} parts")
-    return f"{bp_path}_C"
+    # full class path: /Game/.../BP_ITH_House_A.BP_ITH_House_A_C
+    return f"{bp_path}.{HOUSE_BP}_C"
 
 
 def main():

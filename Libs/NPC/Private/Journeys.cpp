@@ -84,4 +84,21 @@ std::vector<Journey> journeys(const TownDay& day, const Town& town, const Tuning
   return out;
 }
 
+JourneyIndex indexJourneys(const std::vector<Journey>& js) {
+  JourneyIndex out;
+  for (size_t k = 0; k < js.size(); ++k) out.byPerson[js[k].person].push_back(k);
+  return out;
+}
+
+const Journey* journeyAt(const std::vector<Journey>& js, const JourneyIndex& index, Id person, int minute) {
+  const auto it = index.byPerson.find(person);
+  if (it == index.byPerson.end()) return nullptr;
+  for (size_t k : it->second) {
+    if (k >= js.size()) continue;
+    const Journey& j = js[k];
+    if (j.departMinute <= minute && minute < j.arriveMinute) return &j;
+  }
+  return nullptr;
+}
+
 } // namespace ihnpc

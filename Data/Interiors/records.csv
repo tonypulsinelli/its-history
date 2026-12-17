@@ -1,7 +1,8 @@
 # Where the sim's readable records end up inside a home. Owner: Interiors (INT). Read by Libs/Interiors.
 # A Record whose location is this building and that isn't destroyed becomes one prop, put on the first
 # surface kind in 'on' (in order) that has room, so a later resident can find and read it.
-# kind: the sim's RecordKind name (Sim/Public/ItsHistory/Types.h toString). Unlisted kinds stay out of homes.
+# kind: the sim's RecordKind enumerator name as written in Sim/Public/ItsHistory/Types.h ("Diary", not
+# toString()'s "diary"); the UE bridge maps the enum itself. Unlisted kinds stay out of homes.
 # hide_below: Wear under which the record is tucked away (in a drawer or under a mattress); 0 = always
 #   on show. It shows on its surface only once the house is this worn (things get turned out) or when the
 #   occupant is the one who wrote it.

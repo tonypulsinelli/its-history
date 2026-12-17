@@ -1,0 +1,629 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2220" height="950" viewBox="0 0 2220 950" font-family="Inter, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#F4EFE4"/>
+<text x="40.0" y="48.0" font-size="15" font-weight="700" fill="#2B2620">Kept: the Corner Store, open (Wear 10) · ground floor</text>
+<rect x="51.0" y="196.5" width="638.0" height="192.5" fill="#b7ad97" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="55.0" y="384.0" font-size="11" fill="#8B867C">Shop floor</text>
+<rect x="51.0" y="81.0" width="385.0" height="110.0" fill="#a79f8f" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="55.0" y="186.0" font-size="11" fill="#8B867C">Stockroom</text>
+<rect x="441.5" y="81.0" width="247.5" height="110.0" fill="#a79f8f" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="445.5" y="186.0" font-size="11" fill="#8B867C">Back hall and stairs</text>
+<rect x="488.3" y="81.0" width="200.7" height="49.5" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<rect x="639.5" y="130.5" width="49.5" height="60.5" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<rect x="488.3" y="136.0" width="151.2" height="55.0" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<polygon points="620.2,240.5 620.2,339.5 581.8,339.5 581.8,240.5" fill="#896442" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="601.0" y="293.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Shop counter</text>
+<polygon points="125.2,328.5 125.2,251.5 174.8,251.5 174.8,328.5" fill="#b7bbbd" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="150.0" y="293.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Double-sided shelf unit fu</text>
+<polygon points="224.3,328.5 224.3,251.5 273.8,251.5 273.8,328.5" fill="#b7bbbd" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="249.0" y="293.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Double-sided shelf unit fu</text>
+<polygon points="323.2,328.5 323.2,251.5 372.8,251.5 372.8,328.5" fill="#b7bbbd" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="348.0" y="293.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Double-sided shelf unit fu</text>
+<polygon points="75.8,196.8 158.2,196.8 158.2,238.0 75.8,238.0" fill="#9eb7c3" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="117.0" y="220.4" font-size="8.5" text-anchor="middle" fill="#1E1A16">Glass-door drinks cooler</text>
+<polygon points="163.8,196.8 246.3,196.8 246.3,238.0 163.8,238.0" fill="#9eb7c3" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="205.0" y="220.4" font-size="8.5" text-anchor="middle" fill="#1E1A16">Glass-door drinks cooler</text>
+<polygon points="150.0,189.6 73.0,189.6 73.0,148.4 150.0,148.4" fill="#8b8983" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="111.5" y="172.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel office desk</text>
+<polygon points="194.0,387.9 62.0,387.9 62.0,365.9 194.0,365.9" fill="#c8b699" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="128.0" y="379.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Window display platform</text>
+<polygon points="353.5,387.9 221.5,387.9 221.5,365.9 353.5,365.9" fill="#c8b699" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="287.5" y="379.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Window display platform</text>
+<polygon points="678.0,387.9 546.0,387.9 546.0,365.9 678.0,365.9" fill="#c8b699" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="612.0" y="379.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Window display platform</text>
+<polygon points="273.8,196.5 345.2,196.5 345.2,235.0 273.8,235.0" fill="#e8e5db" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="309.5" y="218.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Ice-cream chest freezer</text>
+<polygon points="56.5,81.0 155.5,81.0 155.5,108.5 56.5,108.5" fill="#8b9399" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="106.0" y="97.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of boxed stock</text>
+<polygon points="166.5,81.0 265.5,81.0 265.5,108.5 166.5,108.5" fill="#8b9399" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="216.0" y="97.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of boxed stock</text>
+<polygon points="51.0,339.5 51.0,240.5 73.0,240.5 73.0,339.5" fill="#b7bbbd" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="62.0" y="293.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wall shelving full of stoc</text>
+<polygon points="688.7,248.8 688.7,331.2 669.5,331.2 669.5,248.8" fill="#af895b" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="679.1" y="293.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Shelves of sundries behind</text>
+<polygon points="510.3,196.8 559.8,196.8 559.8,221.5 510.3,221.5" fill="#a7a79f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="535.0" y="212.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wire bread rack</text>
+<polygon points="474.5,388.5 430.5,388.5 430.5,361.0 474.5,361.0" fill="#897357" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="442.6,81.0 486.6,81.0 486.6,108.5 442.6,108.5" fill="#897357" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="196.8,324.4 196.8,255.6 213.2,255.6 213.2,324.4" fill="#eee9db" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="361.8,324.4 361.8,255.6 378.2,255.6 378.2,324.4" fill="#eee9db" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="526.8,324.4 526.8,255.6 543.2,255.6 543.2,324.4" fill="#eee9db" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="235.3,170.4 235.3,101.6 251.8,101.6 251.8,170.4" fill="#eee9db" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="416.8,360.1 367.2,360.1 367.2,340.9 416.8,340.9" fill="#c75b55" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="392.0" y="353.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Spinner rack of magazines </text>
+<polygon points="96.4,118.1 126.6,118.1 126.6,148.4 96.4,148.4" fill="#404c53" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="111.5" y="136.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Swivel chair</text>
+<polygon points="309.5,83.8 342.5,83.8 342.5,111.2 309.5,111.2" fill="#b79368" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="326.0" y="100.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Stacked cartons</text>
+<polygon points="405.8,82.4 433.3,82.4 433.3,112.6 405.8,112.6" fill="#b73d32" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="419.5" y="100.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Sack truck</text>
+<polygon points="568.0,306.5 568.0,339.5 546.0,339.5 546.0,306.5" fill="#d84b3d" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="557.0" y="326.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Sweets rack</text>
+<polygon points="612.0,305.1 612.0,329.9 590.0,329.9 590.0,305.1" fill="#5b5b60" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="656.0,246.0 656.0,268.0 634.0,268.0 634.0,246.0" fill="#bf342e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="645.0" y="260.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Chrome counter stool</text>
+<polygon points="654.6,208.9 654.6,228.1 635.4,228.1 635.4,208.9" fill="#7d8985" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="455.0,145.6 455.0,126.4 474.2,126.4 474.2,145.6" fill="#eee5d1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="293.0,177.2 271.0,177.2 271.0,160.8 293.0,160.8" fill="#6e8999" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="510.3,358.8 493.8,358.8 493.8,342.2 510.3,342.2" fill="#bf342e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="689.0,279.0 689.0,301.0 685.7,301.0 685.7,279.0" fill="#c8a14c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="688.5,208.9 688.5,228.1 687.4,228.1 687.4,208.9" fill="#f1ebde" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="271.1,87.3 304.0,90.2 301.6,117.6 268.7,114.7" fill="#b79368" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="373.3,121.2 347.7,100.4 365.0,79.0 390.7,99.8" fill="#b79368" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="234.7,126.4 223.4,157.4 197.5,148.0 208.8,116.9" fill="#b79368" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="88.5,380.9 68.0,373.0 73.9,357.6 94.4,365.5" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="310.6,384.4 289.8,377.2 295.1,361.6 315.9,368.8" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="300.0,381.2 279.4,389.0 273.5,373.6 294.0,365.8" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="130.0,172.9 117.3,169.5 121.8,152.5 134.6,155.9" fill="#2F7FD1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="607.8,255.1 606.0,263.1 597.9,261.2 599.8,253.2" fill="#df9f60" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="679.7" cy="269.8" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="681.2" cy="309.1" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="63.0" cy="258.7" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="59.5" cy="290.2" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="61.8" cy="307.1" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="149.0,319.9 150.5,309.0 156.0,309.7 154.4,320.6" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="159.1,275.9 157.4,262.2 161.8,261.7 163.5,275.3" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="138.6,311.1 136.3,300.4 141.6,299.2 143.9,310.0" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="134.5,277.0 141.5,268.6 145.7,272.2 138.7,280.6" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="143.9,293.2 141.8,282.4 147.2,281.4 149.3,292.2" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="235.0,273.1 234.8,262.1 240.3,262.0 240.5,273.0" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="255.9,288.2 262.4,276.0 266.3,278.1 259.8,290.2" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="236.4,312.2 240.4,299.0 244.6,300.3 240.6,313.4" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="253.4,313.5 251.8,302.6 257.3,301.9 258.8,312.8" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="343.1,304.9 350.8,297.0 354.7,300.8 347.1,308.7" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="347.2,285.2 357.0,275.5 360.1,278.6 350.4,288.3" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="338.1,285.8 333.4,272.9 337.5,271.4 342.2,284.3" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="336.2,302.8 328.7,294.7 332.7,291.0 340.2,299.0" fill="#d78532" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="130.1" cy="96.7" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="248.6" cy="93.0" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="325.0,98.7 330.1,96.5 332.2,101.6 327.2,103.7" fill="#e7dfcf" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="129.7,179.6 124.9,180.5 123.9,175.7 128.8,174.7" fill="#e7dfcf" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="616.0,277.8 614.4,282.0 610.3,280.4 611.9,276.3" fill="#df9f60" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="40.0" y="428" font-size="11" fill="#8B867C">35 furniture · 30 clutter · 1 records</text>
+<text x="40.0" y="488.0" font-size="15" font-weight="700" fill="#2B2620">Kept: the Corner Store, open (Wear 10) · upstairs</text>
+<rect x="441.5" y="636.5" width="247.5" height="192.5" fill="#896442" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="445.5" y="824.0" font-size="11" fill="#8B867C">Flat front room</text>
+<rect x="243.5" y="636.5" width="192.5" height="192.5" fill="#c7bfa7" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="247.5" y="824.0" font-size="11" fill="#8B867C">Flat kitchen</text>
+<rect x="51.0" y="636.5" width="187.0" height="192.5" fill="#997959" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="55.0" y="824.0" font-size="11" fill="#8B867C">Flat bedroom</text>
+<rect x="51.0" y="521.0" width="132.0" height="110.0" fill="#d5dbd9" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="55.0" y="626.0" font-size="11" fill="#8B867C">Flat bathroom</text>
+<rect x="188.5" y="521.0" width="247.5" height="110.0" fill="#a79f8f" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="192.5" y="626.0" font-size="11" fill="#8B867C">Storeroom over the shop</text>
+<rect x="441.5" y="521.0" width="247.5" height="110.0" fill="#896442" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="445.5" y="626.0" font-size="11" fill="#8B867C">Top of the stairs</text>
+<rect x="488.3" y="521.0" width="200.7" height="110.0" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<polygon points="645.0,796.0 513.0,796.0 513.0,686.0 645.0,686.0" fill="#8d3e32" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="106.0,637.9 183.0,637.9 183.0,750.6 106.0,750.6" fill="#e5dbc5" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="144.5" y="697.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wooden bed</text>
+<polygon points="634.0,826.2 524.0,826.2 524.0,776.8 634.0,776.8" fill="#795b3d" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="579.0" y="804.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Brown corduroy sofa</text>
+<polygon points="52.6,521.3 146.2,521.3 146.2,562.5 52.6,562.5" fill="#f2f0e9" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="99.4" y="544.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Built-in tub</text>
+<polygon points="194.0,521.0 293.0,521.0 293.0,548.5 194.0,548.5" fill="#8b9399" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="243.5" y="537.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of boxed stock</text>
+<polygon points="298.5,521.0 397.5,521.0 397.5,548.5 298.5,548.5" fill="#8b9399" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="348.0" y="537.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of boxed stock</text>
+<polygon points="687.6,716.2 687.6,765.8 635.4,765.8 635.4,716.2" fill="#8b6a4c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="661.5" y="744.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Recliner</text>
+<polygon points="370.0,829.0 315.0,829.0 315.0,796.0 370.0,796.0" fill="#b7bbbd" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="342.5" y="815.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel sink unit</text>
+<polygon points="51.0,807.0 51.0,741.0 78.5,741.0 78.5,807.0" fill="#795537" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="64.8" y="777.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Dresser</text>
+<polygon points="606.5,756.1 551.5,756.1 551.5,725.9 606.5,725.9" fill="#99704a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="579.0" y="744.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Oak coffee table</text>
+<polygon points="425.0,829.0 375.5,829.0 375.5,796.0 425.0,796.0" fill="#d7ceb7" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="400.3" y="815.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Laminate counter</text>
+<polygon points="238.0,650.2 238.0,699.8 205.0,699.8 205.0,650.2" fill="#6e4c32" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="221.5" y="678.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wardrobe</text>
+<polygon points="243.5,679.1 243.5,637.9 282.0,637.9 282.0,679.1" fill="#d8c8a2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="262.8" y="661.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Almond fridge</text>
+<polygon points="302.9,828.7 261.1,828.7 261.1,793.0 302.9,793.0" fill="#e8e1cb" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="282.0" y="813.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Enamel stove</text>
+<polygon points="328.8,716.2 328.8,677.8 367.2,677.8 367.2,716.2" fill="#c8b699" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="348.0" y="700.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Small kitchen table</text>
+<polygon points="558.4,637.9 599.6,637.9 599.6,668.1 558.4,668.1" fill="#3d3935" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="579.0" y="656.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wood-cased CRT on a stand</text>
+<polygon points="309.5,626.9 265.5,626.9 265.5,602.1 309.5,602.1" fill="#bf5740" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="287.5" y="617.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Old travel trunk</text>
+<polygon points="99.1,600.8 99.1,562.2 123.9,562.2 123.9,600.8" fill="#b7c3bf" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="191.2,625.5 191.2,592.5 218.8,592.5 218.8,625.5" fill="#b79368" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="205.0" y="612.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Stacked cartons</text>
+<polygon points="51.0,614.5 51.0,592.5 89.5,592.5 89.5,614.5" fill="#f2f0e9" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="70.2" y="606.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Toilet</text>
+<polygon points="144.5,630.7 111.5,630.7 111.5,606.0 144.5,606.0" fill="#f2f0e9" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="128.0" y="621.4" font-size="8.5" text-anchor="middle" fill="#1E1A16">Pedestal basin</text>
+<polygon points="441.5,752.0 441.5,708.0 459.1,708.0 459.1,752.0" fill="#af895b" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="450.3" y="733.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Pine bookcase</text>
+<polygon points="675.2,677.8 675.2,705.2 647.8,705.2 647.8,677.8" fill="#99704a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="661.5" y="694.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Round side table</text>
+<polygon points="217.4,820.2 192.6,820.2 192.6,793.8 217.4,793.8" fill="#c7af79" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="205.0" y="810.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Cane chair</text>
+<polygon points="445.6,824.9 445.6,800.1 470.4,800.1 470.4,824.9" fill="#50793d" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="458.0" y="815.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Fern in a pot</text>
+<polygon points="104.6,588.4 104.6,563.6 129.4,563.6 129.4,588.4" fill="#eee5d1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="302.6,588.4 302.6,563.6 327.4,563.6 327.4,588.4" fill="#eee5d1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="359.6,738.8 336.5,738.8 336.5,715.7 359.6,715.7" fill="#99704a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="348.0" y="730.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Kitchen chair</text>
+<polygon points="579.0,828.5 491.0,828.5 491.0,823.0 579.0,823.0" fill="#b69b79" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="535.0" y="828.7" font-size="8.5" text-anchor="middle" fill="#1E1A16">Lined curtains</text>
+<polygon points="672.5,828.5 584.5,828.5 584.5,823.0 672.5,823.0" fill="#b69b79" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="628.5" y="828.7" font-size="8.5" text-anchor="middle" fill="#1E1A16">Lined curtains</text>
+<polygon points="70.2,639.2 92.2,639.2 92.2,661.2 70.2,661.2" fill="#896442" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="81.2" y="653.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Nightstand</text>
+<polygon points="188.5,828.5 100.5,828.5 100.5,823.0 188.5,823.0" fill="#b69b79" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="144.5" y="828.7" font-size="8.5" text-anchor="middle" fill="#1E1A16">Lined curtains</text>
+<polygon points="555.6,742.4 555.6,723.1 574.9,723.1 574.9,742.4" fill="#eee5d1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="429.1,643.4 429.1,662.6 409.9,662.6 409.9,643.4" fill="#7d8985" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="330.1,742.4 330.1,723.1 349.4,723.1 349.4,742.4" fill="#eee5d1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="134.9,742.4 134.9,723.1 154.1,723.1 154.1,742.4" fill="#eee5d1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="455.0,585.6 455.0,566.4 474.2,566.4 474.2,585.6" fill="#eee5d1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="669.8,683.2 669.8,699.8 653.2,699.8 653.2,683.2" fill="#d8bf89" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="73.0,642.0 89.5,642.0 89.5,658.5 73.0,658.5" fill="#d8bf89" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="144.5,630.7 111.5,630.7 111.5,622.5 144.5,622.5" fill="#c8d3d5" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="370.0,829.0 315.0,829.0 315.0,824.6 370.0,824.6" fill="#c15c4f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="436.0,680.5 436.0,691.5 429.4,691.5 429.4,680.5" fill="#c7b78d" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="243.5,739.6 243.5,720.4 244.6,720.4 244.6,739.6" fill="#f1ebde" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="395.5,588.2 420.4,609.9 402.4,630.6 377.5,609.0" fill="#b79368" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="217.5,572.0 249.7,564.6 255.9,591.4 223.7,598.8" fill="#b79368" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="102.5,693.1 80.2,709.3 67.3,691.5 89.5,675.3" fill="#99a7b9" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="333.8,696.0 344.4,683.4 361.2,697.5 350.6,710.2" fill="#d8d2c3" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="600.6,702.1 602.3,685.7 618.7,687.5 617.0,703.9" fill="#4c3d32" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="666.5,775.3 682.6,771.9 686.1,788.0 669.9,791.4" fill="#4c3d32" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="126.3,799.2 140.1,808.1 131.1,822.0 117.3,813.0" fill="#4c3d32" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="135.1,760.1 143.6,774.2 129.4,782.7 120.9,768.6" fill="#4c3d32" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="581.7,745.9 572.0,753.2 562.1,740.0 571.8,732.8" fill="#c75b55" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="568.5,641.2 579.7,646.0 573.2,661.1 562.1,656.4" fill="#c75b55" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="346.5,820.3 332.8,821.5 331.6,807.8 345.3,806.6" fill="#f2ede3" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="411.2,818.7 397.5,820.3 395.8,806.7 409.5,805.0" fill="#f2ede3" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="665.1,684.6 672.6,696.1 665.7,700.6 658.2,689.1" fill="#ece5d5" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="266.1" cy="653.7" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="130.8,713.6 138.6,716.2 134.9,727.7 127.0,725.1" fill="#6a4c89" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="261.7" cy="531.5" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="369.5" cy="534.3" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="583.1,645.7 588.5,646.9 587.2,652.3 581.9,651.0" fill="#e7dfcf" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="278.7,810.8 274.4,807.4 277.8,803.1 282.1,806.5" fill="#e7dfcf" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="589.4,744.2 584.7,745.8 583.2,741.1 587.9,739.5" fill="#e7dfcf" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="40.0" y="868" font-size="11" fill="#8B867C">43 furniture · 20 clutter · 0 records</text>
+<text x="780.0" y="48.0" font-size="15" font-weight="700" fill="#2B2620">Worn: as the Newspaper, open (Wear 44) · ground floor</text>
+<rect x="791.0" y="196.5" width="638.0" height="192.5" fill="#aaa08d" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="795.0" y="384.0" font-size="11" fill="#8B867C">Shop floor</text>
+<rect x="791.0" y="81.0" width="385.0" height="110.0" fill="#9f9788" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="795.0" y="186.0" font-size="11" fill="#8B867C">Stockroom</text>
+<rect x="1181.5" y="81.0" width="247.5" height="110.0" fill="#9f9788" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1185.5" y="186.0" font-size="11" fill="#8B867C">Back hall and stairs</text>
+<rect x="1228.2" y="81.0" width="200.8" height="49.5" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<rect x="1379.5" y="130.5" width="49.5" height="60.5" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<rect x="1228.2" y="136.0" width="151.2" height="55.0" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<polygon points="1024.8,306.5 1024.8,207.5 1074.2,207.5 1074.2,306.5" fill="#beb5a1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1049.5" y="260.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Light table for pasting up</text>
+<polygon points="1360.2,240.5 1360.2,339.5 1321.8,339.5 1321.8,240.5" fill="#8d7257" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1341.0" y="293.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Front counter where people</text>
+<polygon points="890.0,343.6 813.0,343.6 813.0,302.4 890.0,302.4" fill="#8e8980" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="851.5" y="326.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Oak desk</text>
+<polygon points="989.0,343.6 912.0,343.6 912.0,302.4 989.0,302.4" fill="#8e8980" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="950.5" y="326.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Oak desk</text>
+<polygon points="813.0,196.8 890.0,196.8 890.0,238.0 813.0,238.0" fill="#8e8980" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="851.5" y="220.4" font-size="8.5" text-anchor="middle" fill="#1E1A16">Oak desk</text>
+<polygon points="912.0,196.8 989.0,196.8 989.0,238.0 912.0,238.0" fill="#8e8980" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="950.5" y="220.4" font-size="8.5" text-anchor="middle" fill="#1E1A16">Oak desk</text>
+<polygon points="890.0,189.6 813.0,189.6 813.0,148.4 890.0,148.4" fill="#8e8980" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="851.5" y="172.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Oak desk</text>
+<polygon points="934.0,387.9 802.0,387.9 802.0,365.9 934.0,365.9" fill="#b4a58e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="868.0" y="379.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Window ledge of this week&#x27;</text>
+<polygon points="1093.5,387.9 961.5,387.9 961.5,365.9 1093.5,365.9" fill="#b4a58e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1027.5" y="379.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Window ledge of this week&#x27;</text>
+<polygon points="1418.0,387.9 1286.0,387.9 1286.0,365.9 1418.0,365.9" fill="#b4a58e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1352.0" y="379.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Window ledge of this week&#x27;</text>
+<polygon points="796.5,81.0 895.5,81.0 895.5,108.5 796.5,108.5" fill="#8e8f8e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="846.0" y="97.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of newsprint an</text>
+<polygon points="906.5,81.0 1005.5,81.0 1005.5,108.5 906.5,108.5" fill="#8e8f8e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="956.0" y="97.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of newsprint an</text>
+<polygon points="1428.7,248.8 1428.7,331.2 1409.5,331.2 1409.5,248.8" fill="#a48967" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1419.1" y="293.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Pigeonholes for copy and p</text>
+<polygon points="1112.8,199.2 1151.2,199.2 1151.2,232.2 1112.8,232.2" fill="#837c6f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1132.0" y="218.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wire teleprinter</text>
+<polygon points="1214.5,388.5 1170.5,388.5 1170.5,361.0 1214.5,361.0" fill="#8d7b64" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1182.6,81.0 1226.6,81.0 1226.6,108.5 1182.6,108.5" fill="#8d7b64" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="936.8,324.4 936.8,255.6 953.2,255.6 953.2,324.4" fill="#cdc6b8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1101.8,324.4 1101.8,255.6 1118.2,255.6 1118.2,324.4" fill="#cdc6b8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1266.8,324.4 1266.8,255.6 1283.2,255.6 1283.2,324.4" fill="#cdc6b8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="975.2,170.4 975.2,101.6 991.8,101.6 991.8,170.4" fill="#cdc6b8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="836.4,272.1 866.6,272.1 866.6,302.4 836.4,302.4" fill="#5e6262" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="851.5" y="290.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Swivel chair</text>
+<polygon points="935.4,272.1 965.6,272.1 965.6,302.4 935.4,302.4" fill="#5e6262" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="950.5" y="290.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Swivel chair</text>
+<polygon points="866.6,268.3 836.4,268.3 836.4,238.0 866.6,238.0" fill="#5e6262" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="851.5" y="256.1" font-size="8.5" text-anchor="middle" fill="#1E1A16">Swivel chair</text>
+<polygon points="965.6,268.3 935.4,268.3 935.4,238.0 965.6,238.0" fill="#5e6262" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="950.5" y="256.1" font-size="8.5" text-anchor="middle" fill="#1E1A16">Swivel chair</text>
+<polygon points="836.4,118.1 866.6,118.1 866.6,148.4 836.4,148.4" fill="#5e6262" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="851.5" y="136.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Swivel chair</text>
+<polygon points="1049.5,83.8 1082.5,83.8 1082.5,111.2 1049.5,111.2" fill="#aa8f6f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1066.0" y="100.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Stacked cartons</text>
+<polygon points="1145.8,82.4 1173.2,82.4 1173.2,112.6 1145.8,112.6" fill="#aa584c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1159.5" y="100.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Sack truck</text>
+<polygon points="1235.1,196.5 1259.9,196.5 1259.9,229.5 1235.1,229.5" fill="#858982" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1247.5" y="216.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Four-drawer filing cabinet</text>
+<polygon points="1262.6,196.5 1287.4,196.5 1287.4,229.5 1262.6,229.5" fill="#858982" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1275.0" y="216.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Four-drawer filing cabinet</text>
+<polygon points="1352.0,305.1 1352.0,329.9 1330.0,329.9 1330.0,305.1" fill="#6f6c6a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="874.9,334.0 850.1,334.0 850.1,312.0 874.9,312.0" fill="#5c564f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="862.5" y="326.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Typewriter</text>
+<polygon points="973.9,334.0 949.1,334.0 949.1,312.0 973.9,312.0" fill="#5c564f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="961.5" y="326.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Typewriter</text>
+<polygon points="850.1,206.4 874.9,206.4 874.9,228.4 850.1,228.4" fill="#5c564f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="862.5" y="220.4" font-size="8.5" text-anchor="middle" fill="#1E1A16">Typewriter</text>
+<polygon points="949.1,206.4 973.9,206.4 973.9,228.4 949.1,228.4" fill="#5c564f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="961.5" y="220.4" font-size="8.5" text-anchor="middle" fill="#1E1A16">Typewriter</text>
+<polygon points="1396.0,246.0 1396.0,268.0 1374.0,268.0 1374.0,246.0" fill="#af524a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1385.0" y="260.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Chrome counter stool</text>
+<polygon points="1394.6,208.9 1394.6,228.1 1375.4,228.1 1375.4,208.9" fill="#858982" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1195.0,145.6 1195.0,126.4 1214.2,126.4 1214.2,145.6" fill="#cdc3b1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1033.0,177.2 1011.0,177.2 1011.0,160.8 1033.0,160.8" fill="#7b898e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="868.0,196.2 934.0,196.2 934.0,197.9 868.0,197.9" fill="#aa8967" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1429.0,279.0 1429.0,301.0 1425.7,301.0 1425.7,279.0" fill="#b4985d" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1428.5,208.9 1428.5,228.1 1427.3,228.1 1427.3,208.9" fill="#cec7b9" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="969.1,129.2 967.4,162.2 939.9,160.7 941.6,127.8" fill="#aa8f6f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1124.4,108.3 1093.8,120.7 1083.5,95.2 1114.1,82.8" fill="#aa8f6f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1085.0,164.7 1052.0,166.4 1050.6,139.0 1083.5,137.2" fill="#aa8f6f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="1427.9" cy="387.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="792.1" cy="197.6" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1174.9" cy="82.1" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1174.9" cy="189.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1182.6" cy="189.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="1040.7,274.2 1048.0,259.3 1067.7,269.0 1060.5,283.8" fill="#2F7FD1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1027.9,240.4 1034.1,225.1 1054.5,233.3 1048.3,248.6" fill="#2F7FD1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1329.2,218.5 1332.3,196.7 1348.6,199.0 1345.5,220.8" fill="#beb7a8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1304.3,218.4 1312.2,197.8 1327.6,203.8 1319.7,224.3" fill="#beb7a8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="842.3,327.9 831.4,322.6 838.7,307.8 849.6,313.1" fill="#cdc6b8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="961.1,328.7 949.0,328.7 949.0,312.2 961.1,312.2" fill="#cdc6b8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="859.8,211.6 871.9,212.9 870.1,229.3 858.1,228.0" fill="#cdc6b8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="936.2,212.9 945.3,205.0 956.1,217.5 947.0,225.4" fill="#cdc6b8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="791.5" cy="324.5" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1096.7" cy="81.5" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="1063.2,224.7 1063.9,219.2 1069.3,219.9 1068.7,225.4" fill="#c8bfb0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1059.1,96.7 1064.0,94.3 1066.4,99.2 1061.5,101.6" fill="#c8bfb0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="966.4,335.9 961.4,333.7 963.6,328.7 968.7,330.9" fill="#c8bfb0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="858.2,321.6 854.4,318.5 857.6,314.7 861.4,317.9" fill="#c8bfb0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="780.0" y="428" font-size="11" fill="#8B867C">41 furniture · 20 clutter · 2 records</text>
+<text x="780.0" y="488.0" font-size="15" font-weight="700" fill="#2B2620">Worn: as the Newspaper, open (Wear 44) · upstairs</text>
+<rect x="1181.5" y="636.5" width="247.5" height="192.5" fill="#8d7257" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1185.5" y="824.0" font-size="11" fill="#8B867C">Flat front room</text>
+<rect x="983.5" y="636.5" width="192.5" height="192.5" fill="#b4ab97" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="987.5" y="824.0" font-size="11" fill="#8B867C">Flat kitchen</text>
+<rect x="791.0" y="636.5" width="187.0" height="192.5" fill="#977f65" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="795.0" y="824.0" font-size="11" fill="#8B867C">Flat bedroom</text>
+<rect x="791.0" y="521.0" width="132.0" height="110.0" fill="#bdbdb6" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="795.0" y="626.0" font-size="11" fill="#8B867C">Flat bathroom</text>
+<rect x="928.5" y="521.0" width="247.5" height="110.0" fill="#9f9788" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="932.5" y="626.0" font-size="11" fill="#8B867C">Storeroom over the shop</text>
+<rect x="1181.5" y="521.0" width="247.5" height="110.0" fill="#8d7257" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1185.5" y="626.0" font-size="11" fill="#8B867C">Top of the stairs</text>
+<rect x="1228.2" y="521.0" width="200.8" height="110.0" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<polygon points="1385.0,796.0 1253.0,796.0 1253.0,686.0 1385.0,686.0" fill="#8f594c" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="846.0,637.9 923.0,637.9 923.0,750.6 846.0,750.6" fill="#c7bdaa" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="884.5" y="697.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wooden bed</text>
+<polygon points="1374.0,826.2 1264.0,826.2 1264.0,776.8 1374.0,776.8" fill="#836c53" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1319.0" y="804.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Brown corduroy sofa</text>
+<polygon points="792.6,521.3 886.1,521.3 886.1,562.5 792.6,562.5" fill="#cecac0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="839.4" y="544.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Built-in tub</text>
+<polygon points="934.0,521.0 1033.0,521.0 1033.0,548.5 934.0,548.5" fill="#8e8f8e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="983.5" y="537.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of newsprint an</text>
+<polygon points="1038.5,521.0 1137.5,521.0 1137.5,548.5 1038.5,548.5" fill="#8e8f8e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1088.0" y="537.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of newsprint an</text>
+<polygon points="1424.9,717.6 1424.9,764.4 1378.1,764.4 1378.1,717.6" fill="#8e755d" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1401.5" y="744.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wingback armchair</text>
+<polygon points="1110.0,829.0 1055.0,829.0 1055.0,796.0 1110.0,796.0" fill="#aaa9a5" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1082.5" y="815.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel sink unit</text>
+<polygon points="791.0,807.0 791.0,741.0 818.5,741.0 818.5,807.0" fill="#836850" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="804.8" y="777.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Dresser</text>
+<polygon points="1346.5,756.1 1291.5,756.1 1291.5,725.9 1346.5,725.9" fill="#97795c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1319.0" y="744.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Oak coffee table</text>
+<polygon points="1165.0,829.0 1115.5,829.0 1115.5,796.0 1165.0,796.0" fill="#beb5a1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1140.2" y="815.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Laminate counter</text>
+<polygon points="978.0,650.2 978.0,699.8 945.0,699.8 945.0,650.2" fill="#7b624c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="961.5" y="678.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wardrobe</text>
+<polygon points="983.5,679.1 983.5,637.9 1022.0,637.9 1022.0,679.1" fill="#beb194" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1002.8" y="661.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Almond fridge</text>
+<polygon points="1042.9,828.7 1001.1,828.7 1001.1,793.0 1042.9,793.0" fill="#c9c1ad" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1022.0" y="813.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Enamel stove</text>
+<polygon points="1068.8,716.2 1068.8,677.8 1107.2,677.8 1107.2,716.2" fill="#b4a58e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1088.0" y="700.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Small kitchen table</text>
+<polygon points="1298.4,637.9 1339.6,637.9 1339.6,668.1 1298.4,668.1" fill="#5c564f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1319.0" y="656.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wood-cased CRT on a stand</text>
+<polygon points="1049.5,626.9 1005.5,626.9 1005.5,602.1 1049.5,602.1" fill="#af6956" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1027.5" y="617.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Old travel trunk</text>
+<polygon points="839.1,600.8 839.1,562.2 863.9,562.2 863.9,600.8" fill="#aaaea6" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="931.2,625.5 931.2,592.5 958.8,592.5 958.8,625.5" fill="#aa8f6f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="945.0" y="612.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Stacked cartons</text>
+<polygon points="791.0,614.5 791.0,592.5 829.5,592.5 829.5,614.5" fill="#cecac0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="810.2" y="606.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Toilet</text>
+<polygon points="884.5,630.7 851.5,630.7 851.5,606.0 884.5,606.0" fill="#cecac0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="868.0" y="621.4" font-size="8.5" text-anchor="middle" fill="#1E1A16">Pedestal basin</text>
+<polygon points="1130.6,595.2 1155.4,595.2 1155.4,628.2 1130.6,628.2" fill="#858982" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1143.0" y="614.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Four-drawer filing cabinet</text>
+<polygon points="1181.5,752.0 1181.5,708.0 1199.1,708.0 1199.1,752.0" fill="#a48967" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1190.3" y="733.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Pine bookcase</text>
+<polygon points="1415.2,677.8 1415.2,705.2 1387.8,705.2 1387.8,677.8" fill="#97795c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1401.5" y="694.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Round side table</text>
+<polygon points="957.4,820.2 932.6,820.2 932.6,793.8 957.4,793.8" fill="#b4a17a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="945.0" y="810.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Cane chair</text>
+<polygon points="1185.6,824.9 1185.6,800.1 1210.4,800.1 1210.4,824.9" fill="#687f53" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1198.0" y="815.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Fern in a pot</text>
+<polygon points="1292.9,745.1 1292.9,720.4 1317.6,720.4 1317.6,745.1" fill="#cdc3b1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1067.4,745.1 1067.4,720.4 1092.1,720.4 1092.1,745.1" fill="#cdc3b1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1042.6,588.4 1042.6,563.6 1067.4,563.6 1067.4,588.4" fill="#cdc3b1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1192.2,588.4 1192.2,563.6 1217.0,563.6 1217.0,588.4" fill="#cdc3b1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1099.5,738.8 1076.5,738.8 1076.5,715.7 1099.5,715.7" fill="#97795c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1088.0" y="730.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Kitchen chair</text>
+<polygon points="1319.0,828.5 1231.0,828.5 1231.0,823.0 1319.0,823.0" fill="#a9947a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1275.0" y="828.7" font-size="8.5" text-anchor="middle" fill="#1E1A16">Lined curtains</text>
+<polygon points="1412.5,828.5 1324.5,828.5 1324.5,823.0 1412.5,823.0" fill="#a9947a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1368.5" y="828.7" font-size="8.5" text-anchor="middle" fill="#1E1A16">Lined curtains</text>
+<polygon points="810.2,639.2 832.2,639.2 832.2,661.2 810.2,661.2" fill="#8d7257" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="821.2" y="653.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Nightstand</text>
+<polygon points="928.5,828.5 840.5,828.5 840.5,823.0 928.5,823.0" fill="#a9947a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="884.5" y="828.7" font-size="8.5" text-anchor="middle" fill="#1E1A16">Lined curtains</text>
+<polygon points="1169.1,643.4 1169.1,662.6 1149.9,662.6 1149.9,643.4" fill="#858982" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="874.9,742.4 874.9,723.1 894.1,723.1 894.1,742.4" fill="#cdc3b1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="847.4,585.6 847.4,566.4 866.6,566.4 866.6,585.6" fill="#cdc3b1" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1409.8,683.2 1409.8,699.8 1393.2,699.8 1393.2,683.2" fill="#beab84" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="813.0,642.0 829.5,642.0 829.5,658.5 813.0,658.5" fill="#beab84" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="884.5,630.7 851.5,630.7 851.5,622.5 884.5,622.5" fill="#b4b8b4" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1110.0,829.0 1055.0,829.0 1055.0,824.6 1110.0,824.6" fill="#b06c5f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1176.0,680.5 1176.0,691.5 1169.4,691.5 1169.4,680.5" fill="#b4a687" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="983.5,739.6 983.5,720.4 984.6,720.4 984.6,739.6" fill="#cec7b9" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1060.3,563.3 1037.4,587.1 1017.6,568.0 1040.6,544.2" fill="#aa8f6f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1096.6,586.3 1094.3,553.4 1121.7,551.5 1124.0,584.4" fill="#aa8f6f" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="837.6,785.8 862.6,774.2 871.9,794.1 846.9,805.7" fill="#979ca2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="875.2,689.2 898.5,674.7 910.2,693.3 886.9,707.9" fill="#979ca2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="1182.6" cy="637.6" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1427.9" cy="827.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1174.9" cy="827.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="792.1" cy="827.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="976.9" cy="637.6" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="1026.3,825.2 1007.4,813.9 1015.9,799.7 1034.8,811.0" fill="#aeaeaa" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1079.0,705.9 1083.3,690.0 1104.6,695.7 1100.3,711.6" fill="#beb7a8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1279.9,685.1 1281.4,701.5 1264.9,703.0 1263.5,686.5" fill="#65584c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1238.0,789.5 1252.8,796.8 1245.6,811.6 1230.7,804.4" fill="#65584c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="904.1,774.6 917.9,783.6 908.9,797.4 895.1,788.4" fill="#65584c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="834.5,697.0 821.4,687.1 831.3,673.9 844.5,683.8" fill="#65584c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1330.4,753.4 1320.5,746.4 1329.9,732.9 1339.9,739.9" fill="#b46c63" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1313.8,640.5 1323.2,648.1 1312.8,660.9 1303.4,653.3" fill="#b46c63" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1098.4,822.5 1085.8,816.9 1091.4,804.3 1104.0,809.9" fill="#cec8bd" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1145.1,821.2 1131.4,822.6 1130.0,809.0 1143.7,807.5" fill="#cec8bd" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1303.0,701.2 1298.0,691.4 1310.8,684.9 1315.8,694.7" fill="#835850" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1209.2,763.7 1199.4,758.7 1205.9,746.0 1215.7,751.0" fill="#835850" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1373.4,666.0 1364.8,672.8 1356.0,661.5 1364.6,654.8" fill="#835850" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="941.8,690.5 946.6,700.4 933.7,706.7 928.9,696.8" fill="#835850" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="796.2,711.7 802.0,702.4 814.2,710.0 808.3,719.3" fill="#835850" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="827.1,725.8 824.6,715.1 838.5,711.9 841.0,722.6" fill="#835850" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1077.0,821.2 1062.0,814.5 1065.3,807.0 1080.4,813.7" fill="#978970" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="1009.4" cy="655.2" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="864.2,687.3 872.0,690.0 868.1,701.4 860.3,698.7" fill="#796284" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1410.2,685.0 1404.5,690.9 1398.5,685.2 1404.3,679.2" fill="#aa976a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1329.5,643.6 1334.8,645.2 1332.4,653.1 1327.1,651.5" fill="#beb5a3" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="794.4,787.2 799.6,780.8 803.0,783.6 797.8,790.0" fill="#b4a484" fill-opacity="0.92" stroke="#E8A33D" stroke-width="3"/>
+<polygon points="1429.3,739.5 1429.3,761.5 1427.6,761.5 1427.6,739.5" fill="#c8bfa8" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="1333.2" cy="637.0" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="929.0" cy="586.0" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="1321.0,658.5 1326.1,656.5 1328.2,661.6 1323.1,663.6" fill="#c8bfb0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1081.4,688.4 1078.4,683.9 1082.9,680.8 1086.0,685.4" fill="#c8bfb0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="780.0" y="868" font-size="11" fill="#8B867C">44 furniture · 36 clutter · 0 records</text>
+<text x="1520.0" y="48.0" font-size="15" font-weight="700" fill="#2B2620">Derelict: as the Clinic, closed for years (Wear 72) · ground floor</text>
+<rect x="1531.0" y="196.5" width="638.0" height="192.5" fill="#9c9382" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1535.0" y="384.0" font-size="11" fill="#8B867C">Shop floor</text>
+<rect x="1531.0" y="81.0" width="385.0" height="110.0" fill="#968d7f" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1535.0" y="186.0" font-size="11" fill="#8B867C">Stockroom</text>
+<rect x="1921.5" y="81.0" width="247.5" height="110.0" fill="#968d7f" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1925.5" y="186.0" font-size="11" fill="#8B867C">Back hall and stairs</text>
+<rect x="1968.2" y="81.0" width="200.8" height="49.5" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<rect x="2119.5" y="130.5" width="49.5" height="60.5" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<rect x="1968.2" y="136.0" width="151.2" height="55.0" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<polygon points="1709.8,204.8 1814.2,204.8 1814.2,243.2 1709.8,243.2" fill="#E2DDD2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1762.0" y="227.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Examination couch (sheet)</text>
+<polygon points="2100.2,240.5 2100.2,339.5 2061.8,339.5 2061.8,240.5" fill="#E2DDD2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="2081.0" y="293.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Reception desk (sheet)</text>
+<polygon points="1949.0,228.1 2026.0,228.1 2026.0,269.4 1949.0,269.4" fill="#E2DDD2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1987.5" y="251.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Oak desk (sheet)</text>
+<polygon points="1630.0,189.6 1553.0,189.6 1553.0,148.4 1630.0,148.4" fill="#E2DDD2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1591.5" y="172.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Oak desk (sheet)</text>
+<polygon points="1674.0,387.9 1542.0,387.9 1542.0,365.9 1674.0,365.9" fill="#a39682" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1608.0" y="379.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Window ledge</text>
+<polygon points="1833.5,387.9 1701.5,387.9 1701.5,365.9 1833.5,365.9" fill="#a39682" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1767.5" y="379.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Window ledge</text>
+<polygon points="2158.0,387.9 2026.0,387.9 2026.0,365.9 2158.0,365.9" fill="#a39682" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="2092.0" y="379.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Window ledge</text>
+<polygon points="1536.5,81.0 1635.5,81.0 1635.5,191.0 1536.5,191.0" fill="#8c8982" fill-opacity="0.92" stroke="#8E3B2E" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="1586.0" y="139.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of dressings an</text>
+<polygon points="1646.5,81.0 1745.5,81.0 1745.5,108.5 1646.5,108.5" fill="#8c8982" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1696.0" y="97.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of dressings an</text>
+<polygon points="2168.7,248.8 2168.7,331.2 2149.5,331.2 2149.5,248.8" fill="#99856b" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="2159.1" y="293.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Shelves of patient files i</text>
+<polygon points="1676.8,324.4 1676.8,255.6 1693.2,255.6 1693.2,324.4" fill="#b1a99b" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1841.8,324.4 1841.8,255.6 1858.2,255.6 1858.2,324.4" fill="#b1a99b" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2006.8,324.4 2006.8,255.6 2023.2,255.6 2023.2,324.4" fill="#b1a99b" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1715.2,170.4 1715.2,101.6 1731.8,101.6 1731.8,170.4" fill="#b1a99b" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1789.5,83.8 1822.5,83.8 1822.5,122.2 1789.5,122.2" fill="#9c8970" fill-opacity="0.92" stroke="#8E3B2E" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="1806.0" y="106.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Stacked cartons (over)</text>
+<polygon points="2030.1,196.5 2054.9,196.5 2054.9,268.0 2030.1,268.0" fill="#87857b" fill-opacity="0.92" stroke="#8E3B2E" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="2042.5" y="235.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Four-drawer filing cabinet</text>
+<polygon points="1932.2,148.4 1932.2,123.6 1957.0,123.6 1957.0,148.4" fill="#b1a797" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2136.0,246.0 2136.0,268.0 2094.8,268.0 2094.8,246.0" fill="#9f655a" fill-opacity="0.92" stroke="#8E3B2E" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="2115.4" y="260.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Chrome counter stool (over</text>
+<polygon points="1773.0,177.2 1751.0,177.2 1751.0,127.8 1773.0,127.8" fill="#818582" fill-opacity="0.92" stroke="#8E3B2E" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="1762.0" y="155.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Mop and bucket (over)</text>
+<polygon points="2168.4,208.9 2168.4,228.1 2167.3,228.1 2167.3,208.9" fill="#b1aa9c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1606.6,196.8 1631.4,196.8 1631.4,197.3 1606.6,197.3" fill="#b3ab9e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1969.6,363.1 1986.6,334.8 2014.9,351.8 1997.9,380.1" fill="#8b7a60" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2009.5,276.1 2003.2,308.5 1970.8,302.2 1977.1,269.8" fill="#8b7a60" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1654.9,254.4 1624.5,241.5 1637.4,211.2 1667.8,224.1" fill="#8b7a60" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1574.0,290.6 1570.6,323.4 1537.8,319.9 1541.2,287.1" fill="#8b7a60" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1539.0,199.1 1571.7,195.1 1575.7,227.8 1543.0,231.8" fill="#8b7a60" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1689.7,145.8 1672.7,174.1 1644.4,157.1 1661.4,128.8" fill="#8b7a60" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1873.3,91.2 1889.3,120.1 1860.5,136.1 1844.5,107.2" fill="#8b7a60" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2098.4,334.7 2125.8,316.2 2141.1,339.0 2113.8,357.5" fill="#a1988a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1656.6,252.1 1678.3,277.0 1657.5,295.1 1635.9,270.2" fill="#a1988a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1828.0,330.6 1854.0,310.3 1870.9,332.0 1844.9,352.3" fill="#a1988a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1780.1,268.6 1775.5,301.3 1748.3,297.5 1752.9,264.8" fill="#a1988a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1819.6,182.9 1794.4,161.7 1812.0,140.6 1837.3,161.8" fill="#a1988a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1718.5,146.8 1691.4,127.8 1707.2,105.3 1734.2,124.2" fill="#a1988a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1837.7,90.3 1870.6,93.2 1868.2,120.6 1835.3,117.7" fill="#9c8970" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1703.2,184.5 1706.6,151.6 1733.9,154.5 1730.5,187.3" fill="#9c8970" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="1532.1" cy="197.6" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1532.1" cy="197.6" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1914.9" cy="189.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1914.9" cy="82.1" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="2167.9" cy="189.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1922.6" cy="82.1" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="1577.2,241.1 1566.2,260.2 1547.1,249.2 1558.1,230.1" fill="#999b93" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2007.6,325.5 2001.2,304.5 2022.2,298.0 2028.6,319.1" fill="#999b93" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1649.8,354.3 1646.8,332.6 1663.1,330.3 1666.2,352.0" fill="#ab9c76" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1642.2,214.4 1663.3,208.3 1667.9,224.2 1646.7,230.2" fill="#ab9c76" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1738.8,329.3 1724.4,312.7 1736.9,301.9 1751.3,318.5" fill="#ab9c76" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2014.7,363.8 1995.5,374.4 1987.5,360.0 2006.7,349.3" fill="#ab9c76" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1995.3,283.0 2014.9,273.0 2022.4,287.7 2002.8,297.7" fill="#ab9c76" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1575.8,242.3 1585.4,262.1 1570.6,269.3 1560.9,249.5" fill="#ab9c76" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1749.0,94.4 1769.8,87.3 1775.2,102.9 1754.4,110.0" fill="#ab9c76" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1656.1,146.4 1670.8,162.7 1658.5,173.8 1643.8,157.4" fill="#ab9c76" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1644.7,133.2 1666.7,132.0 1667.5,148.5 1645.6,149.7" fill="#ab9c76" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="1966.3" cy="388.5" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1531.5" cy="218.8" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="2057.6" cy="197.1" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1531.5" cy="124.8" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1688.4" cy="81.5" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="2130.3" cy="190.4" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1922.0" cy="159.8" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<text x="1520.0" y="428" font-size="11" fill="#8B867C">21 furniture · 39 clutter · 0 records · 24 pieces carried off</text>
+<text x="1520.0" y="488.0" font-size="15" font-weight="700" fill="#2B2620">Derelict: as the Clinic, closed for years (Wear 72) · upstairs</text>
+<rect x="1921.5" y="636.5" width="247.5" height="192.5" fill="#8b7762" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1925.5" y="824.0" font-size="11" fill="#8B867C">Flat front room</text>
+<rect x="1723.5" y="636.5" width="192.5" height="192.5" fill="#a29988" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1727.5" y="824.0" font-size="11" fill="#8B867C">Flat kitchen</text>
+<rect x="1531.0" y="636.5" width="187.0" height="192.5" fill="#917f6b" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1535.0" y="824.0" font-size="11" fill="#8B867C">Flat bedroom</text>
+<rect x="1531.0" y="521.0" width="132.0" height="110.0" fill="#a7a49a" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1535.0" y="626.0" font-size="11" fill="#8B867C">Flat bathroom</text>
+<rect x="1668.5" y="521.0" width="247.5" height="110.0" fill="#968d7f" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1672.5" y="626.0" font-size="11" fill="#8B867C">Storeroom over the shop</text>
+<rect x="1921.5" y="521.0" width="247.5" height="110.0" fill="#8b7762" fill-opacity="0.35" stroke="#2B2620" stroke-width="3"/>
+<text x="1925.5" y="626.0" font-size="11" fill="#8B867C">Top of the stairs</text>
+<rect x="1968.2" y="521.0" width="200.8" height="110.0" fill="none" stroke="#8B867C" stroke-dasharray="4 3"/>
+<polygon points="2125.0,796.0 1993.0,796.0 1993.0,686.0 2125.0,686.0" fill="#8d695c" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1586.0,637.9 1663.0,637.9 1663.0,750.6 1586.0,750.6" fill="#E2DDD2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1624.5" y="697.2" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wooden bed (sheet)</text>
+<polygon points="2114.0,826.2 2004.0,826.2 2004.0,776.8 2114.0,776.8" fill="#E2DDD2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="2059.0" y="804.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Brown corduroy sofa (sheet</text>
+<polygon points="1532.7,521.3 1626.2,521.3 1626.2,562.5 1532.7,562.5" fill="#b2aba0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1579.4" y="544.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Built-in tub</text>
+<polygon points="1674.0,521.0 1773.0,521.0 1773.0,548.5 1674.0,548.5" fill="#8c8982" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1723.5" y="537.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of dressings an</text>
+<polygon points="1778.5,521.0 1877.5,521.0 1877.5,631.0 1778.5,631.0" fill="#8c8982" fill-opacity="0.92" stroke="#8E3B2E" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="1828.0" y="579.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel rack of dressings an</text>
+<polygon points="2164.9,717.6 2164.9,764.4 2118.1,764.4 2118.1,717.6" fill="#E2DDD2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="2141.5" y="744.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wingback armchair (sheet)</text>
+<polygon points="1850.0,829.0 1795.0,829.0 1795.0,796.0 1850.0,796.0" fill="#9c9890" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1822.5" y="815.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Steel sink unit</text>
+<polygon points="1531.0,807.0 1531.0,741.0 1558.5,741.0 1558.5,807.0" fill="#E2DDD2" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1544.8" y="777.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Dresser (sheet)</text>
+<polygon points="2086.5,756.1 2031.5,756.1 2031.5,733.0 2086.5,733.0" fill="#917c65" fill-opacity="0.92" stroke="#8E3B2E" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="2059.0" y="747.6" font-size="8.5" text-anchor="middle" fill="#1E1A16">Oak coffee table (over)</text>
+<polygon points="1905.0,829.0 1855.5,829.0 1855.5,796.0 1905.0,796.0" fill="#a89f8d" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1880.2" y="815.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Laminate counter</text>
+<polygon points="1718.0,650.2 1718.0,699.8 1610.8,699.8 1610.8,650.2" fill="#816e5c" fill-opacity="0.92" stroke="#8E3B2E" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="1664.4" y="678.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Wardrobe (over)</text>
+<polygon points="1782.9,828.7 1741.1,828.7 1741.1,793.0 1782.9,793.0" fill="#aea695" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1762.0" y="813.9" font-size="8.5" text-anchor="middle" fill="#1E1A16">Enamel stove</text>
+<polygon points="1808.8,716.2 1808.8,677.8 1847.2,677.8 1847.2,716.2" fill="#a39682" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1828.0" y="700.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Small kitchen table</text>
+<polygon points="1789.5,626.9 1745.5,626.9 1745.5,602.1 1789.5,602.1" fill="#9f7261" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1767.5" y="617.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Old travel trunk</text>
+<polygon points="1671.2,625.5 1671.2,592.5 1709.8,592.5 1709.8,625.5" fill="#9c8970" fill-opacity="0.92" stroke="#8E3B2E" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="1690.5" y="612.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Stacked cartons (over)</text>
+<polygon points="1531.0,614.5 1531.0,592.5 1569.5,592.5 1569.5,614.5" fill="#b2aba0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1550.2" y="606.5" font-size="8.5" text-anchor="middle" fill="#1E1A16">Toilet</text>
+<polygon points="1624.5,630.7 1591.5,630.7 1591.5,606.0 1624.5,606.0" fill="#b2aba0" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1608.0" y="621.4" font-size="8.5" text-anchor="middle" fill="#1E1A16">Pedestal basin</text>
+<polygon points="1870.6,595.2 1895.4,595.2 1895.4,628.2 1870.6,628.2" fill="#87857b" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1883.0" y="614.8" font-size="8.5" text-anchor="middle" fill="#1E1A16">Four-drawer filing cabinet</text>
+<polygon points="1921.5,752.0 1921.5,708.0 2020.5,708.0 2020.5,752.0" fill="#99856b" fill-opacity="0.92" stroke="#8E3B2E" stroke-width="1.4" stroke-dasharray="3 2"/>
+<text x="1971.0" y="733.0" font-size="8.5" text-anchor="middle" fill="#1E1A16">Pine bookcase (over)</text>
+<polygon points="2032.9,745.1 2032.9,720.4 2057.6,720.4 2057.6,745.1" fill="#b1a797" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1612.1,745.1 1612.1,720.4 1636.9,720.4 1636.9,745.1" fill="#b1a797" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1584.6,588.4 1584.6,563.6 1609.4,563.6 1609.4,588.4" fill="#b1a797" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1932.2,588.4 1932.2,563.6 1957.0,563.6 1957.0,588.4" fill="#b1a797" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2059.0,828.5 1971.0,828.5 1971.0,823.0 2059.0,823.0" fill="#9c8c77" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="2015.0" y="828.7" font-size="8.5" text-anchor="middle" fill="#1E1A16">Lined curtains</text>
+<polygon points="2152.5,828.5 2064.5,828.5 2064.5,823.0 2152.5,823.0" fill="#9c8c77" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="2108.5" y="828.7" font-size="8.5" text-anchor="middle" fill="#1E1A16">Lined curtains</text>
+<polygon points="1668.5,828.5 1580.5,828.5 1580.5,823.0 1668.5,823.0" fill="#9c8c77" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<text x="1624.5" y="828.7" font-size="8.5" text-anchor="middle" fill="#1E1A16">Lined curtains</text>
+<polygon points="1810.1,742.4 1810.1,723.1 1829.4,723.1 1829.4,742.4" fill="#b1a797" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1785.4,585.6 1785.4,566.4 1804.6,566.4 1804.6,585.6" fill="#b1a797" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1624.5,630.7 1591.5,630.7 1591.5,622.5 1624.5,622.5" fill="#a3a199" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1850.0,829.0 1795.0,829.0 1795.0,824.6 1850.0,824.6" fill="#a07467" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1723.5,739.6 1723.5,720.4 1724.6,720.4 1724.6,739.6" fill="#b1aa9c" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2128.2,784.7 2159.6,774.5 2169.8,805.9 2138.4,816.1" fill="#8b7a60" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1789.1,748.4 1795.9,716.1 1828.2,723.0 1821.3,755.2" fill="#8b7a60" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1772.5,702.8 1764.5,670.8 1796.5,662.8 1804.5,694.8" fill="#8b7a60" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2033.2,664.6 2065.8,669.7 2061.5,696.9 2028.9,691.7" fill="#a1988a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2107.7,684.8 2078.8,668.8 2092.2,644.7 2121.0,660.7" fill="#a1988a" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1778.4,565.5 1754.3,588.0 1735.5,567.9 1759.6,545.4" fill="#9c8970" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="1922.6" cy="637.6" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1922.6" cy="827.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1914.9" cy="637.6" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1914.9" cy="827.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<polygon points="2147.8,792.8 2133.4,809.4 2116.8,795.0 2131.2,778.4" fill="#999b93" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1724.9,646.1 1746.9,646.1 1746.9,668.1 1724.9,668.1" fill="#999b93" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1538.6,685.5 1534.8,663.9 1556.4,660.1 1560.2,681.7" fill="#999b93" fill-opacity="0.55" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1920.8,701.0 1922.5,684.6 1944.4,686.9 1942.6,703.3" fill="#a39987" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1976.7,778.4 1974.4,756.5 1985.3,755.3 1987.6,777.2" fill="#6e6357" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2090.3,700.7 2092.0,711.5 2077.9,713.8 2076.2,702.9" fill="#85685e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2069.7,668.3 2066.1,657.9 2079.6,653.2 2083.2,663.6" fill="#85685e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2020.8,663.5 2009.8,663.3 2010.1,649.0 2021.1,649.2" fill="#85685e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1601.5,782.4 1612.4,784.1 1610.2,798.3 1599.3,796.5" fill="#85685e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1609.8,758.7 1620.8,759.9 1619.3,774.1 1608.3,772.9" fill="#85685e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1582.4,764.6 1586.9,774.7 1573.8,780.5 1569.4,770.5" fill="#85685e" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2023.6,681.1 2016.4,692.8 2007.0,686.9 2014.3,675.3" fill="#757a65" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="2126.0,698.0 2133.5,686.4 2142.8,692.4 2135.3,703.9" fill="#757a65" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<polygon points="1802.7,701.9 1807.2,714.9 1796.8,718.5 1792.3,705.5" fill="#757a65" fill-opacity="0.92" stroke="#2B2620" stroke-width="0.8"/>
+<circle cx="1922.0" cy="757.2" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1922.0" cy="665.8" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1977.4" cy="828.5" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1922.0" cy="713.1" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1531.5" cy="683.9" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1569.2" cy="828.5" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="2168.4" cy="570.4" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<circle cx="1922.0" cy="570.1" r="2.5" fill="#6E5E46" fill-opacity="0.6"/>
+<text x="1520.0" y="868" font-size="11" fill="#8B867C">32 furniture · 32 clutter · 0 records</text>
+<rect x="40" y="899.0" width="16" height="12" fill="#E2DDD2" stroke="#2B2620" stroke-width="2"/>
+<text x="62" y="910.0" font-size="12" fill="#2B2620">under a dust sheet</text>
+<rect x="340" y="899.0" width="16" height="12" fill="#C8B07A" stroke="#8E3B2E" stroke-width="2"/>
+<text x="362" y="910.0" font-size="12" fill="#2B2620">knocked over (dashed)</text>
+<rect x="640" y="899.0" width="16" height="12" fill="#C9B48A" stroke="#E8A33D" stroke-width="2"/>
+<text x="662" y="910.0" font-size="12" fill="#2B2620">Echo: from one of your past lives</text>
+<rect x="940" y="899.0" width="16" height="12" fill="#2F7FD1" stroke="#2B2620" stroke-width="2"/>
+<text x="962" y="910.0" font-size="12" fill="#2B2620">readable record (diary, letters, deed)</text>
+<text x="2180.0" y="910.0" font-size="12" text-anchor="end" fill="#8B867C">It's History · Storefront interior (Corner Store, Newspaper, Clinic), INT-04 · A game by Apoth/TP</text>
+</svg>
