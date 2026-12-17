@@ -897,6 +897,16 @@
     "Omen": [
       "read the Almanac at Town Hall",
       "saw a sign come true"
+    ],
+    "Adoption": [
+      "was adopted by {other}",
+      "joined {other}'s family, paperwork and all",
+      "came home to {other} with a stamp from Town Hall to prove it"
+    ],
+    "Resemblance": [
+      "was told that face belongs to somebody long gone",
+      "turned out to have a dead relative's eyes, according to everyone over sixty",
+      "got stopped on Main Street by a stranger who swore it was somebody else"
     ]
   },
   "bySuicide": {
