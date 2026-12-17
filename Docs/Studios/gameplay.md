@@ -23,8 +23,8 @@ season. Births, deaths, omens and loops keep their exact sim days.
 
 | Path | What it is |
 |---|---|
-| `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity and bands), `SimSigns.h` (header-only: reads this life's Signs out of a running sim; only the UE glue and the sim run include it), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
-| `Libs/Gameplay/Tests/GameplayTests.cpp` | 39 tests; `./its_history_gameplay_tests [name-filter]` |
+| `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity and bands), `SimSigns.h` (header-only: reads this life's Signs out of a running sim; only the UE glue and the sim run include it), `SimJobs.h` (header-only, same rule: where an unemployed player could ask the sim for work, GPL-12), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
+| `Libs/Gameplay/Tests/GameplayTests.cpp` | 40 tests; `./its_history_gameplay_tests [name-filter]` |
 | `Libs/Gameplay/Tools/GameplayProto.cpp` | headless prototype: life length per preset, one Autopilot day per stage, `--dump-config` |
 | `Data/Gameplay/gameplay.json` | the shipped tuning, a dump of the C++ defaults (a test checks they match) |
 
@@ -138,11 +138,14 @@ rolls every outcome (promotions, firings, illness, accidents, death). Four
 styles: lean (Autopilot defaults: head down, Okay mood), diligent (shine in a
 good mood, exercise, eat well), slacker (coast and skip in a low mood, smoke,
 drink), daredevil (lean plus a risky dare in about a quarter of seasons when the
-cooldown allows). `--check` (ctest `gameplay_simrun`) plays each seed twice and
+cooldown allows). An unemployed adult of working age asks the sim for work
+(`applyForJob`, GPL-12 below): every season for lean, diligent and daredevil,
+in about one season in ten for the slacker. `--check` (ctest `gameplay_simrun`) plays each seed twice and
 needs the same State hash; it also reads every lever back from the sim's Person
-(it must keep what it was given), needs school seasons for every style, at
-least one sim promotion for lean and diligent workers, and a place on every
-dare death.
+(it must keep what it was given), needs school seasons for every style, a job
+in some life for every style but the slacker (FAIL, since GPL-12; it was a
+NOTE), at least one sim promotion for lean and diligent workers, and a place
+on every dare death.
 
 Who counts as a pupil: the sim teaches everyone from
 `population.schoolStartAge` to `schoolEndAge` while the school is open; pupils
@@ -165,10 +168,52 @@ An 80-year life, lean-back / skipper: Brisk 12.6 h / 9.1 h, Standard 18.2 h /
 Readings: healthy habits add years; smoking and drinking cost a few (Tony:
 "just a little"); the dare cooldown and lower odds mean a daredevil rolls
 about 24 risky dares a life and dies of one in 11 of 18 lives. Only about half
-of all lives ever hold a job: a sim job-market question, raised with Sim.
+of all lives ever held a job (the "Ever worked" column, before SIM-23); since
+SIM-23 and GPL-12 every life that reaches adulthood works (see below).
 
 The run reads the preset list from the sim config, so SIM-05's Demo is a
 column of its own (printed in minutes).
+
+### Looking for work (GPL-12)
+
+SIM-23 gave the player `PlayerApi::applyForJob(BuildingId)` and the first look
+at the yearly job market. Gameplay now asks for work as a player would:
+
+- **Who:** alive, `population.adultAge` (18) up to `retireAge` (65), no job, not
+  barred after quitting or a firing, and not of school age while the school is
+  open (`ihg::simJobSeeker`).
+- **Where:** `ihg::simJobOpenings` lists every open workplace the sim would
+  consider (schooled enough, `minEducation`), in `World::buildings` order, with
+  its free slots and its weakest staying worker's performance (the sim's
+  `performanceOf`, mirrored). `ihg::pickOpening` (pure, `Career.h`, test
+  `jobHunt`) takes a free place with the best wage, else (`jobHunt.outdoWeakest`)
+  a full place whose weakest worker the player outperforms, best wage first.
+  Ties go to the earlier building. No random draws.
+- **When:** once a season, in `jobHunt.<style>Chance` of seasons
+  (`ihg::applyThisSeason`: `roll01(person seed, season, salt("job_hunt"))`):
+  lean, diligent and daredevil 1, slacker 0.1. In Unreal only with Autopilot on,
+  `jobHunt.autopilotChance` (1).
+
+Seeds 1-6, 3 lives each, lives that ever worked of lives that reached 18
+(before SIM-23 the table above counts all lives):
+
+| Style | Before SIM-23 (all lives) | SIM-23 job market only | GPL-12 (applies) | First job, market only -> GPL-12 |
+|---|---|---|---|---|
+| lean | 8 of 18 | 18/18 | 18/18 (18 of 18 asks hired) | 19.4 -> 18.0 |
+| diligent | 11 of 18 | 18/18 | 18/18 (18/18) | 19.3 -> 18.1 |
+| slacker | 10 of 18 | 18/18 | 18/18 (17/17) | 19.1 -> 18.8 |
+| daredevil | 12 of 18 | 16/17 | 15/15 (15/15) | 19.5 -> 18.0 |
+
+The sim's yearly market already seats the player first, so asking mostly
+saves the wait for it (up to a year) and catches a life that ends before its
+first market. Asking changes State hashes (the sim hires), so they moved with
+GPL-12. The run prints a "Looking for work" line per style after the summary;
+`--config` with every `jobHunt` chance at 0 gives the "market only" column.
+
+In Unreal (`IHG_SIM_APPLY_JOB`), the season close asks once, with Autopilot on,
+at `simPickWorkplace`'s place, and logs `IHG autopilot: hired at <place>` on a
+hire. Nothing new fires for UI: the next `RefreshLife` sees the workplace and
+fires `first_job` as before.
 
 ## Economy (GPL-07)
 
@@ -422,6 +467,7 @@ compiles and runs with all of them missing.
 | `IHG_SIM_WORK_PERFORMANCE` | SIM-12 `setWorkPerformance(double)` | the gameplay ladder shows a title only |
 | `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` (the glue passes 0..1, 1 = healthiest) | health score shown, sim health unchanged |
 | `IHG_SIM_UNBORN` | SIM-13 `unbornChildren()` | no loop-day marking for due dates |
+| `IHG_SIM_APPLY_JOB` | SIM-23 `bool applyForJob(BuildingId` (on `PlayerApi`, so 1) | Autopilot doesn't look for work; the player waits for the sim's yearly job market |
 | `IHG_SIM_KEEP_TO_SELF` | SIM-22 `keepToYourself(bool)` / `keepsToSelf()` | the habit costs Social and Autopilot avoids company, but the town still seeks you out |
 | `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` (the glue passes `1 / normalScale`) | Normal runs at the raw clock (lives ~half length) |
 | `IHG_SLICE_SECONDS_PER_DAY`, `IHG_SLICE_PACE_READ` | Slice `GetSecondsPerSimDay()`, `GetPaceScale()` | the glue can't see the preset's pace: never brief cards (GPL-04) |
