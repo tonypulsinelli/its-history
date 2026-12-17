@@ -26,25 +26,10 @@ static void countForPlayer(World& w, PersonId a, PersonId b, int LedgerTotals::*
   s.ledger.*field += 1;
 }
 
-// SIM-06: orientation without a random draw. A few bits of the person's stable
-// seed (mixed with a salt, so it is independent of the appearance genome) pick a
-// number in [0, 1e6); below sameSexOnlyShare*1e6 they are drawn only to their own
-// sex, below (sameSexOnly + bothSexes)*1e6 to both, else only to the other sex.
-// The same for NPCs and player characters (whose agent still accepts or refuses).
-bool attractedTo(const World& w, const Person& p, Sex sex) {
-  const auto& rc = w.cfg.romance;
-  const uint64_t roll = mix64(p.seed ^ 0x0A77AC7ED5EEDull) % 1000000ull;
-  const int64_t sameOnly = int64_t(rc.sameSexOnlyShare * 1e6 + 0.5);
-  const int64_t both = int64_t(rc.bothSexesShare * 1e6 + 0.5);
-  if (int64_t(roll) < sameOnly) return sex == p.sex;
-  if (int64_t(roll) < sameOnly + both) return true;
-  return sex != p.sex;
-}
-
 bool romanticallyEligible(const World& w, const Person& a, const Person& b) {
   const auto& rc = w.cfg.romance;
   if (!a.alive() || !b.alive()) return false;
-  if (!attractedTo(w, a, b.sex) || !attractedTo(w, b, a.sex)) return false; // SIM-06
+  if (a.sex == b.sex) return false; // bonding here models reproduction; see Docs
   if (a.partner != kNone || b.partner != kNone) return false;
   const double ageA = a.ageYears(w.today), ageB = b.ageYears(w.today);
   if (ageA < rc.minAge || ageB < rc.minAge) return false;
@@ -172,7 +157,6 @@ void formBond(World& w, PersonId aId, PersonId bId) {
   w.person(aId).partneredOn = w.person(bId).partneredOn = w.today;
   w.thisYear.bonds++;
   w.stats.bonds++;
-  if (w.person(aId).sex == w.person(bId).sex) w.stats.sameSexBonds++;
   const FactId f = w.addFact(FactKind::Bond, 0.5, simLine("fact.couple", {textPerson("name", aId), textPerson("other", bId)}),
                              w.nameOf(aId) + " and " + w.nameOf(bId) + " became a couple",
                              {aId, bId});
@@ -182,9 +166,8 @@ void formBond(World& w, PersonId aId, PersonId bId) {
   // home takes the other in, else they lodge with family.
   Person& a = w.person(aId);
   const Person& b = w.person(bId);
-  // The family name: usually the man's; a same-sex couple's is usually the first's.
-  const PersonId first = a.sex == b.sex ? aId : a.sex == Sex::Male ? aId : bId;
-  const std::string family = w.rng.chance(0.75) ? w.person(first).lastName : w.person(aId == first ? bId : aId).lastName;
+  const PersonId man = a.sex == Sex::Male ? aId : bId;
+  const std::string family = w.rng.chance(0.75) ? w.person(man).lastName : w.person(aId == man ? bId : aId).lastName;
   auto soleOccupant = [&](const Person& p) {
     return p.household != kNone && w.household(p.household).members.size() == 1 &&
            w.household(p.household).home != kNone;
@@ -231,9 +214,8 @@ void breakBond(World& w, PersonId aId, PersonId bId, SoulId causedBy, bool rumor
     w.soul(causedBy).ledger.bondsBroken++;
     w.soul(causedBy).life.bondsBroken++;
   }
-  // One of them moves out (prefer the one who isn't the player, then the man;
-  // of two women or two men, b).
-  PersonId leaver = a.sex == b.sex ? bId : b.sex == Sex::Male ? bId : aId;
+  // One of them moves out (prefer the one who isn't the player, then the man).
+  PersonId leaver = b.sex == Sex::Male ? bId : aId;
   if (w.person(leaver).soul != kNone) leaver = leaver == aId ? bId : aId;
   const BuildingId house = findFreeHouse(w);
   if (house != kNone) {
@@ -305,7 +287,7 @@ static void conceptions(World& w) {
     Person& f = w.person(id);
     if (f.sex != Sex::Female || f.partner == kNone || f.pregnancyDue != kNone) continue;
     const Person& m = w.person(f.partner);
-    if (!m.alive() || m.sex != Sex::Male) continue; // two women adopt instead (SIM-06)
+    if (!m.alive()) continue;
     const double af = f.ageYears(w.today), am = m.ageYears(w.today);
     if (af < rc.fertileMinAge || af > rc.fertileMaxAge || am < rc.fertileMinAge || am > 70) continue;
     auto playerWants = [&](const Person& p) { return isPlayer(p) && w.agent && w.agent->wantsChild(w, p); };
@@ -541,12 +523,10 @@ static bool mayAdopt(const World& w, const Person& a, const Person& b) {
   const Household& h = w.household(a.household);
   if (h.home == kNone || h.wealth < rc.adoptionCost) return false;
   if (coupleChildren(w, a.id, b.id) >= rc.adoptMaxChildren) return false;
-  if (a.sex != b.sex) {
-    if (a.partneredOn == kNone || w.today - a.partneredOn < Day(rc.adoptAfterYearsTogetherNoChildren) * kDaysPerYear)
-      return false;
-    for (PersonId c : a.children)
-      if (w.person(c).mother == b.id || w.person(c).father == b.id) return false; // they have one together
-  }
+  if (a.partneredOn == kNone || w.today - a.partneredOn < Day(rc.adoptAfterYearsTogetherNoChildren) * kDaysPerYear)
+    return false;
+  for (PersonId c : a.children)
+    if (w.person(c).mother == b.id || w.person(c).father == b.id) return false; // they have one together
   // Both want a child; with the player, their agent decides and the partner goes along.
   const bool playerA = a.soul != kNone && w.agent, playerB = b.soul != kNone && w.agent;
   if (playerA || playerB) return w.agent->wantsChild(w, playerA ? a : b);

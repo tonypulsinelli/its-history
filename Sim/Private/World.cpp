@@ -312,6 +312,16 @@ bool World::isDescendantOf(PersonId p, PersonId ancestor, int maxDepth) const {
   return isDescendantOf(x.mother, ancestor, maxDepth - 1) || isDescendantOf(x.father, ancestor, maxDepth - 1);
 }
 
+bool World::isFamilyDescendantOf(PersonId p, PersonId ancestor, int maxDepth) const {
+  if (p == kNone || ancestor == kNone || maxDepth <= 0) return false;
+  const Person& x = people[size_t(p)];
+  for (PersonId par : {x.mother, x.father, x.adoptiveParents[0], x.adoptiveParents[1]})
+    if (par == ancestor) return true;
+  for (PersonId par : {x.mother, x.father, x.adoptiveParents[0], x.adoptiveParents[1]})
+    if (isFamilyDescendantOf(par, ancestor, maxDepth - 1)) return true;
+  return false;
+}
+
 bool World::adoptiveKin(PersonId a, PersonId b) const {
   if (a == b) return false;
   const Person& x = people[size_t(a)];

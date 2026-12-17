@@ -37,7 +37,6 @@ void recordFailedBond(World& w, PersonId a, PersonId b, SoulId causedBy);
 bool romanticallyEligible(const World& w, const Person& a, const Person& b);
 void yearlySocial(World& w);
 // SIM-06: is `p` drawn to people of `sex`? Fixed by Person::seed (no random draw).
-bool attractedTo(const World& w, const Person& p, Sex sex);
 // SIM-06: couples who qualify roll to adopt (RomanceConfig adopt*); run yearly from yearlyTown.
 void yearlyAdoptions(World& w);
 // The couple a and b (same household) adopt `child`: links, fee, household, fact and record.

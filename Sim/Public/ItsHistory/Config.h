@@ -261,14 +261,9 @@ struct RomanceConfig {
   int partnerYieldMaxChildren = 8; // ...but never past this many in all (QA saw 12)
   double partnerYieldMinAffinity = 0.4;
   double traitInheritanceNoise = 0.12;
-  // SIM-06: orientation, fixed at birth from Person::seed (no random draw; see
-  // sys::attractedTo). These shares of people are drawn only to their own sex, and
-  // to both sexes; everyone else only to the other sex.
-  double sameSexOnlyShare = 0.05;
-  double bothSexesShare = 0.05;
-  // SIM-06 adoption, once a year (sys::yearlyAdoptions). A couple living together in
-  // a home, both grown and at most adoptMaxAge, who want a child: same-sex couples,
-  // or a man and a woman with no child together after this many years as a couple.
+  // SIM-06 adoption, once a year (sys::yearlyAdoptions). A husband and wife living
+  // together in a home, both grown and at most adoptMaxAge, who want a child and
+  // have had no child together after this many years as a couple.
   int adoptAfterYearsTogetherNoChildren = 5;
   int adoptMaxAge = 50;
   double adoptChancePerYear = 0.4; // one roll per such couple a year

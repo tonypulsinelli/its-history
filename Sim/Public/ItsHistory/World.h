@@ -87,7 +87,6 @@ struct WorldStats {
   int emigrants = 0;
   Day lastBirth = 0;
   // SIM-06
-  int sameSexBonds = 0;
   int adoptions = 0;          // all adoptions (orphans in town and babies from away)
   int adoptionsFromAway = 0;  // babies from away (also counted as immigrants)
 };
@@ -320,6 +319,8 @@ public:
   // --- helpers -----------------------------------------------------------
   std::string nameOf(PersonId id) const;
   bool isDescendantOf(PersonId p, PersonId ancestor, int maxDepth = 6) const;
+  // Like isDescendantOf, but through adoptive parents too (SIM-06: Dynasty counts them).
+  bool isFamilyDescendantOf(PersonId p, PersonId ancestor, int maxDepth = 6) const;
   bool closeKin(PersonId a, PersonId b) const; // siblings, parent/child, grand; adoptive kin too
   // SIM-06: adoptive parent and child, or children who share a parent through
   // adoption (an adoptive parent of one is a parent, adoptive or not, of the other).

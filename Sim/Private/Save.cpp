@@ -38,8 +38,8 @@ constexpr uint32_t kVersion = 21; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   // 19: Person::causeId (SIM-28)
                                   // 20: World::peakPopulation/townHallFellOn, economy.publicRepairReserve and Town Hall fire (QA-23)
                                   // 21: adoption (SIM-06): Person::adoptiveParents/adoptedChildren/adoptedOn/partneredOn,
-                                  //     FactKind::Adoption, RecordKind::AdoptionRecord, WorldStats::sameSexBonds/adoptions/
-                                  //     adoptionsFromAway, romance orientation/adoption config
+                                  //     FactKind::Adoption, RecordKind::AdoptionRecord, WorldStats::adoptions/
+                                  //     adoptionsFromAway, romance adoption config
 } // namespace
 
 struct Access {
@@ -461,7 +461,6 @@ template <class A> void Access::world(A& a, World& w) {
     a.i32(s.immigrants);
     a.i32(s.emigrants);
     a.day(s.lastBirth);
-    a.i32(s.sameSexBonds);
     a.i32(s.adoptions);
     a.i32(s.adoptionsFromAway);
   }

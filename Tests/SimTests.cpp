@@ -4708,96 +4708,26 @@ TEST_CASE(public_buildings_are_not_repaired_below_the_treasury_reserve) {
   CHECK(w.building(w.townHall).condition > 49.0);
 }
 
-// ---- SIM-06: same-sex couples and adoption ----------------------------------------
-
-TEST_CASE(orientation_comes_from_the_seed_and_matches_the_shares) {
-  SimConfig cfg;
-  World w(cfg, 3);
-  int sameOnly = 0, both = 0;
-  const int n = 200000;
-  for (int i = 0; i < n; ++i) {
-    Person p;
-    p.seed = mix64(uint64_t(i) * 7919u + 1);
-    p.sex = i % 2 ? Sex::Male : Sex::Female;
-    const Sex other = p.sex == Sex::Male ? Sex::Female : Sex::Male;
-    const bool own = sys::attractedTo(w, p, p.sex), opp = sys::attractedTo(w, p, other);
-    CHECK(own || opp); // everyone is drawn to someone
-    CHECK(own == sys::attractedTo(w, p, p.sex) && opp == sys::attractedTo(w, p, other)); // no hidden draws
-    if (own && !opp) ++sameOnly;
-    if (own && opp) ++both;
-  }
-  CHECK(std::fabs(double(sameOnly) / n - cfg.romance.sameSexOnlyShare) < 0.004);
-  CHECK(std::fabs(double(both) / n - cfg.romance.bothSexesShare) < 0.004);
-  // No draws: the town's random stream is untouched by asking.
-  const uint64_t before = w.rng.state[0];
-  Person q;
-  q.seed = 12345;
-  (void)sys::attractedTo(w, q, Sex::Male);
-  CHECK(w.rng.state[0] == before);
-  // Shares of 0: everyone is drawn only to the other sex, as before SIM-06.
-  w.cfg.romance.sameSexOnlyShare = 0;
-  w.cfg.romance.bothSexesShare = 0;
-  for (int i = 0; i < 1000; ++i) {
-    q.seed = mix64(uint64_t(i));
-    CHECK(!sys::attractedTo(w, q, q.sex) && sys::attractedTo(w, q, Sex::Male));
-  }
-}
+// ---- SIM-06: adoption --------------------------------------------------------------
 
 namespace {
-// Two grown, unrelated NPC women who could be a couple (test shortcut: no kids of their own).
-bool twoWomen(Fixture& f, PersonId& a, PersonId& b) {
+
+bool husbandAndWife(Fixture& f, PersonId& a, PersonId& b) {
   World& w = f.w();
   a = b = kNone;
   for (PersonId id : w.living) {
     const Person& p = w.person(id);
     const double age = p.ageYears(w.today);
-    if (p.sex != Sex::Female || p.soul != kNone || p.partner != kNone || age < 22 || age > 40 || !p.children.empty() ||
-        p.pregnancyDue != kNone)
+    if (p.soul != kNone || p.partner != kNone || age < 20 || age > 48 || p.pregnancyDue != kNone)
       continue;
-    if (a == kNone) a = id;
-    else if (!w.closeKin(a, id) && std::fabs(w.person(a).ageYears(w.today) - age) < 10) {
-      b = id;
-      return true;
-    }
+    if (p.sex == Sex::Female && a == kNone) a = id;
+    else if (p.sex == Sex::Male && b == kNone) b = id;
+    if (a != kNone && b != kNone && !w.closeKin(a, b)) return true;
+    if (a != kNone && b != kNone) b = kNone; // kin: keep looking for another man
   }
   return false;
 }
 } // namespace
-
-TEST_CASE(a_same_sex_couple_can_bond_and_never_conceives) {
-  SimConfig cfg;
-  cfg.romance.sameSexOnlyShare = 1.0; // everyone drawn only to their own sex
-  cfg.romance.bothSexesShare = 0;
-  cfg.romance.adoptChancePerYear = 0;
-  Fixture f(31, cfg);
-  World& w = f.w();
-  PersonId a = kNone, b = kNone;
-  CHECK(twoWomen(f, a, b));
-  if (b == kNone) return;
-  CHECK(sys::romanticallyEligible(w, w.person(a), w.person(b)));
-  const PersonId man = f.findSingle(Sex::Male, 20, 45);
-  if (man != kNone) CHECK(!sys::romanticallyEligible(w, w.person(a), w.person(man)));
-  sys::formBond(w, a, b);
-  CHECK(w.person(a).partner == b && w.person(b).partner == a);
-  CHECK(w.person(a).partneredOn == w.today && w.stats.sameSexBonds == 1);
-  CHECK(w.person(a).household == w.person(b).household);
-  for (PersonId id : {a, b}) {
-    w.person(id).traits.familyDesire = 1.0;
-    w.person(id).traits.romanticism = 0; // stay together for the test
-  }
-  const Day start = w.today;
-  f.sim.stepYears(6);
-  int conceptions = 0, sameSex = 0;
-  for (const Fact& fact : w.facts)
-    if (fact.kind == FactKind::Conception && fact.day > start) {
-      ++conceptions; // only the founding couples (a man and a woman) still can
-      sameSex += fact.actors.size() == 2 && w.person(fact.actors[0]).sex == w.person(fact.actors[1]).sex;
-    }
-  CHECK(sameSex == 0);
-  (void)conceptions;
-  CHECK(w.stats.sameSexBonds > 1); // the town's new couples are two women or two men
-  CHECK(w.person(a).pregnancyDue == kNone && w.person(b).pregnancyDue == kNone);
-}
 
 TEST_CASE(a_couple_adopts_an_orphan_then_a_baby_from_away) {
   SimConfig cfg;
@@ -4811,7 +4741,7 @@ TEST_CASE(a_couple_adopts_an_orphan_then_a_baby_from_away) {
   CHECK(f.sim.loadNarrative(only, err));
   World& w = f.w();
   PersonId a = kNone, b = kNone;
-  CHECK(twoWomen(f, a, b));
+  CHECK(husbandAndWife(f, a, b));
   if (b == kNone) return;
   // Partners in a home of their own (test shortcut), with money for the fee.
   const HouseholdId hh = sys::newHouseholdFor(w, a, w.person(a).lastName);
@@ -4822,7 +4752,9 @@ TEST_CASE(a_couple_adopts_an_orphan_then_a_baby_from_away) {
   sys::joinHousehold(w, b, hh);
   w.person(a).partner = b;
   w.person(b).partner = a;
-  w.person(a).partneredOn = w.person(b).partneredOn = w.today;
+  // Together long enough with no child of their own.
+  w.person(a).partneredOn = w.person(b).partneredOn =
+      w.today - Day(cfg.romance.adoptAfterYearsTogetherNoChildren) * kDaysPerYear;
   for (PersonId id : {a, b}) w.person(id).traits.familyDesire = 1.0;
   w.household(hh).wealth = 1000;
   // An orphan: a child of the town whose parents are gone (test shortcut: unlink them).
@@ -4928,7 +4860,7 @@ TEST_CASE(a_couple_adopts_an_orphan_then_a_baby_from_away) {
   CHECK(l.person(a).adoptedChildren == w.person(a).adoptedChildren);
   CHECK(l.person(b).adoptedChildren == w.person(b).adoptedChildren);
   CHECK(l.person(a).partneredOn == w.person(a).partneredOn);
-  CHECK(l.stats.adoptions == 2 && l.stats.adoptionsFromAway == 1 && l.stats.sameSexBonds == w.stats.sameSexBonds);
+  CHECK(l.stats.adoptions == 2 && l.stats.adoptionsFromAway == 1);
   CHECK(l.facts.size() == w.facts.size() && l.cfg.romance.adoptMaxChildren == 2);
   CHECK(l.closeKin(orphan, baby));
 }
@@ -5004,4 +4936,18 @@ TEST_CASE(an_adopted_child_counts_as_family_when_a_parent_dies) {
   bool kidCounted = false;
   for (PersonId m : w.household(hh).members) kidCounted = kidCounted || m == kid;
   CHECK(kidCounted);
+}
+
+TEST_CASE(dynasty_counts_adopted_descendants) {
+  // Tony (17 Dec): adopted descendants count toward Dynasty; biology stays separate.
+  Fixture f(12);
+  World& w = f.w();
+  const PersonId a = sys::spawnPerson(w, Sex::Female, w.today - yearsToDays(70), "Quill", kNone);
+  const PersonId b = sys::spawnPerson(w, Sex::Male, w.today - yearsToDays(70), "Quill", kNone);
+  const PersonId kid = sys::spawnPerson(w, Sex::Female, w.today - yearsToDays(40), "Quill", kNone);
+  const PersonId grandkid = sys::spawnPerson(w, Sex::Male, w.today - yearsToDays(10), "Quill", kNone);
+  w.person(kid).adoptiveParents = {{a, b}};
+  w.person(grandkid).mother = kid;
+  CHECK(w.isFamilyDescendantOf(kid, a, 10) && w.isFamilyDescendantOf(grandkid, b, 10));
+  CHECK(!w.isDescendantOf(kid, a, 10) && !w.isDescendantOf(grandkid, b, 10));
 }

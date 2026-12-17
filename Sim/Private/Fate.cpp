@@ -283,12 +283,12 @@ void yearlyAchievements(World& w) {
   const auto& ac = w.cfg.achievements;
   const Soul& s = w.soul(sid);
   const int pop = w.population();
-  // Dynasty: your descendants are half the town.
+  // Dynasty: your descendants, born or adopted (Tony, 17 Dec), are half the town.
   if (pop >= 10) {
     int desc = 0;
     for (PersonId id : w.living) {
       for (PersonId past : s.incarnations)
-        if (past != s.current && w.isDescendantOf(id, past, 10)) {
+        if (past != s.current && w.isFamilyDescendantOf(id, past, 10)) {
           ++desc;
           break;
         }

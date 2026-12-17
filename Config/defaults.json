@@ -159,8 +159,6 @@
     "partnerYieldMaxChildren": 8,
     "partnerYieldMinAffinity": 0.4,
     "traitInheritanceNoise": 0.12,
-    "sameSexOnlyShare": 0.05,
-    "bothSexesShare": 0.05,
     "adoptAfterYearsTogetherNoChildren": 5,
     "adoptMaxAge": 50,
     "adoptChancePerYear": 0.4,
