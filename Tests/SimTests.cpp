@@ -5,6 +5,7 @@
 #include "Systems.h"
 #include "TestFramework.h"
 
+#include <set>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -3071,6 +3072,102 @@ TEST_CASE(haunting_waits_for_a_child_under_their_roof_and_no_longer) {
   }
 }
 
+TEST_CASE(haunting_takes_a_grandchild_of_the_enemy) {
+  // SIM-16: the enemy's family counts, down to reincarnation.hauntKinDepth generations.
+  for (int depth : {3, 1}) {
+    SimConfig cfg;
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    cfg.reincarnation.hauntKinDepth = depth;
+    cfg.romance.bondThreshold = 2.0;
+    Fixture f(31, cfg);
+    f.makeAdult(Sex::Male, 50);
+    World& w = f.w();
+    const PersonId me = f.me().id;
+    const PersonId enemy = f.findSingle(Sex::Male, 40, 95);
+    const PersonId mother = f.findSingle(Sex::Female, 22, 38);
+    CHECK(enemy != kNone && mother != kNone);
+    if (enemy == kNone || mother == kNone) return;
+    for (PersonId c : w.contacts(me)) w.touch(me, c).affinity = 0.2;
+    w.touch(me, enemy).affinity = -0.9;
+    // The mother is the enemy's daughter, living elsewhere: her child is his grandchild.
+    w.person(mother).father = enemy;
+    w.person(enemy).children.push_back(mother);
+    CHECK(w.person(mother).household != w.person(enemy).household);
+    w.person(mother).pregnancyDue = w.today + 4 * kDaysPerYear;
+    w.person(mother).pregnancyFather = kNone;
+    f.sim.player().die("Fell", false);
+    CHECK(w.rebirth.causalRule == "haunting");
+    CHECK(f.sim.resolveAfterlife());
+    const Soul& s = f.w().soul(f.sim.playerSoul());
+    if (depth == 3) {
+      CHECK(s.lastCausalRule == "haunting" && s.hasAchievement("Haunting"));
+      CHECK(f.me().mother == mother);
+    } else {
+      CHECK(s.lastCausalRule != "haunting"); // a grandchild is too far down
+    }
+  }
+}
+
+TEST_CASE(the_signs_always_show_a_wrong_door) {
+  // SIM-16 (Wrong Door): an expecting family that hated a past self takes the last place.
+  for (bool offer : {true, false}) {
+    SimConfig cfg;
+    cfg.rebirthChoice.omensPerLife = 1;
+    cfg.rebirthChoice.omenPool = {{"vows", "married", 0, "Take vows before the whole town."}};
+    cfg.rebirthChoice.offerWrongDoor = offer;
+    cfg.reincarnation.gapBuckets = {{2, 2, 1.0}};
+    cfg.reincarnation.weightRemembersYou = 1.0; // only descent weighs: the three daughters outrank everyone
+    Simulation sim(cfg, 44);
+    sim.generateTown();
+    std::string err;
+    NarrativeSources src = realTextBanks();
+    src.achievements = readData("achievements.json");
+    CHECK(sim.loadNarrative(src, err));
+    ChoosyAgent agent;
+    sim.startRun(&agent);
+    World& w = sim.world();
+    Soul& s = w.soul(sim.playerSoul());
+    CHECK(sim.player().readRecord(s.almanac));
+    sim.player().self().married = true;
+    sim.step();
+    CHECK(s.rebirthChoiceUnlocked);
+    const PersonId me = sim.player().self().id;
+    sim.player().die("Accident", false);
+    CHECK(w.rebirth.choiceUnlocked);
+    // Three daughters who loved them (they outrank everyone), and one woman who hated them.
+    std::vector<PersonId> women;
+    for (PersonId id : w.living) {
+      const Person& p = w.person(id);
+      const double a = p.ageYears(w.today);
+      if (p.sex == Sex::Female && a >= 20 && a <= 34 && p.soul == kNone) women.push_back(id);
+      if (women.size() == 4) break;
+    }
+    CHECK(women.size() == 4);
+    if (women.size() < 4) return;
+    for (size_t i = 0; i < 4; ++i) {
+      Person& m = w.person(women[i]);
+      m.pregnancyDue = w.rebirth.earliestBirth + 30;
+      m.pregnancyFather = kNone;
+      Memory mem;
+      mem.subject = me;
+      mem.impression = i < 3 ? 0.8 : -0.9;
+      mem.strength = 0.9;
+      m.memories.push_back(mem);
+      if (i < 3) m.father = me;
+    }
+    const PersonId hater = women[3];
+    CHECK(sim.resolveAfterlife());
+    const bool shown = std::find(agent.offered.begin(), agent.offered.end(), hater) != agent.offered.end();
+    if (offer) {
+      CHECK(shown && !agent.offered.empty() && agent.offered.back() == hater);
+      CHECK(sim.player().self().mother == hater);
+      CHECK(w.soul(sim.playerSoul()).hasAchievement("Wrong Door"));
+    } else {
+      CHECK(!shown);
+    }
+  }
+}
+
 // ---- BLD-06: lots owned apart from living there -----------------------------
 
 TEST_CASE(a_household_buys_an_empty_lot_builds_and_moves_in) {
@@ -3369,13 +3466,17 @@ TEST_CASE(keep_to_yourself_shuts_out_everyone_but_the_household) {
   std::map<PersonId, double> before;
   for (PersonId c : f.w().contacts(me))
     if (const Opinion* o = f.w().opinion(c, me)) before[c] = o->familiarity;
+  // Whoever shared the house at the start counts as household all year (she may move out).
+  std::set<PersonId> housemates;
+  for (PersonId id : f.w().living)
+    if (id != me && inMyHouse(id)) housemates.insert(id);
   const Day start = f.w().today;
   f.sim.stepYears(1);
   // Nobody outside the household has dealt with them, and they are fading.
   int outsiders = 0;
   for (PersonId c : f.w().contacts(me)) {
     const Opinion* o = f.w().opinion(c, me);
-    if (!o || c == me || inMyHouse(c) || !f.w().person(c).alive()) continue;
+    if (!o || c == me || inMyHouse(c) || housemates.count(c) || !f.w().person(c).alive()) continue;
     ++outsiders;
     auto it = before.find(c);
     if (it != before.end()) CHECK(o->familiarity <= it->second + 1e-9 || o->familiarity <= 0.1 + 1e-9);
@@ -4323,8 +4424,10 @@ TEST_CASE(the_gone_forget_but_the_living_and_past_selves_keep_their_ties) {
   const std::vector<PersonId>& zAfter = w.contacts(z);
   CHECK(zAfter.size() >= zBefore.size());
   CHECK(std::equal(zBefore.begin(), zBefore.end(), zAfter.begin()));
+  // Everyone gone before the last new year has forgotten (later deaths wait for the next one).
+  const Day newYear = w.today - w.today % kDaysPerYear;
   for (const Person& p : w.people)
-    if (!p.alive()) CHECK(p.knowledge.empty());
+    if (!p.alive() && p.deathDay < newYear) CHECK(p.knowledge.empty());
 }
 
 TEST_CASE(the_player_can_ask_for_work_and_gets_first_look_at_openings) {

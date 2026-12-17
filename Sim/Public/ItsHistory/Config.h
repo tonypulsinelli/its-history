@@ -367,6 +367,10 @@ struct ReincarnationConfig {
   double birthWindowYears = 1.0; // pregnancies due within this window are candidates
   // Your Own Heir: how many generations down count as kin holding the house.
   int heirKinDepth = 4;
+  // Haunting: a birth counts as the enemy's family when the child is at most this
+  // many generations below an enemy (1 = the enemy's own child; 3 = great-grandchild),
+  // or an enemy lives in the child's household.
+  int hauntKinDepth = 3;
   // The Same Name (Narrative's loop_the_same_name): at a rebirth, a new parent who
   // fondly remembers a past self (impression and strength at least these) whose
   // headstone is still legible and undefaced names the child after them (as the
@@ -470,6 +474,9 @@ struct RebirthChoiceConfig {
   bool enabled = true;
   int omensPerLife = 4;
   int choices = 3; // candidate births offered when unlocked
+  // Wrong Door: when no offered family hated a past self but an expecting one did,
+  // it takes the last place (legacy.hatedThreshold or lower, the most hated first).
+  bool offerWrongDoor = true;
   std::vector<OmenDef> omenPool{
       // Text = Narrative's almanacOmens[].almanac (rare_events.json), word for word.
       {"beloved", "friends", 8, "Eight at your table at once, and every one of them glad you came."},

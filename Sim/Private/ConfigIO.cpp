@@ -318,6 +318,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("weightRemembersYou", r.weightRemembersYou);
     v.f("birthWindowYears", r.birthWindowYears);
     v.f("heirKinDepth", r.heirKinDepth);
+    v.f("hauntKinDepth", r.hauntKinDepth);
     v.f("sameNameEnabled", r.sameNameEnabled);
     v.f("sameNameMinImpression", r.sameNameMinImpression);
     v.f("sameNameMinStrength", r.sameNameMinStrength);
@@ -474,6 +475,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("enabled", r.enabled);
     v.f("omensPerLife", r.omensPerLife);
     v.f("choices", r.choices);
+    v.f("offerWrongDoor", r.offerWrongDoor);
     v.template arr<OmenDef>("omenPool", r.omenPool, [&](OmenDef& d) {
       v.f("id", d.id);
       v.f("kind", d.kind);
