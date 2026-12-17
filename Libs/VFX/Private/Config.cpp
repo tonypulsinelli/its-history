@@ -312,6 +312,11 @@ std::string dumpConfig(const Config& c) {
   o.kv("wind_carry_cm_per_sec", num(f.windCarryCmPerSec));
   o.kv("plunge_depth_cm", num(f.plungeDepthCm));
   o.kv("rainbow_alpha", num(f.rainbowAlpha));
+  o.kv("rainbow_out_cm", num(f.rainbowOutCm));
+  o.kv("rainbow_up_cm", num(f.rainbowUpCm));
+  o.kv("rainbow_scale", num(f.rainbowScale));
+  o.kv("rainbow_view_min", num(f.rainbowViewMin));
+  o.kv("rainbow_view_full", num(f.rainbowViewFull));
   o.kv("level_fade", num(f.levelFade));
   o.kv("colour", str(f.colour));
   o.close();

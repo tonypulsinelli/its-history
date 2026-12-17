@@ -185,6 +185,10 @@ struct FallsDef {
   double windCarryCmPerSec = 220.0;      // mist and spray drift at wind 1
   double plungeDepthCm = 300.0;          // how far out from the face the water lands
   double rainbowAlpha = 0.35;            // at Rainbow 1 with full mist
+  double rainbowOutCm = 1100.0;          // the bow hangs in the mist this far downstream
+  double rainbowUpCm = 250.0;            // and this high above the pool
+  double rainbowScale = 28.0;            // quad scale (1 = 1 m)
+  double rainbowViewMin = 0.45, rainbowViewFull = 0.85; // cos(view to antisolar): faint .. full
   double levelFade = 0.08;               // slots fade in over this much level, never pop
   std::string colour = "#F3F1EC";        // ground.snow: pale, not white
 };

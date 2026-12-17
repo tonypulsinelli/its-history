@@ -61,7 +61,7 @@ static uint64_t golden() {
     fi.spray = s / 15.0; fi.mist = 1.0 - s / 20.0; fi.foam = 0.5; fi.rainbow = (s % 2) ? 0.8 : 0.0;
     fi.ice = (s % 5 == 0) ? 0.6 : 0.0; fi.windX = 0.3; fi.windY = -0.2; fi.quality = 0.75;
     const FallsLevels fl = evaluateFalls(c, fi);
-    mixd(fl.rainbowAlpha);
+    mixd(fl.rainbowAlpha); mixd(rainbowOpacity(c, fl, s / 15.0));
     for (int part = 0; part < 3; ++part) {
       fallsPuffs(c, fi, fl, FallsPart(part), s * 1.9, puffs);
       for (const Puff& p : puffs) { mixd(p.x); mixd(p.y); mixd(p.z); mixd(p.scale); mixd(p.alpha); }

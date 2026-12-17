@@ -452,6 +452,11 @@
     "wind_carry_cm_per_sec": 220,
     "plunge_depth_cm": 300,
     "rainbow_alpha": 0.35,
+    "rainbow_out_cm": 1100,
+    "rainbow_up_cm": 250,
+    "rainbow_scale": 28,
+    "rainbow_view_min": 0.45,
+    "rainbow_view_full": 0.85,
     "level_fade": 0.08,
     "colour": "#F3F1EC"
   }

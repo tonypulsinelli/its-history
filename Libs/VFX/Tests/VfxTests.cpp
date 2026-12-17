@@ -485,6 +485,10 @@ static void testFalls() {
     }
   }
   CHECK(pops == 0);
+  // The rainbow needs the sun behind the viewer.
+  CHECK(rainbowOpacity(c, lv, 1.0) > 0.0 && rainbowOpacity(c, lv, 1.0) <= c.falls.rainbowAlpha);
+  CHECK(rainbowOpacity(c, lv, -0.5) == 0.0 && rainbowOpacity(c, lv, std::nan("")) == 0.0);
+  CHECK(rainbowOpacity(c, lv, 0.6) < rainbowOpacity(c, lv, 0.8));
   // Garbage in, nothing out (no NaN, no crash).
   FallsInput bad = in; bad.spray = std::nan(""); bad.widthCm = -5.0; bad.quality = std::nan("");
   FallsLevels lb = evaluateFalls(c, bad);

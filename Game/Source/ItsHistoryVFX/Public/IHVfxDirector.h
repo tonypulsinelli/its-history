@@ -33,6 +33,7 @@ class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UMeshComponent;
 class UStaticMesh;
+class UStaticMeshComponent;
 
 // Cinematics' FIHSkipFrame, as the VFX layer reads it (names match).
 USTRUCT(BlueprintType)
@@ -81,6 +82,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UMaterialInterface> SoftMaterial;
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UMaterialInterface> EchoMaterial;
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UStaticMesh> QuadMesh;
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UMaterialInterface> RainbowMaterial;
 
 	// The Falls (VFX-08). Defaults match Data/Town/landmarks.json the_falls
 	// (anchors.spray, curtain.width); BeginPlay re-reads that file when staged.
@@ -109,6 +111,7 @@ protected:
 		bool bHasAirTemp = false;
 		// Lighting's FIHWaterState (defaults: a steady pour when Lighting has none).
 		double FallsSpray = 0.6, FallsMist = 0.45, FallsFoam = 0.6, FallsFlow = 1.0, FallsIce = 0.0, FallsRainbow = 0.0;
+		double RainbowAzimuthDeg = 0.0; // opposite the sun, clockwise from north
 		FLinearColor MistColor = FLinearColor(0.88f, 0.87f, 0.84f);
 		FVector Camera = FVector::ZeroVector;
 		FVector Player = FVector::ZeroVector;
@@ -134,6 +137,9 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> MoteField;
 	// Spray, mist, foam (ihv::FallsPart order).
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> FallsFields;
+	// The Falls' rainbow: one quad in the mist (VFX-10).
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> RainbowQuad;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> RainbowMid;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> LitMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SoftMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> EchoMat;

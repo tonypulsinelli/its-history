@@ -122,7 +122,7 @@ Spray, mist and foam at the foot of the Falls, driven by Lighting's `FIHWaterSta
 - UE: `AIHVfxDirector::UpdateFalls`. The anchor, yaw and width come from `Data/Town/landmarks.json` (`the_falls.anchors.spray`, `curtain.width`), with built-in defaults when that file isn't staged. Spray and foam draw within `FallsNearCm` (150 m) and mist within `FallsFarCm` (400 m).
 - `IHV_LGT_WATER` switches on automatically when Lighting's `GetWaterState()` lands. Until then, the director uses a steady default pour.
 - Console: `ih.vfx.Falls 0..1` overrides all three levels.
-- Not yet built: the rainbow quad. `FallsLevels::rainbowAlpha` is ready, but it still needs a material.
+- Rainbow (VFX-10): `M_ITH_VfxRainbow` is a spectrum ring with only its upper half shown, judged in world space. It is one quad in the mist (`rainbowOutCm` downstream, `rainbowUpCm` up) that faces the camera. `ihv::rainbowOpacity` shows it only when the sun is behind the viewer (Lighting's `RainbowAzimuthDeg`).
 
 ## Echo motes (VFX-09)
 
