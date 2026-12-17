@@ -31,8 +31,13 @@ struct Journey {
   // Drive only: the plan minute the driver is in the car. Until then they walk
   // (seen setting off), when they were outdoors just before leaving; else it is
   // departMinute (they leave from indoors, straight into the car).
+  // While boarding (departMinute <= minute < boardMinute) they walk back to
+  // the car, parked at `carAt` (where they set out from; their home when that's
+  // the street outside it), and go in there at boardMinute.
   int boardMinute = 0;
   double boardHour = 0.0;           // boardMinute as a clock hour 0..24
+  Id carAt = kNone;                 // Drive: where the car waits (place id)
+  std::string carAtName;            // its Place::name (address) for Vehicles
 };
 
 // Every journey in the day (players and infants left out), sorted by
@@ -44,6 +49,16 @@ struct Journey {
 // (from or to = kNone): always Walk; Vehicles can skip them.
 std::vector<Journey> journeys(const TownDay& day, const Town& town, const Tuning& t);
 
+// True while `person` is inside the car on journey `j` at `minute`.
+inline bool inCar(const Journey& j, int minute) {
+  return j.mode == TravelMode::Drive && minute >= j.boardMinute && minute < j.arriveMinute;
+}
+
+// True while a driver walks back to the car before getting in.
+inline bool boarding(const Journey& j, int minute) {
+  return j.mode == TravelMode::Drive && minute >= j.departMinute && minute < j.boardMinute;
+}
+
 // Each person's journeys (indices into the list journeys() returned), in order.
 struct JourneyIndex {
   std::map<Id, std::vector<size_t>> byPerson;
@@ -53,11 +68,6 @@ JourneyIndex indexJourneys(const std::vector<Journey>& js);
 // The journey `person` is on at plan minute `minute` (departMinute <= minute <
 // arriveMinute), or nullptr. With it the game keeps drivers off the pavement:
 // they're in the car for that time.
-// True while `person` is inside the car on journey `j` at `minute`.
-inline bool inCar(const Journey& j, int minute) {
-  return j.mode == TravelMode::Drive && minute >= j.boardMinute && minute < j.arriveMinute;
-}
-
 const Journey* journeyAt(const std::vector<Journey>& js, const JourneyIndex& index, Id person, int minute);
 
 } // namespace ihnpc

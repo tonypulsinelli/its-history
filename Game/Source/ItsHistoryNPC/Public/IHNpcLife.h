@@ -63,6 +63,9 @@ struct ITSHISTORYNPC_API FIHNpcJourney
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float ArriveHour = 0.f;
 	// Drive: when the driver gets in (the car leaves). Later than DepartHour when they set off from outdoors.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float BoardHour = 0.f;
+	// Drive: where the car waits and pulls out from (building or landmark id, and its address).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 CarAt = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FString CarAtName;
 	// Walk, Bike or Drive.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FName Mode;
 	// What they do on arrival (Work, School, AtHome, Socialise...).

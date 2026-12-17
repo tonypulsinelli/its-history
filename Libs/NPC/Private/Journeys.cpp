@@ -87,6 +87,10 @@ std::vector<Journey> journeys(const TownDay& day, const Town& town, const Tuning
   const int board = t.journeys.boardMinutes > 0.0 ? int(t.journeys.boardMinutes + 0.5) : 0;
   for (Journey& j : out) {
     j.boardMinute = j.departMinute;
+    if (j.mode == TravelMode::Drive) {
+      j.carAt = j.from != kNone ? j.from : people[j.person]->home;
+      if (places.count(j.carAt)) j.carAtName = places[j.carAt]->name;
+    }
     if (j.mode == TravelMode::Drive && board > 0 && j.departMinute > 0 &&
         whereabouts(day, town, t, j.person, j.departMinute - 1).outdoors)
       j.boardMinute = std::min(j.departMinute + board, j.arriveMinute - 1);

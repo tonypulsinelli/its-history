@@ -613,12 +613,14 @@ static void testJourneys() {
       for (const Journey& j : journeys(bd, bt, eager2)) {
         CHECK(j.boardMinute >= j.departMinute && (j.boardMinute < j.arriveMinute || j.boardMinute == j.departMinute));
         CHECK(j.boardHour >= 0.0 && j.boardHour < 24.0);
-        if (j.mode != TravelMode::Drive) { CHECK(j.boardMinute == j.departMinute); continue; }
+        if (j.mode != TravelMode::Drive) { CHECK(j.boardMinute == j.departMinute && j.carAt == kNone); continue; }
+        CHECK(j.carAt == (j.from != kNone ? j.from : bt.people[size_t(j.person)].home));
         ++boarded;
         const bool wasOut = j.departMinute > 0 && whereabouts(bd, bt, eager2, j.person, j.departMinute - 1).outdoors;
         if (!wasOut) { CHECK(j.boardMinute == j.departMinute); continue; }
         ++walkedFirst;
-        CHECK(j.boardMinute == std::min(j.departMinute + 2, j.arriveMinute - 1));
+        CHECK(j.boardMinute == std::min(j.departMinute + int(eager2.journeys.boardMinutes + 0.5), j.arriveMinute - 1));
+        CHECK(boarding(j, j.departMinute) && !boarding(j, j.boardMinute));
         CHECK(!inCar(j, j.departMinute) || j.boardMinute == j.departMinute);
         CHECK(inCar(j, j.boardMinute));
       }
@@ -1164,7 +1166,9 @@ static int checkWalkers(const TownDay& d, const Town& t, const StreetGraph& g, c
       const Person& p = t.people[size_t(w.person)];
       CHECK(!p.player && p.stage != Stage::Infant);
       const Whereabouts wh = whereabouts(d, t, tu, w.person, m);
-      CHECK(wh.act == Activity::Travel && wh.outdoors && std::fabs(wh.travelAlpha - w.alpha) < 1e-12);
+      // Walking back to the car runs from setting off to boarding; any other walk is the planned one.
+      const double wantAlpha = boarding(j, m) ? double(m - j.departMinute) / double(j.boardMinute - j.departMinute) : wh.travelAlpha;
+      CHECK(wh.act == Activity::Travel && wh.outdoors && std::fabs(wantAlpha - w.alpha) < 1e-12);
       CHECK(std::fabs(w.headingX * w.headingX + w.headingY * w.headingY - 1.0) < 1e-9);
       const std::vector<Pt> r = walkerRoute(d, t, g, tu, j);
       double along = 0;
