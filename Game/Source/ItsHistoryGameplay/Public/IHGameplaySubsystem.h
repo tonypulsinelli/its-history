@@ -148,6 +148,8 @@ private:
 	void StepPlayed(double PlayedHours, float ClockHour);
 	void StartNextActivity(float ClockHour);
 	void CloseSeason(int32 PlayedDay);
+	// Autopilot context from NPC life's plan (NPC-13), when that module is built.
+	void ReadWhoIsHome(bool& bFamilyHome, bool& bCompanyNearby);
 	void RunDirector();
 	void ApplySpeed(EIHSpeed Speed);
 	void RefreshLoopDay(int32 SimDay);
