@@ -13,9 +13,10 @@ editor and cook never build the 8K mips.
 Roots: $ITH_TEXCAP_ROOTS (';'-separated) or /Game/Fab/MetaHumans and
 /Game/ItsHistory/Characters. Cap: $ITH_TEXCAP (default 4096). Only textures
 larger than the cap whose max size isn't already at or under it are changed;
-re-running changes nothing. ITH_TEXCAP_BATCH (default 40) saves per run, none
-started at ITH_TEXCAP_RAM_STOP% RAM (default 62); garbage is collected after
-each save. ITH_TEXCAP_DRY=1 reports without saving. Report texcap.json; last
+re-running changes nothing. ITH_TEXCAP_BATCH (default 40) saves per run; RAM is
+checked before every load and the run stops at ITH_TEXCAP_RAM_STOP% (default
+62); garbage is collected after each save and every 20 loads; once the batch is
+done nothing more is loaded (left counts what wasn't looked at). ITH_TEXCAP_DRY=1 reports without saving. Report texcap.json; last
 line: ITH_CHR_TEXCAP=<capped>/<over the cap> left=<for later runs> <report path>.
 """
 from __future__ import annotations
@@ -31,6 +32,7 @@ import ith_chr_common as C  # noqa: E402
 
 unreal = C.unreal
 DEFAULT_ROOTS = ["/Game/Fab/MetaHumans", "/Game/ItsHistory/Characters"]
+GC_EVERY = 20   # loads between garbage collections
 
 
 def roots(env_value):
@@ -63,13 +65,8 @@ def texture_paths(root):
 
 
 def source_size(tex):
-    """Imported (source) size when the editor tells us, else the built size."""
-    for prop in ("imported_size",):
-        try:
-            v = tex.get_editor_property(prop)
-            return int(v.x), int(v.y)
-        except Exception:  # noqa: BLE001
-            pass
+    """The texture's size in the editor (device-profile caps don't strip editor
+    mips, so this is the imported size). 0 when it can't be read."""
     try:
         return int(tex.blueprint_get_size_x()), int(tex.blueprint_get_size_y())
     except Exception:  # noqa: BLE001
@@ -84,8 +81,8 @@ def main():
     batch = max(1, C.env_int("ITH_TEXCAP_BATCH", "40"))
     ram_stop = C.env_int("ITH_TEXCAP_RAM_STOP", "62")
     dry = os.environ.get("ITH_TEXCAP_DRY") == "1"
-    over, capped, failed, left = [], [], [], 0
-    checked = 0
+    over, capped, failed, zero = [], [], [], []
+    checked = unchecked = 0
     stopped = None
     for root in roots(os.environ.get("ITH_TEXCAP_ROOTS")):
         try:
@@ -94,11 +91,27 @@ def main():
             C.warn("%s: %s" % (root, exc))
             continue
         for path in paths:
+            # Stop loading once this run's work is done: loading the rest of the
+            # 8K textures only to count them would break the RAM rule.
+            if stopped or (not dry and len(capped) + len(failed) >= batch):
+                unchecked += 1
+                continue
+            if checked and checked % GC_EVERY == 0:
+                C.collect_garbage()
+            load = C.memory_load()
+            if load is not None and load >= ram_stop:
+                C.warn("RAM at %d%%: stopping; re-run for the rest" % load)
+                stopped = load
+                unchecked += 1
+                continue
             tex = unreal.load_asset(path)
             if tex is None:
                 continue
             checked += 1
             sx, sy = source_size(tex)
+            if max(sx, sy) <= 0:
+                zero.append(path)   # still compiling or unreadable: retried next run
+                continue
             try:
                 cur = int(tex.get_editor_property("max_texture_size"))
             except Exception:  # noqa: BLE001
@@ -107,15 +120,6 @@ def main():
                 continue
             over.append({"path": path, "size": [sx, sy], "max": cur})
             if dry:
-                continue
-            if stopped or len(capped) >= batch:
-                left += 1
-                continue
-            load = C.memory_load()
-            if load is not None and load >= ram_stop:
-                C.warn("RAM at %d%%: stopping; re-run for the rest" % load)
-                stopped = load
-                left += 1
                 continue
             try:
                 tex.set_editor_property("max_texture_size", cap)
@@ -127,9 +131,13 @@ def main():
                 C.warn("%s: %s" % (path, exc))
                 failed.append(path)
             C.collect_garbage()
+    C.collect_garbage()
+    # left = textures this run didn't look at (re-run until 0), plus ones it couldn't read or save.
+    left = unchecked + len(zero) + len(failed)
     report = C.write_report("texcap.json", {"script": "ith_chr_texcap", "cap": cap, "dry": dry,
                                             "checked": checked, "over": over, "capped": capped,
-                                            "failed": failed, "left": left, "ramStop": stopped,
+                                            "failed": failed, "zeroSize": zero, "unchecked": unchecked,
+                                            "left": left, "ramStop": stopped,
                                             "problems": C.problems()})
     line = "ITH_CHR_TEXCAP=%d/%d left=%d %s" % (len(capped), len(over), left, report)
     print(line)
