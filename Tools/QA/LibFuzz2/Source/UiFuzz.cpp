@@ -31,6 +31,20 @@ namespace {
 
 bool clean(const std::string& s) { return !containsIntimateWording(s); }
 
+// bubbleText's limit is in characters (UI-23, #217), not bytes. A character is
+// every byte that isn't a UTF-8 continuation byte; a stray run of continuation
+// bytes counts one character per byte past the third, so no input hides
+// unbounded bytes behind a small count (same rule Libs/UI documents).
+size_t charCount(const std::string& s) {
+  size_t n = 0, run = 0;
+  for (unsigned char b : s) {
+    if ((b & 0xC0) == 0x80 && run < 3) { ++run; continue; }
+    run = 0;
+    ++n;
+  }
+  return n;
+}
+
 bool validUtf8(const std::string& s) {
   for (size_t i = 0; i < s.size();) {
     const unsigned char c = static_cast<unsigned char>(s[i]);
@@ -90,8 +104,10 @@ void speechChecks(Report& r, Mix& m, int scale) {
     const std::string out = bubbleText(line, maxChars);
     const size_t cap = maxChars < 8 ? 8 : maxChars;
     const std::string rp = "bubbleText(" + quoted(line) + ", " + std::to_string(maxChars) + ")";
-    r.check(out.size() <= cap, "a bubble fits maxChars (" + std::to_string(out.size()) + " > " + std::to_string(cap) + ")", rp,
+    const size_t chars = charCount(out);
+    r.check(chars <= cap, "a bubble fits maxChars (" + std::to_string(chars) + " > " + std::to_string(cap) + " characters)", rp,
             out == "Something private happened." || out == "Something private happened...." ? "UI-Q1 bubbleText's safeText fallback (27 bytes) ignores maxChars" : nullptr);
+    r.check(out.size() <= 4 * cap, "a bubble's bytes stay within 4 per allowed character", rp);
     r.check(clean(out), "a bubble never shows intimate wording", rp);
     if (validUtf8(line)) r.check(validUtf8(out), "a bubble never splits a UTF-8 character", rp);
     r.check(bubbleText(line, maxChars) == out, "bubbleText deterministic", rp);
