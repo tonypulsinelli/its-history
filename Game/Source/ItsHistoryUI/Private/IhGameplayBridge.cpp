@@ -337,8 +337,13 @@ void UIhGameplayBridge::HandleBeatRequested(const FIHObligationView& /*Obligatio
 	{
 		Labels.push_back(IhGameplayBridgeImpl::S(C.Label));
 	}
+#if IH_UI_GPL_BEAT_KICKER
+	const std::string Kicker = IhGameplayBridgeImpl::S(Beat.Kicker); // "In retirement", "At home"
+#else
+	const std::string Kicker;
+#endif
 	FPending P;
-	P.Card = IhGameplayBridgeImpl::ToVM(ih::ui::buildBeatCard(IhGameplayBridgeImpl::S(Beat.Deck), IhGameplayBridgeImpl::S(Beat.Text), Labels));
+	P.Card = IhGameplayBridgeImpl::ToVM(ih::ui::buildBeatCard(IhGameplayBridgeImpl::S(Beat.Deck), IhGameplayBridgeImpl::S(Beat.Text), Labels, Kicker));
 	P.Action = EAction::Beat;
 	P.bGameplayMoment = true;
 	Enqueue(MoveTemp(P), true);

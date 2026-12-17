@@ -14,9 +14,9 @@ namespace ih {
 namespace ui {
 
 // "Your page is in the Almanac at Town Hall." (Narrative's notebook_signs_empty).
-extern const char* const kSignsUnread;
+std::string signsUnreadText();
 // A toast for a sign that came to pass before it was read.
-extern const char* const kSignMetUnread;
+std::string signMetUnreadText();
 
 struct SignInput {
   std::string id;          // OmenDef::id
@@ -30,8 +30,8 @@ struct SignRowVM {
   int index = 0;      // the Almanac's order
   std::string id;     // empty unless read
   std::string kind;   // empty unless read
-  std::string text;   // the Almanac's line (safe) once read, else kSignsUnread
-  std::string hint;   // kAlmanacReadHint once read, else kAlmanacHint
+  std::string text;   // the Almanac's line (safe) once read, else signsUnreadText()
+  std::string hint;   // almanacReadHint() once read, else almanacHint()
   bool read = false;
   bool met = false;   // came to pass (the omen toast says so anyway)
 };

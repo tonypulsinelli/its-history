@@ -173,6 +173,14 @@ void UIHAnimRouterComponent::SetPartner(AIHCharacter* InPartner, EIHAnimRole InR
 	Resolve();
 }
 
+void UIHAnimRouterComponent::SetHeldProp(FName InProp)
+{
+	if (HeldProp == InProp) return;
+	HeldProp = InProp;
+	State.HeldProp = InProp;
+	Resolve();
+}
+
 void UIHAnimRouterComponent::SetCaneOverride(bool bUseOverride, bool bHasCane)
 {
 	bCaneOverride = bUseOverride;
@@ -316,6 +324,7 @@ void UIHAnimRouterComponent::Resolve()
 	Next.IdleFidgetPerMin = AgeBody.IdleFidgetPerMin;
 	Next.PlayRateScale = AgeBody.PlayRateScale;
 	Next.bMotionMatching = bMotionMatchingActive;
+	Next.HeldProp = HeldProp;
 	const bool bHero = Person.bIsPlayer || (Partner.IsValid() && Partner->GetPersonView().bIsPlayer);
 	const bool bVisible = !Owner->IsIndoors() && !Owner->IsHidden();
 	const float Relationship = FMath::Clamp(FMath::Max(Person.Familiarity, Person.AffinityToPlayer), 0.f, 1.f);

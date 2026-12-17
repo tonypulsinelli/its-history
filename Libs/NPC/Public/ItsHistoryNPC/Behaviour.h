@@ -23,6 +23,7 @@ struct Whereabouts {
   int minutesLeft = 0;
   const char* anim = "";  // idle anim, or walk anim while travelling
   double walkSpeedMul = 1.0;
+  const char* prop = "";  // held prop: "umbrella" outdoors in the rain, else empty
   // Conversation in a group (Tuning::chats): who is talking this turn.
   Talk talk = Talk::None;   // the topic of the turn (None: a quiet turn, or no conversation)
   bool speaking = false;    // this person is the one talking
@@ -58,6 +59,18 @@ Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& tuni
 // game knows where they are). Sorted by id.
 std::vector<Id> peopleAt(const TownDay& day, const Town& town, const Tuning& tuning, Id place, int minute);
 
+// Each home's state at `minute`, for lit windows (Lighting's EvaluateHouseWindows):
+// who is in (by peopleAt's rules: players left out, infants counted), and whether
+// all of them are asleep. Every Role::Home place is listed, empty ones too, by id.
+struct HouseState {
+  Id house = kNone;
+  int occupants = 0;   // people in now
+  int asleep = 0;      // of them, asleep
+  bool occupied() const { return occupants > 0; }
+  bool allAsleep() const { return occupants > 0 && asleep == occupants; }
+};
+std::vector<HouseState> houseStates(const TownDay& day, const Town& town, const Tuning& tuning, int minute);
+
 // Where `person` is at `minute`: a building or landmark id, or kNone while
 // travelling, for a player, or for anyone not in the plan.
 Id placeOf(const TownDay& day, const Town& town, const Tuning& tuning, Id person, int minute);
@@ -66,7 +79,12 @@ Id placeOf(const TownDay& day, const Town& town, const Tuning& tuning, Id person
 // Tuning::idleSliceMinutes. Empty when nothing matches.
 const char* idleAnim(const Tuning& tuning, Activity act, Role role, Stage stage, Mood mood, uint64_t personSeed, int minute);
 
+// Does `p` carry an umbrella today (rain >= umbrellaRain, teens and up, a
+// per-person-per-day share)? Shown whenever they're outdoors.
+bool carriesUmbrella(const Town& town, const Tuning& t, const Person& p);
+
 // The walk anim and speed multiplier for a person.
+
 const WalkStyle* walkStyle(const Tuning& tuning, Stage stage, Mood mood, double age, double frailty);
 
 // What a townsperson thinks of the player's character (the slice's
