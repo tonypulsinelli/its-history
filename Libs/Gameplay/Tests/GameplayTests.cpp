@@ -1117,6 +1117,10 @@ static void quietSeasons() {
   none.oddJobDecks.clear();
   CHECK(!dealQuietBeat(book, none, w, a, "School", BeatHistory{}, 8).card);
   CHECK(!dealQuietBeat(book, none, w, a, "", BeatHistory{}, 8).card);
+  // A teenager who left school gets no pupil cards on a quiet day.
+  a.stage = Stage::Adolescent;
+  CHECK(!dealQuietBeat(book, q, w, a, "School", BeatHistory{}, 8).card);
+  a.stage = Stage::Adult;
   // Not due: nothing dealt, whatever the decks.
   w.lastBeatPlayedDay = 299;
   CHECK(!dealQuietBeat(book, q, w, a, "Diner", BeatHistory{}, 8).card);

@@ -186,7 +186,8 @@ QuietDeal dealQuietBeat(const BeatBook& book, const QuietConfig& q, const QuietA
     if (out.card) out.deck = deck;
   };
   tryDeck(ask.stage == Stage::Elder ? q.elderDeck : q.homeDeck, ask.careerLevel);
-  if (q.lastDeckFallback) tryDeck(lastDeck, ask.careerLevel);
+  // A quiet day has no school, so someone who left school doesn't get pupil cards.
+  if (q.lastDeckFallback && lastDeck != "School") tryDeck(lastDeck, ask.careerLevel);
   if (!out.card && (ask.stage == Stage::Adult || ask.stage == Stage::Elder)) {
     std::vector<const std::string*> decks;
     for (const std::string& d : q.oddJobDecks)
