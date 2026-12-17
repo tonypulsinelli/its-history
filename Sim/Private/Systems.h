@@ -18,7 +18,8 @@ PersonId spawnPerson(World& w, Sex sex, Day birthDay, const std::string& lastNam
 PersonId giveBirth(World& w, PersonId mother);
 // Every death goes through here. `kind` is the sim's own judgement of how it
 // happened; causal loops trust it, never the cause text.
-void kill(World& w, PersonId p, const std::string& cause, DeathKind kind = DeathKind::Illness);
+// causeId: the cause as an id; nullptr = causeIdOf(cause).
+void kill(World& w, PersonId p, const std::string& cause, DeathKind kind = DeathKind::Illness, const char* causeId = nullptr);
 void dailyLife(World& w);      // births on the due day, illness and accidents
 void weeklyViolence(World& w); // feuds that turn deadly
 double medicineUse(const World& w, const Person& p);
@@ -35,6 +36,12 @@ void breakBond(World& w, PersonId a, PersonId b, SoulId causedBy, bool rumors);
 void recordFailedBond(World& w, PersonId a, PersonId b, SoulId causedBy);
 bool romanticallyEligible(const World& w, const Person& a, const Person& b);
 void yearlySocial(World& w);
+// SIM-06: is `p` drawn to people of `sex`? Fixed by Person::seed (no random draw).
+bool attractedTo(const World& w, const Person& p, Sex sex);
+// SIM-06: couples who qualify roll to adopt (RomanceConfig adopt*); run yearly from yearlyTown.
+void yearlyAdoptions(World& w);
+// The couple a and b (same household) adopt `child`: links, fee, household, fact and record.
+PersonId adopt(World& w, PersonId a, PersonId b, PersonId child);
 // Marries the couples whose World::weddings day has come (and drops broken ones).
 void holdWeddings(World& w);
 // The wedding is still on: the two are each other's partners, unmarried and present.

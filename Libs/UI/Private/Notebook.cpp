@@ -11,6 +11,7 @@ std::string inkHint(FactKind k) {
     case FactKind::Birth: return tr("ui.notebook.ink_hint_birth");
     case FactKind::Death: return tr("ui.notebook.ink_hint_death");
     case FactKind::Wedding: return tr("ui.notebook.ink_hint_wedding");
+    case FactKind::Adoption: // SIM-06: UI may add its own "adoption records at the town hall" string
     case FactKind::Bond:
     case FactKind::Breakup:
     case FactKind::Conception: return tr("ui.notebook.ink_hint_family");

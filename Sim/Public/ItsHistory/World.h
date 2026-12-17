@@ -86,6 +86,10 @@ struct WorldStats {
   int immigrants = 0;
   int emigrants = 0;
   Day lastBirth = 0;
+  // SIM-06
+  int sameSexBonds = 0;
+  int adoptions = 0;          // all adoptions (orphans in town and babies from away)
+  int adoptionsFromAway = 0;  // babies from away (also counted as immigrants)
 };
 
 // Declared (and exported) before the class so the friend below matches it.
@@ -185,6 +189,8 @@ public:
   std::vector<Soul> souls;
   TownCulture culture;
   double treasury = 0.0;
+  int peakPopulation = 0; // the most people the town has held at a yearly count (QA-23 hard times)
+  Day townHallFellOn = kNone; // when Town Hall last fell (burned or ruined); kNone while it stands
   BuildingId school = kNone, townHall = kNone, cemetery = kNone;
   bool clinicOpen = true; // refreshed yearly with the other openings
   Day playerRiskDay = kNone; // last day the player took a risk (health.riskCooldownDays)
@@ -314,7 +320,10 @@ public:
   // --- helpers -----------------------------------------------------------
   std::string nameOf(PersonId id) const;
   bool isDescendantOf(PersonId p, PersonId ancestor, int maxDepth = 6) const;
-  bool closeKin(PersonId a, PersonId b) const; // siblings, parent/child, grand
+  bool closeKin(PersonId a, PersonId b) const; // siblings, parent/child, grand; adoptive kin too
+  // SIM-06: adoptive parent and child, or children who share a parent through
+  // adoption (an adoptive parent of one is a parent, adoptive or not, of the other).
+  bool adoptiveKin(PersonId a, PersonId b) const;
   static uint64_t pairKey(PersonId a, PersonId b); // unordered
   static uint64_t dirKey(PersonId from, PersonId to);
 

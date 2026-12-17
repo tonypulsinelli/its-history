@@ -355,7 +355,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
             if (comma == std::string::npos) comma = list.size();
             const std::string kind = unquote(trim(list.substr(at, comma - at)));
             bool ok = false;
-            for (int k = 0; k <= int(FactKind::Resemblance) && !ok; ++k) ok = kind == toString(FactKind(k));
+            for (int k = 0; k <= int(FactKind::Adoption) && !ok; ++k) ok = kind == toString(FactKind(k));
             if (!ok) return false;
             c.list.push_back(kind);
             at = comma + 1;
@@ -440,10 +440,14 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
     if (within("fact.Birth in self.household within ", "householdBirthWithin")) return true;
     if (within("fact.Birth of self.child within ", "childBornWithin")) return true;
     if (within("fact.Birth of a living self.child within ", "livingChildBornWithin")) return true;
+    if (within("fact.Adoption of a living self.child within ", "livingChildAdoptedWithin")) return true; // SIM-06
     if (within("fact.Layoff of self within ", "laidOffWithin")) return true;
     if (within("fact.MovedOut of self within ", "leftHomeWithin")) return true; // left a parent's home (SIM-26)
     if (within("fact.MovedIn next door within ", "movedInNextDoorWithin")) return true;
     if (within("fact.MovedIn of other within ", "otherMovedInWithin")) return true;
+    if (within("fact.MovedIn of self within ", "selfMovedInWithin")) return true;
+    // A deed for a house the household moved into (not a bare lot, not an inheritance).
+    if (within("deed.boughtBy(self.household) within ", "householdBoughtHomeWithin")) return true;
   }
   if (s == "today == self.birthday") {
     c.kind = EventCond::Truthy;
@@ -490,7 +494,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
       size_t comma = body.find(',', start);
       if (comma == std::string::npos) comma = body.size();
       const std::string item = unquote(trim(body.substr(start, comma - start)));
-      if (!item.empty()) c.list.push_back(item);
+      if (!item.empty()) c.list.push_back(causeIdOf(item)); // compared as ids (SIM-28)
       start = comma + 1;
     }
     return !c.list.empty();
@@ -512,7 +516,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
   }
   if (s.compare(0, 17, "cause startsWith ") == 0) {
     c.kind = EventCond::CausePrefix;
-    c.rhsPath = unquote(trim(s.substr(17)));
+    c.rhsPath = causeIdOf(unquote(trim(s.substr(17))));
     return !c.rhsPath.empty();
   }
   {
@@ -1050,7 +1054,7 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
 std::string stringOf(const World& w, const Scene& sc, const std::string& v) {
   if (v == "record.kind")
     return sc.ctx && sc.ctx->record != kNone ? std::string(toString(w.records[size_t(sc.ctx->record)].kind)) : std::string();
-  if (v == "cause") return sc.self != kNone ? w.person(sc.self).causeOfDeath : std::string();
+  if (v == "cause") return sc.self != kNone ? w.person(sc.self).causeId : std::string(); // an id (SIM-28)
   if (v == "soul.lastCausalRule") {
     const SoulId s = soulOf(w, sc);
     return s != kNone ? w.soul(s).lastCausalRule : std::string();
@@ -1071,7 +1075,7 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       break;
     }
     case EventCond::CausePrefix:
-      r = stringOf(w, sc, "cause").compare(0, c.rhsPath.size(), c.rhsPath) == 0;
+      r = causeIdStartsWith(stringOf(w, sc, "cause"), c.rhsPath);
       break;
     case EventCond::AgeWithin: {
       bool ok1 = true, ok2 = true;
@@ -1136,6 +1140,9 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       else if (k == "homeStage") {
         if (me && me->household != kNone && w.households[size_t(me->household)].home != kNone)
           r = int(stageOf(w, w.building(w.households[size_t(me->household)].home))) == int(c.rhs);
+      } else if (k == "townHallStage") {
+        // QA-23: parsed since NAR-11 but never evaluated, so "Allegedly" could never be granted.
+        r = w.townHall != kNone && int(stageOf(w, w.building(w.townHall))) == int(c.rhs);
       } else if (k == "otherDiedWithin") r = other && other->deathDay != kNone && w.today - other->deathDay <= Day(c.rhs);
       else if (k == "partnerDiedWithin") {
         const PersonId pid = me ? me->latePartner : kNone;
@@ -1147,6 +1154,13 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
             if (w.today - w.person(ch).birthDay >= 0 && w.today - w.person(ch).birthDay <= Day(c.rhs) &&
                 (!living || w.person(ch).alive()))
               r = true;
+      } else if (k == "livingChildAdoptedWithin") {
+        if (me)
+          for (PersonId ch : me->adoptedChildren) {
+            const Person& c2 = w.person(ch);
+            if (c2.alive() && c2.adoptedOn != kNone && w.today - c2.adoptedOn >= 0 && w.today - c2.adoptedOn <= Day(c.rhs))
+              r = true;
+          }
       } else if (k == "leftHomeWithin") {
         r = me && me->leftHomeOn != kNone && w.today - me->leftHomeOn <= Day(c.rhs);
       } else if (k == "laidOffWithin") {
@@ -1198,6 +1212,31 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
               break;
             }
           }
+      } else if (k == "selfMovedInWithin") {
+        // A MovedIn fact naming self, at most N days old.
+        if (me)
+          for (size_t i = w.facts.size(); i-- > 0 && w.today - w.facts[i].day <= Day(c.rhs);) {
+            const Fact& f = w.facts[i];
+            if (f.kind == FactKind::MovedIn && std::find(f.actors.begin(), f.actors.end(), sc.self) != f.actors.end()) {
+              r = true;
+              break;
+            }
+          }
+      } else if (k == "householdBoughtHomeWithin") {
+        // A Deed at most N days old for a move into a house that self was part of
+        // (self is on its MovedIn fact). Bare lots and the heir-house deed have no MovedIn fact.
+        if (me) {
+          for (size_t i = w.records.size(); i-- > 0 && w.today - w.records[i].writtenOn <= Day(c.rhs);) {
+            const Record& rec = w.records[i];
+            if (rec.kind != RecordKind::Deed || rec.facts.empty()) continue;
+            const Fact& moved = w.facts[size_t(rec.facts[0])];
+            if (moved.kind != FactKind::MovedIn) continue;
+            if (std::find(moved.actors.begin(), moved.actors.end(), sc.self) != moved.actors.end()) {
+              r = true;
+              break;
+            }
+          }
+        }
       } else if (k == "movedInNextDoorWithin") {
         r = me && !newNeighbors(w, sc.self, Day(c.rhs), false).empty();
       } else if (k == "storm") r = w.stormUntil != kNone && w.today < w.stormUntil;
@@ -1247,7 +1286,8 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       const bool stringy = c.lhs == "cause" || c.lhs == "record.kind" || c.lhs == "soul.lastCausalRule" || (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
       if (stringy) {
         const std::string a = stringOf(w, sc, c.lhs);
-        r = c.op == "==" ? a == c.rhsPath : c.op == "!=" ? a != c.rhsPath : false;
+        const std::string b = c.lhs == "cause" ? causeIdOf(c.rhsPath) : c.rhsPath; // causes compare as ids
+        r = c.op == "==" ? a == b : c.op == "!=" ? a != b : false;
         break;
       }
       bool ok = true;
@@ -1299,10 +1339,12 @@ bool castUnderstood(const std::string& d) {
   return false;
 }
 
-// Parents, children, siblings and grandparents/grandchildren: never a romance cast.
+// Parents, children, siblings and grandparents/grandchildren (adoptive ones too,
+// SIM-06): never a romance cast.
 bool closeKin(const World& w, PersonId a, PersonId b) {
   const Person& pa = w.person(a);
   const Person& pb = w.person(b);
+  if (w.adoptiveKin(a, b)) return true;
   if (pa.mother == b || pa.father == b || pb.mother == a || pb.father == a) return true;
   if ((pa.mother != kNone && pa.mother == pb.mother) || (pa.father != kNone && pa.father == pb.father)) return true;
   for (PersonId g : {pa.mother, pa.father})
@@ -1521,14 +1563,14 @@ FactKind factKindFrom(const std::string& s, bool& ok) {
 bool recordKindFrom(const std::string& s, RecordKind& out) {
   // The enum's own names first ("DeadLetter"), then the display words ("sealed letter").
   static const char* ids[] = {"BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper", "Diary",
-                              "Letter",      "DeadLetter",  "Headstone",      "Almanac", "Will"};
-  static_assert(sizeof(ids) / sizeof(ids[0]) == size_t(RecordKind::Will) + 1, "one id per RecordKind");
-  for (int k = 0; k <= int(RecordKind::Will); ++k)
+                              "Letter",      "DeadLetter",  "Headstone",      "Almanac", "Will", "AdoptionRecord"};
+  static_assert(sizeof(ids) / sizeof(ids[0]) == size_t(RecordKind::AdoptionRecord) + 1, "one id per RecordKind");
+  for (int k = 0; k <= int(RecordKind::AdoptionRecord); ++k)
     if (s == ids[k]) {
       out = RecordKind(k);
       return true;
     }
-  for (int k = 0; k <= int(RecordKind::Will); ++k) {
+  for (int k = 0; k <= int(RecordKind::AdoptionRecord); ++k) {
     std::string name = toString(RecordKind(k));
     std::string want = s;
     for (auto& ch : want) ch = char(std::tolower(static_cast<unsigned char>(ch)));
@@ -2119,6 +2161,24 @@ void recordLifeEvent(World& w, PersonId self, const HookCtx& ctx) {
 void deathLifeEvent(World& w, PersonId dead) {
   if (!w.narrative || w.narrative->events.empty()) return;
   rollOne(w, dead, "Death", true);
+}
+
+// For tests and tools: does `condition` (life_events.json syntax) hold with `self` as self?
+// parsed = false when the director doesn't understand it.
+bool conditionHolds(const World& w, PersonId self, const std::string& condition, bool& parsed) {
+  JVal cfgJson;
+  std::string e;
+  const std::string cfgText = configToJson(w.cfg);
+  json::Parser p(cfgText);
+  p.parse(cfgJson, e);
+  const std::map<std::string, std::string> none;
+  const CondEnv env{cfgJson, &none, &none};
+  EventCond c;
+  parsed = compileCond(condition, env, c);
+  if (!parsed) return false;
+  Scene sc;
+  sc.self = self;
+  return holds(w, sc, c);
 }
 
 } // namespace sys

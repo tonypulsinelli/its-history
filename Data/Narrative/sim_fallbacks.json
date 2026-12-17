@@ -141,6 +141,16 @@
       "note": "Orphans; {people} is a list of children."
     },
     {
+      "id": "fact.adopted_by_couple",
+      "text": "{name} was adopted by {parent} and {partner}",
+      "note": "SIM-06: a couple adopts a child (an orphan in town, or a baby from away)."
+    },
+    {
+      "id": "record.adoption_couple",
+      "text": "Adoption: {name}, to {parent} and {partner}, {year}.",
+      "note": "SIM-06: the adoption record at Town Hall."
+    },
+    {
       "id": "fact.moved_out_of_family_home",
       "text": "{name} moved out of the family home",
       "note": "Leaving a parent's household (SIM-26)."
@@ -161,6 +171,11 @@
     {
       "id": "fact.rebuilt",
       "text": "{place} was rebuilt"
+    },
+    {
+      "id": "fact.town_hall_burned",
+      "text": "{place} burned down",
+      "note": "QA-23: Town Hall burns in hard times. Neutral wording: no cause, no blame."
     },
     {
       "id": "fact.opened",
@@ -219,12 +234,66 @@
     {
       "id": "fact.died",
       "text": "{name} died ({cause}) at {age}",
-      "note": "{cause} is the cause of death."
+      "note": "{cause} is the cause.* line for the death (a cause the sim has no line for falls back to the built-in English)."
     },
     {
       "id": "fact.died_suicide",
       "text": "{name} died by suicide at {age}",
       "note": "Never name a method."
+    },
+    {
+      "id": "cause.infant_illness",
+      "text": "Infant illness",
+      "note": "Causes of death, by the sim's cause id (Person::causeId). Shown inside fact.died; keep them capitalized as they read in brackets there."
+    },
+    {
+      "id": "cause.old_age",
+      "text": "Old age"
+    },
+    {
+      "id": "cause.illness",
+      "text": "Illness"
+    },
+    {
+      "id": "cause.influenza",
+      "text": "Influenza"
+    },
+    {
+      "id": "cause.heart_failure",
+      "text": "Heart failure"
+    },
+    {
+      "id": "cause.cancer",
+      "text": "Cancer"
+    },
+    {
+      "id": "cause.pneumonia",
+      "text": "Pneumonia"
+    },
+    {
+      "id": "cause.childbirth",
+      "text": "Childbirth"
+    },
+    {
+      "id": "cause.car_accident",
+      "text": "Car accident"
+    },
+    {
+      "id": "cause.fall",
+      "text": "Fall"
+    },
+    {
+      "id": "cause.drowning",
+      "text": "Drowning"
+    },
+    {
+      "id": "cause.fire",
+      "text": "Fire"
+    },
+    {
+      "id": "cause.killed_by",
+      "text": "Killed by {killer}",
+      "note": "{killer} is who did it. Shown inside fact.died."
     },
     {
       "id": "record.death",
@@ -279,12 +348,30 @@
     },
     {
       "id": "fact.resembles_ancestor",
-      "text": "People say {name} has {his} {relation} {ancestor}'s {features}",
-      "note": "{features} is a list of up to three features."
+      "text": "People say {name} has {name_g}|gender(his,her,their) {relation} {ancestor}'s {features}",
+      "note": "{relation} is one of the relation.* lines below. {features} is a list of up to three features."
     },
     {
       "id": "fact.resembles_late_ancestor",
-      "text": "People say {name} has {his} late {relation} {ancestor}'s {features}"
+      "text": "People say {name} has {name_g}|gender(his,her,their) late {relation} {ancestor}'s {features}"
+    },
+    {
+      "id": "relation.grandparent",
+      "text": "{ancestor_g}|gender(grandfather,grandmother,grandparent)",
+      "note": "Used inside the resemblance lines."
+    },
+    {
+      "id": "relation.great_grandparent",
+      "text": "{ancestor_g}|gender(great-grandfather,great-grandmother,great-grandparent)"
+    },
+    {
+      "id": "relation.great_great_grandparent",
+      "text": "{ancestor_g}|gender(great-great-grandfather,great-great-grandmother,great-great-grandparent)"
+    },
+    {
+      "id": "relation.distant_grandparent",
+      "text": "{ancestor_g}|gender(forefather,foremother,forebear)",
+      "note": "Five or more generations back. The sim's built-in English counts the greats instead, so this line differs from it on purpose."
     },
     {
       "id": "fact.recognized",

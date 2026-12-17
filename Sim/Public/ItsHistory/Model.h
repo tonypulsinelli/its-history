@@ -4,6 +4,7 @@
 // simulation) deterministic.
 #include "ItsHistory/Types.h"
 
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -60,7 +61,8 @@ struct Person {
   Sex sex = Sex::Female;
   Day birthDay = 0;
   Day deathDay = kNone;
-  std::string causeOfDeath;
+  std::string causeOfDeath; // English, for show (a cache); compare causeId instead
+  std::string causeId;      // SIM-28: the cause as an id ("old_age", "car_accident", "killed_by")
   uint64_t seed = 0; // stable per-person seed (appearance); with mother/father ids
   DeathKind deathKind = DeathKind::None; // set by the sim at death
   bool suicide = false; // the player chose to end this life (deathKind == Suicide)
@@ -123,6 +125,12 @@ struct Person {
   // Who attended this birth (Nana Bell Knew): a clinic worker, the family midwife
   // (narrative.midwifeFamily) or the mother's mother; kNone if nobody did.
   PersonId deliveredBy = kNone;
+  // SIM-06: adoption. Kept apart from mother/father/children, which stay biological
+  // (births, heirs, own-father loops); World::closeKin counts both.
+  std::array<PersonId, 2> adoptiveParents{{kNone, kNone}}; // the couple who adopted this child
+  std::vector<PersonId> adoptedChildren;                  // children this person adopted, in order
+  Day adoptedOn = kNone;   // the day this person was adopted
+  Day partneredOn = kNone; // the day the current partnership began (bond, founding or arrival)
   bool hasFlag(const std::string& f) const {
     for (const auto& x : flags)
       if (x == f) return true;

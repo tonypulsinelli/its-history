@@ -261,6 +261,21 @@ struct RomanceConfig {
   int partnerYieldMaxChildren = 8; // ...but never past this many in all (QA saw 12)
   double partnerYieldMinAffinity = 0.4;
   double traitInheritanceNoise = 0.12;
+  // SIM-06: orientation, fixed at birth from Person::seed (no random draw; see
+  // sys::attractedTo). These shares of people are drawn only to their own sex, and
+  // to both sexes; everyone else only to the other sex.
+  double sameSexOnlyShare = 0.05;
+  double bothSexesShare = 0.05;
+  // SIM-06 adoption, once a year (sys::yearlyAdoptions). A couple living together in
+  // a home, both grown and at most adoptMaxAge, who want a child: same-sex couples,
+  // or a man and a woman with no child together after this many years as a couple.
+  int adoptAfterYearsTogetherNoChildren = 5;
+  int adoptMaxAge = 50;
+  double adoptChancePerYear = 0.4; // one roll per such couple a year
+  // With no orphan in town to take in, they adopt a baby from away this often.
+  double adoptInfantFromAwayChance = 0.8;
+  int adoptMaxChildren = 3;  // children of either partner plus adopted, at most
+  double adoptionCost = 100; // from household wealth (paid to the town); a couple short of it waits
 };
 
 struct EconomyConfig {
@@ -279,6 +294,18 @@ struct EconomyConfig {
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
+  // QA-23: public buildings and landmarks aren't repaired while the treasury is below this.
+  double publicRepairReserve = 400.0;
+  // QA-23: hard times = population under this share of its peak, prosperity under
+  // hardTimesProsperityBelow, or the treasury under publicRepairReserve. In hard times
+  // Town Hall can burn down (chance per year); once times recover the town rebuilds it.
+  double hardTimesPopulationShare = 0.5;
+  double hardTimesProsperityBelow = 0.3;
+  double townHallFireChancePerYear = 0.02;
+  double rebuildTownHallCost = 2000.0;
+  // A town that shrank for good stays in hard times; it rebuilds a fallen hall
+  // anyway once it has been down this long (if prosperity and the treasury allow).
+  int townHallRebuildAfterYears = 20;
 };
 
 // Careers (SIM-12): levels 1-5 at one workplace, promotions and firings rolled yearly.

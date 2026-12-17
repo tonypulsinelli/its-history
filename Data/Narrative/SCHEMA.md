@@ -65,7 +65,7 @@ other `{...}` fails validation. Each maps to sim data (`Sim/Public/ItsHistory/Mo
 | `{father}` | the father in a birth record | `Fact::actors[2]` of a Birth fact |
 | `{child}` | a child's first name | `Person::children` |
 | `{partner}` | the second parent on an adoption record (SIM-06) | `Fact::actors[2]` of an Adoption fact |
-| `{newest_child}` | first name of self's most recently born living child (the newest of all if none live) | SIM-26 `newestChild` |
+| `{newest_child}` | first name of self's living child who arrived last, born or adopted (by adoption day; the newest of all if none live) | SIM-26 `newestChild`, SIM-06 |
 | `{children_count}` | number of children | |
 | `{gap}` | years since the soul's last death | `Soul::lastGapYears` |
 | `{he_she}` `{him_her}` `{his_her}` `{He_She}` `{His_Her}` | the subject's pronouns | `Person::sex` |
@@ -251,7 +251,9 @@ Use the sim's `ih::LifeStage`: `Infant` (0 to 3), `Child` (4 to 12),
 - Sim tokens: name, other, third, mother, father, child, namesake, ancestor, past, testator (people);
   place (a building, landmark or dare place); people, streets, features (lists); family, event,
   achievement, loop, cause (names and ids); year, born, died (years); age (a number); fact (another
-  fact's text); epitaph (an `epitaph.*` line); his, relation (English grammar words, until SIM-28).
+  fact's text); epitaph (an `epitaph.*` line); relation (a `relation.*` line).
+- Gender (SIM-28): `{name_g}|gender(his,her,their)` picks a form by the gender of the person arg `name`
+  (masculine, feminine, neuter; always write all three). Any `<person>_g` works the same way.
   omen (one Sign's Almanac line, row `Narrative_RareEvents/almanacOmens.omens.<id>.almanac`); omens
   (a list of them). `{omens:bullets}` writes a list one item per line after "- " (the Almanac page; the
   Signs screen reads those lines). Config.h omenPool text must equal rare_events.json `almanac` text.
