@@ -1578,6 +1578,36 @@
     "Milestone.SchoolBell"
    ],
    "peakDb": -6
+  },
+  {
+   "id": "WX_Rain_Roof",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Rain_Roof",
+   "loop": true,
+   "mono": false,
+   "seed": 430,
+   "events": [
+    "WX_Rain_Roof"
+   ],
+   "seconds": 16,
+   "rmsDb": -23,
+   "peakDb": -3
+  },
+  {
+   "id": "WX_Wind_House",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Wind_House",
+   "loop": true,
+   "mono": false,
+   "seed": 431,
+   "events": [
+    "WX_Wind_House"
+   ],
+   "seconds": 16,
+   "rmsDb": -28,
+   "peakDb": -3
   }
  ]
 }

@@ -1,6 +1,6 @@
 # Slice sound files (card AUD-02)
 
-The slice's WAV files (112: see `render_report.json`) are **not committed**: cloud sessions can't reach the Git LFS server, and the repo keeps binaries out of plain git. They are rebuilt exactly (seeded) by:
+The slice's WAV files (114: see `render_report.json`) are **not committed**: cloud sessions can't reach the Git LFS server, and the repo keeps binaries out of plain git. They are rebuilt exactly (seeded) by:
 
 ```
 node SourceArt/Audio/Tools/render.mjs

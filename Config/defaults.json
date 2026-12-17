@@ -252,6 +252,7 @@
     "weightRemembersYou": 1.5,
     "birthWindowYears": 1,
     "heirKinDepth": 4,
+    "hauntKinDepth": 3,
     "sameNameEnabled": true,
     "sameNameMinImpression": 0.5,
     "sameNameMinStrength": 0.3,
@@ -556,6 +557,7 @@
     "enabled": true,
     "omensPerLife": 4,
     "choices": 3,
+    "offerWrongDoor": true,
     "omenPool": [
       {
         "id": "beloved",

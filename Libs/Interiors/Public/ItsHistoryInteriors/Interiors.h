@@ -84,6 +84,16 @@ struct Window {
   double size = 0;    // glass area / 6 m^2, 0..1
 };
 
+// Data/Interiors/doors.csv (INT-08): each recipe's outside doors, for porch lights and Gameplay.
+// Same frame and wall line as Window; facing is 0, 90, 180 or 270 (the way the door faces out).
+struct Door {
+  std::string house, id, kind, note; // kind: "front" (the street door, porch light) or "back"
+  int floor = 0;
+  double x = 0, y = 0, z = 0;        // centre of the doorway in the wall; z = the threshold (floor top)
+  double width = 0, height = 0;      // the opening, cm
+  double facing = 0;                 // 0 north (+Y, back), 90 east, 180 front (-Y), 270 west
+};
+
 // Data/Interiors/recipes.csv (INT-06): which recipe dresses which sim building. A row
 // matches the sim's BuildingKind name ("House", "School", "TownHall", "Cemetery",
 // "Workplace") and Building::name ('*' = any other name of that kind). Lookups:
@@ -140,6 +150,7 @@ struct Data {
   std::vector<Param> params;
   std::vector<Storey> storeys;
   std::vector<Window> windows;
+  std::vector<Door> doors;
   std::vector<RecipeRow> recipes;
   Tuning tuning;
 

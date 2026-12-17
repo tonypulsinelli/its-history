@@ -6,7 +6,8 @@
 // (house_a "living", storefront "up_living"), at the hours ihi::proofHours() (12, 19.5, 21.5,
 // 23.5) with Lighting's season 1 and clear weather, each once occupied and once vacant
 // (AIHInteriorActor::ForceOccupied). Only the room light changes between shots, never the dress.
-// Logs "IH_INTPROOF ..." per shot and "IH_INTPROOF_DONE <count>", then quits.
+// Logs "IH_INTPROOF ..." per shot (street views also glassMatched=<n>/<windows> and porch=<candela>,
+// INT-08) and "IH_INTPROOF_DONE <count>", then quits.
 // Without Lighting (IHI_LIGHTING=0, or no AIHLightingAtmosphere in the world) it says so and takes
 // one shot per view at the current hour (occupancy "cur"). Spawned by UIHInteriorsSubsystem.
 // Interiors.md "Room light from Lighting (INT-07)", "Proof run".
