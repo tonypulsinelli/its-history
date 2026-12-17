@@ -185,7 +185,7 @@ class G:
                 n = R @ n
             edge = bool(edges[i]) if edges is not None else False
             for k in range(1, len(pts) - 1):
-                out.append((np.array([pts[0], pts[k], pts[k + 1]]), n.copy(), edge))
+                out.append((np.array([pts[0], pts[k], pts[k + 1]]), n.copy(), edge, 0.0))  # 4th = part (COLOR_0.B), kitgen #147
 
     # -- primitives -------------------------------------------------------------
     def box(self, slot, x0, x1, y0, y1, z0, z1, b=1.0, rot=None, about=None):
@@ -386,11 +386,12 @@ class G:
         err = float(max(np.abs(lo - tlo).max(), np.abs(hi - thi).max()))
         for slot, tris in self.m.slots.items():
             new = []
-            for tri, n, edge in tris:
+            for t in tris:  # (tri, normal, edge[, part]): keep whatever follows the normal
+                tri, n = t[0], t[1]
                 t2 = (tri - lo) * s + tlo
                 n2 = n / s
                 n2 = n2 / np.linalg.norm(n2)
-                new.append((t2, n2, edge))
+                new.append((t2, n2) + tuple(t[2:]))
             self.m.slots[slot] = new
         return err
 

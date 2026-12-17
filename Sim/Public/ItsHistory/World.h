@@ -284,15 +284,32 @@ public:
   // --- facts and knowledge -----------------------------------------------
   FactId addFact(FactKind kind, double significance, const std::string& text,
                  const std::vector<PersonId>& actors, SoulId causedBy = kNone);
+  // SIM-27: a fact described as ids. Its text is the line from sim_fallbacks.json
+  // when that file is loaded, else `english` (the built-in wording).
+  FactId addFact(FactKind kind, double significance, const TextRef& ref, const std::string& english,
+                 const std::vector<PersonId>& actors, SoulId causedBy = kNone);
   bool knows(PersonId p, FactId f) const;
   const KnownFact* knowledgeOf(PersonId p, FactId f) const;
   void learn(PersonId p, FactId f, KnowledgeSource src);
+  // QA-09: the dead and the departed take what they knew with them. Clears their
+  // knowledge and its index (facts themselves stay: ids are stable). Returns the
+  // number of entries dropped.
+  size_t forgetAll(PersonId p);
+  // QA-09: drop what two gone people (neither ever a player's incarnation) thought
+  // of each other, and the gone person's own contact list. Living people's lists
+  // are left alone: their order drives the RNG. Returns opinions dropped.
+  size_t dropGoneTies(PersonId p);
   // Actors and their households learn the fact as lived experience.
   void witness(FactId f, const std::vector<PersonId>& extraWitnesses = {});
 
   // --- records -----------------------------------------------------------
   RecordId addRecord(RecordKind kind, PersonId subject, PersonId author, BuildingId location,
                      const std::string& text, const std::vector<FactId>& facts);
+  RecordId addRecord(RecordKind kind, PersonId subject, PersonId author, BuildingId location, const TextRef& ref,
+                     const std::string& english, const std::vector<FactId>& facts);
+  // The English for a ref: sim_fallbacks.json's line with its tokens filled, or
+  // `english` if the file isn't loaded or lacks the line. Never draws randomness.
+  std::string say(const TextRef& ref, const std::string& english) const;
 
   // --- helpers -----------------------------------------------------------
   std::string nameOf(PersonId id) const;

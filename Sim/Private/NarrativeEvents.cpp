@@ -1393,6 +1393,12 @@ PersonId castOther(World& w, PersonId self, const std::string& d) {
     const Day days = Day(w.cfg.narrative.newNeighborDays);
     std::vector<PersonId> pool = newNeighbors(w, self, days, true);
     if (pool.empty()) pool = newNeighbors(w, self, days, false);
+    // Someone who keeps to themselves (SIM-22) is left out of this one too, like any social cast.
+    std::vector<PersonId> open;
+    for (PersonId c : pool)
+      if (!((me.keepsToSelf || w.person(c).keepsToSelf) && !w.rng.chance(w.cfg.social.keepToSelfCastChance)))
+        open.push_back(c);
+    pool.swap(open);
     if (pool.empty()) return kNone;
     return pool[size_t(w.rng.range(0, int(pool.size()) - 1))];
   }

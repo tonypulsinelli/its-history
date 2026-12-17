@@ -224,6 +224,51 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("stale", out)
 
+    def test_source_tables_are_copied_with_default_maxchars(self):
+        os.makedirs(os.path.join(self.t.root, "Libs", "UI", "Strings"))
+        self.t.src("Libs/UI/Strings/UI_Demo.csv",
+                   "Key,SourceString,Comment,MaxChars\n"
+                   "ui.demo.b,\"{n}|plural(one=One season,other={n} seasons)\",Cooldown,\n"
+                   "ui.demo.a,Not now.,Refusal,30\n")
+        rc, out = quiet(loc.cmd_extract, self.t.paths, Args())
+        self.assertEqual(rc, 0, out)
+        text = loc.read_text(os.path.join(self.t.paths.tables, "UI_Demo.csv"))
+        _h, rows, errs = loc.read_csv_text(text)
+        self.assertEqual(errs, [])
+        self.assertEqual([r["Key"] for r in rows], ["ui.demo.a", "ui.demo.b"])   # sorted
+        self.assertEqual(rows[0]["MaxChars"], "30")                               # owner's limit kept
+        self.assertEqual(rows[1]["MaxChars"], "220")                              # empty -> budgets default
+        self.assertEqual(rows[1]["SourceString"], "{n}|plural(one=One season,other={n} seasons)")
+        self.t.src("Libs/UI/Strings/UI_Demo.csv", "Key,SourceString,Comment,MaxChars\nui.demo.a,Changed,Refusal,30\n")
+        rc, out = quiet(loc.cmd_extract, self.t.paths, Args(check=True))
+        self.assertEqual(rc, 1)
+        self.assertIn("UI_Demo.csv is stale", out)
+
+    def test_bad_source_table_is_an_error_not_a_crash(self):
+        os.makedirs(os.path.join(self.t.root, "Libs", "UI", "Strings"))
+        self.t.src("Libs/UI/Strings/UI_Bad.csv", "Key,Text\nui.bad.a,Hi\n")
+        self.t.src("Libs/UI/Strings/Narrative_Demo.csv", "Key,SourceString,Comment,MaxChars\nui.x,Hi,C,\n")
+        self.t.src("Libs/UI/Strings/UI bad.csv", "Key,SourceString,Comment,MaxChars\nui.x,Hi,C,\n")
+        rc, out = quiet(loc.cmd_extract, self.t.paths, Args())
+        self.assertEqual(rc, 1)
+        self.assertIn("UI_Bad.csv: header must be", out)
+        self.assertIn("Narrative_Demo: table id clashes", out)
+        self.assertIn("table file name must be", out)
+
+    def test_key_parts(self):
+        rules = json.loads(json.dumps(RULES))
+        rules["files"][0]["text"][0] = {"path": "items[id].title", "context": "Title.", "keyParts": [1]}
+        t = TempRepo(rules=rules)
+        try:
+            rows, errs, _ = loc.table_rows_for_file(t.paths, rules, rules["files"][0])
+            self.assertIn("one", [r["Key"] for r in rows])
+            for bad in ([5], "1", [], [True]):
+                rules["files"][0]["text"][0]["keyParts"] = bad
+                rows, errs, _ = loc.table_rows_for_file(t.paths, rules, rules["files"][0])
+                self.assertEqual(len([e for e in errs if "keyParts" in e]), 1, (bad, errs))
+        finally:
+            t.close()
+
     def test_check_warns_on_drift_and_fails_when_strict(self):
         quiet(loc.cmd_extract, self.t.paths, Args())
         quiet(loc.cmd_pseudo, self.t.paths, Args())
@@ -458,10 +503,50 @@ class RealRepoTests(unittest.TestCase):
     def test_every_table_has_rows_and_valid(self):
         tables, errors = loc.load_tables(REAL)
         self.assertEqual(errors, [])
-        self.assertEqual(len(tables), 12)
+        self.assertGreaterEqual(len(tables), 13)
+        self.assertIn("Narrative_SimFallbacks", tables)
         for name, rows in tables.items():
             self.assertTrue(rows, name)
             self.assertEqual(loc.validate_table(name, rows), [])
+
+    def test_every_sim_text_id_is_a_row(self):
+        tables, _ = loc.load_tables(REAL)
+        refs = list(loc.sim_text_refs(REAL))
+        self.assertGreaterEqual(sum(1 for r in refs if r[4]), 50)
+        self.assertEqual(loc.check_sim_ids(REAL, tables), [])
+
+
+class SimIdTests(unittest.TestCase):
+    def test_missing_ids_and_prefixes(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "Sim", "Private"))
+            with open(os.path.join(d, "Sim", "Private", "A.cpp"), "w") as f:
+                f.write('auto a = simLine("fact.died", {});\n'
+                        'auto t = simLine(x ? "fact.died" : "fact.ternary", {});\n'
+                        'static const char* stage() { return "fact.helper"; }\n'
+                        'if (v == "record.mentionsPastSelf") {}\n'
+                        '// "fact.in_comment"\n'
+                        'auto b = simLine("fact.nope", {});\n'
+                        'if (r.field == "record.kind") {}\n'
+                        'auto c = "Narrative_SimFallbacks/" + id;\n'
+                        'auto e = "Narrative_RareEvents/omens." + id;\n'
+                        'auto g = "Narrative_Missing/x";\n'
+                        'const char* k = "epitaph.gone";\n')
+            paths = loc.Paths(d)
+            tables = {"Narrative_SimFallbacks": [{"Key": "fact.died"}], "Narrative_RareEvents": [{"Key": "x.y"}]}
+            errs = loc.check_sim_ids(paths, tables)
+            text = "\n".join(errs)
+            self.assertIn("fact.nope", text)
+            self.assertNotIn("fact.died", text)
+            self.assertNotIn("record.kind", text)
+            self.assertIn("omens....", text)
+            self.assertIn("Narrative_Missing", text)
+            self.assertIn("epitaph.gone", text)
+            self.assertIn("fact.ternary", text)
+            self.assertIn("fact.helper", text)
+            self.assertNotIn("mentionsPastSelf", text)
+            self.assertNotIn("in_comment", text)
+            self.assertEqual(len(errs), 6)
 
 
 if __name__ == "__main__":

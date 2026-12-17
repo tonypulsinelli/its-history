@@ -9,15 +9,20 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/PackageName.h"
+#include "UObject/SoftObjectPath.h"
 
 #include "IHLightingConfig.h"
 
 IH_LGT_BEGIN
+#include "ItsHistoryLighting/LifeGrades.h"
 #include "ItsHistoryLighting/Water.h"
 #include "ItsHistoryLighting/Interior.h"
 IH_LGT_END
@@ -157,6 +162,7 @@ void AIHLightingAtmosphere::BeginPlay()
 {
 	Super::BeginPlay();
 	if (!bConfigLoaded) ReloadConfig();
+	ApplyLifeGrades();
 
 	// LGT-04 materials (built by Game/Scripts/ith_lgt_surfaces.py); without them the town just stays dry.
 	const FVector Extent(SurfaceDecalHalfSize, SurfaceDecalHalfSize, SurfaceDecalHalfSize); // X = projection depth (down)
@@ -173,6 +179,20 @@ void AIHLightingAtmosphere::BeginPlay()
 		Slot.Decal->SetDecalMaterial(Mat);
 		Slot.Decal->DecalSize = Extent;
 		Slot.Decal->SetWorldLocation(FVector(0.f, 0.f, 0.f));
+	}
+
+	// LGT-14: a dynamic instance of the cloud material so coverage, density and storms follow the weather.
+	if (Clouds)
+	{
+		if (UMaterialInterface* CloudMat = Clouds->Material.Get())
+		{
+			CloudMID = UMaterialInstanceDynamic::Create(CloudMat, this);
+			Clouds->SetMaterial(CloudMID);
+		}
+		else
+		{
+			UE_LOG(LogItsHistory, Log, TEXT("Lighting: the cloud component has no material; clouds won't follow the weather."));
+		}
 	}
 
 	// LGT-13: Town's water materials (TWN-13) read MPC_ITH_Water; absent until Town's script has run.
@@ -224,11 +244,12 @@ void AIHLightingAtmosphere::SetLightOverride(int32 InSeason, float InHour, int32
 	OverrideWeather = InWeather >= 0 && InWeather < int32(ihl::Weather::Count) ? InWeather : -1;
 	SetHourOverride(InHour);
 	WaterAge = 1e9f; // the look changed: refresh the water next tick
+	LastOutdoor.Reset();
 }
 
 void AIHLightingAtmosphere::SetSimWeather(bool bStorm, bool bFlood)
 {
-	if (bStorm != bSimStorm || bFlood != bSimFlood) WaterAge = 1e9f;
+	if (bStorm != bSimStorm || bFlood != bSimFlood) { WaterAge = 1e9f; LastOutdoor.Reset(); }
 	bSimStorm = bStorm;
 	bSimFlood = bFlood;
 }
@@ -244,7 +265,8 @@ FIHRoomLight AIHLightingAtmosphere::EvaluateRoomLight(FName RoomKind, bool bOccu
 	In.forceWeather = OverrideWeather;
 	In.simStorm = bSimStorm;
 	In.simFlood = bSimFlood;
-	const ihl::LightState Outdoor = ihl::evaluate(IHLightingConfig(), In);
+	// The outdoor state this tick is cached by Tick (rooms are evaluated many times per tick).
+	const ihl::LightState Outdoor = LastOutdoor.IsValid() ? *LastOutdoor : ihl::evaluate(IHLightingConfig(), In);
 
 	ihl::InteriorInput R;
 	if (!ihl::roomKindFromString(std::string(TCHAR_TO_UTF8(*RoomKind.ToString().ToLower())), R.room))
@@ -300,6 +322,8 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 	LastSeed = In.worldSeed;
 	const ihl::Config& C = IHLightingConfig();
 	const ihl::LightState L = ihl::evaluate(C, In);
+	if (!LastOutdoor.IsValid()) LastOutdoor = MakeShared<ihl::LightState>();
+	*LastOutdoor = L;
 
 	// Sun: shines along -SunDirection.
 	const FVector ToSun = ToVector(L.sunDir);
@@ -328,6 +352,15 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 
 	NightAlpha = float(L.nightAlpha);
 	LightPost->Settings.AutoExposureBias = float(L.exposureBias) + 1.5f * Flash;
+	if (CloudMID)
+	{
+		// Names from the engine's m_SimpleVolumetricCloud (LGT-14 probe); unknown names are ignored by the MID.
+		CloudMID->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), float(L.cloudCoverageParam));
+		CloudMID->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), float(L.cloudDensityParam));
+		CloudMID->SetScalarParameterValue(TEXT("StormClouds"), float(L.cloudStorm));
+		const float A = float(L.cloudAlbedo);
+		CloudMID->SetVectorParameterValue(TEXT("Cloud_AlbedoColor"), FLinearColor(A, A, A, 0.5f));
+	}
 	{
 		FPostProcessSettings& P = LightPost->Settings;
 		P.ColorGainShadows = FVector4(L.gradeShadowGain.r, L.gradeShadowGain.g, L.gradeShadowGain.b, 1.0);
@@ -422,4 +455,115 @@ void AIHLightingAtmosphere::PushWaterToMPC()
 	}
 	const FName TintName(TEXT("Tint"));
 	if (WaterMPCNames.Contains(TintName)) UKismetMaterialLibrary::SetVectorParameterValue(this, WaterMPC, TintName, Water.Tint);
+}
+
+void AIHLightingAtmosphere::ApplyLifeGrades()
+{
+	// A hand-made EraLook asset with its own GapGrades wins; otherwise grades.json fills a copy.
+	if (!Look || Look->GapGrades.Num() > 0) return;
+	const FString Candidates[] = {
+		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/World/grades.json"),
+		FPaths::ProjectDir() / TEXT("../Data/World/grades.json"),
+	};
+	FString Text, Path;
+	for (const FString& P : Candidates)
+	{
+		if (FFileHelper::LoadFileToString(Text, *P)) { Path = P; break; }
+	}
+	if (Path.IsEmpty())
+	{
+		UE_LOG(LogItsHistory, Warning, TEXT("Lighting: grades.json not found; lives keep the built-in grade."));
+		return;
+	}
+	ihl::LifeGrades G;
+	std::string Error;
+	if (!ihl::loadLifeGrades(std::string(TCHAR_TO_UTF8(*Text)), G, Error))
+	{
+		UE_LOG(LogItsHistory, Error, TEXT("Lighting: %s rejected (%s); lives keep the built-in grade."), *Path, UTF8_TO_TCHAR(Error.c_str()));
+		return;
+	}
+
+	UIHEraLook* Copy = DuplicateObject<UIHEraLook>(Look, this);
+	auto MakeGrade = [](const ihl::LifeGradeBand& B)
+	{
+		// The colour is baked into World art's LUT; the rest stays neutral (grades.json _doc).
+		FIHGrade Out;
+		Out.Saturation = 1.f;
+		Out.Contrast = 1.f;
+		Out.Tint = FLinearColor::White;
+		Out.WhiteTemp = 6500.f;
+		Out.Vignette = float(B.vignette);
+		Out.FilmGrain = float(B.grain);
+		const FString Id = UTF8_TO_TCHAR(B.id.c_str());
+		const FString Asset = FString::Printf(TEXT("/Game/ItsHistory/World/LUTs/T_LUT_ITH_%s.T_LUT_ITH_%s"), *Id, *Id);
+		if (FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Asset)))
+		{
+			Out.Lut = TSoftObjectPtr<UTexture>(FSoftObjectPath(Asset));
+			Out.LutIntensity = 1.f;
+		}
+		else
+		{
+			UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s not imported (run World art's ith_import_luts); grade '%s' has no colour."), *Asset, *Id);
+		}
+		return Out;
+	};
+	Copy->GapGrades.Reset();
+	bool bFirstFound = false;
+	for (const ihl::LifeGradeBand& B : G.bands)
+	{
+		FIHGapGrade Band;
+		Band.Id = FName(UTF8_TO_TCHAR(B.id.c_str()));
+		Band.MinGapYears = B.minGapYears;
+		Band.MaxGapYears = B.maxGapYears;
+		Band.Grade = MakeGrade(B);
+		Copy->GapGrades.Add(Band);
+		if (B.id == G.firstLife)
+		{
+			Copy->FirstLifeGrade = Band.Grade;
+			bFirstFound = true;
+		}
+	}
+	if (!bFirstFound)
+	{
+		UE_LOG(LogItsHistory, Warning, TEXT("Lighting: first_life '%s' names no grade; life 1 keeps the look's FirstLifeGrade."), UTF8_TO_TCHAR(G.firstLife.c_str()));
+	}
+	Copy->UpkeepDesaturation = float(G.upkeepDesaturation);
+	// The years between lives blend through the Echo memory grade.
+	Copy->TimeSkipGrade.Saturation = float(G.echo.saturation);
+	Copy->TimeSkipGrade.Contrast = float(G.echo.contrast);
+	Copy->TimeSkipGrade.Vignette = float(G.echo.vignette);
+	const FLinearColor Amber = ToLinear(G.echo.highlightTint);
+	Copy->TimeSkipGrade.Tint = FMath::Lerp(FLinearColor::White, Amber, float(G.echo.highlightTintStrength));
+	Look = Copy;
+	LifeBands = Copy->GapGrades;
+	LifeFirstGrade = Copy->FirstLifeGrade;
+	UE_LOG(LogItsHistory, Log, TEXT("Lighting: %d life grades from %s (first life '%s')."), Copy->GapGrades.Num(), *Path, UTF8_TO_TCHAR(G.firstLife.c_str()));
+}
+
+FName AIHLightingAtmosphere::PreviewLifeGrade(int32 GapYears)
+{
+	if (!Look || LifeBands.Num() == 0) return NAME_None;
+	if (GapYears < 0)
+	{
+		Look->GapGrades = LifeBands;
+		Look->FirstLifeGrade = LifeFirstGrade;
+		return NAME_None;
+	}
+	// The same pick as UIHEraLook::GradeForLife for a second-or-later life (nearest band outside them all).
+	int32 Best = 0;
+	int32 BestDist = MAX_int32;
+	for (int32 i = 0; i < LifeBands.Num(); ++i)
+	{
+		const FIHGapGrade& B = LifeBands[i];
+		const int32 D = GapYears < B.MinGapYears ? B.MinGapYears - GapYears : (GapYears > B.MaxGapYears ? GapYears - B.MaxGapYears : 0);
+		if (D < BestDist) { BestDist = D; Best = i; }
+	}
+	// One band over every gap, and as the first-life grade, so any current life shows it.
+	FIHGapGrade All = LifeBands[Best];
+	All.MinGapYears = MIN_int32;
+	All.MaxGapYears = MAX_int32;
+	Look->GapGrades = { All };
+	Look->FirstLifeGrade = All.Grade;
+	UE_LOG(LogItsHistory, Display, TEXT("Lighting: previewing life grade '%s' for a %d-year gap."), *All.Id.ToString(), GapYears);
+	return All.Id;
 }

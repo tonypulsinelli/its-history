@@ -14,8 +14,10 @@
 #include "IHLightingTypes.h"
 #include "IHLightingAtmosphere.generated.h"
 
+namespace ihl { struct LightState; }
 class UPostProcessComponent;
 class UDecalComponent;
+class UMaterialInstanceDynamic;
 class UMaterialParameterCollection;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnLightningStrike, float, Strength);
@@ -94,6 +96,14 @@ public:
 	/** Reads Data/Lighting/lighting.json, water.json and interior.json (staged copies first) over the C++ defaults. */
 	static void ReloadConfig();
 
+	/**
+	 * LGT-16 proof: show the life grade a life born GapYears after the last one gets, whatever
+	 * the current life is. GapYears < 0 restores the real per-life bands. Returns the band id
+	 * shown (NAME_None if grades.json was not applied).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
+	FName PreviewLifeGrade(int32 GapYears);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -111,6 +121,10 @@ protected:
 	/** Half-extent of the surface decals, cm (the valley is about 2 km across). */
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|Lighting") float SurfaceDecalHalfSize = 150000.f;
 
+	/** LGT-14: the sky's cloud material, driven by the weather. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> CloudMID;
+
 	UPROPERTY(VisibleInstanceOnly, Category = "ItsHistory|Lighting")
 	FIHWaterState Water;
 
@@ -120,7 +134,13 @@ protected:
 
 	void PushWaterToMPC();
 
+	/** LGT-16: per-life grades from World art's grades.json into this atmosphere's own copy of the look. */
+	void ApplyLifeGrades();
+	TArray<FIHGapGrade> LifeBands;     // as applied from grades.json (PreviewLifeGrade restores these)
+	FIHGrade LifeFirstGrade;
+
 	uint64 LastSeed = 1;
+	TSharedPtr<ihl::LightState> LastOutdoor; // this tick's outdoor light (EvaluateRoomLight reuses it)
 	bool bSimStorm = false;
 	bool bSimFlood = false;
 	float WaterAge = 1e9f;

@@ -389,7 +389,8 @@
     "max_puffs": 24,
     "puff_start_scale": 0.35,
     "puff_end_scale": 2.8,
-    "puff_alpha": 0.45
+    "puff_alpha": 0.45,
+    "away_use": 0.2
   },
   "time_skip": {
     "ambient_boost": 1.6,
@@ -459,5 +460,22 @@
     "rainbow_view_full": 0.85,
     "level_fade": 0.08,
     "colour": "#F3F1EC"
+  },
+  "foot_dust": {
+    "summer_peak": 1.5,
+    "season_width": 1.3,
+    "off_season": 0.25,
+    "min_speed_cm_per_sec": 40,
+    "full_speed_cm_per_sec": 320,
+    "step_period_sec": 0.55,
+    "puff_life_sec": 1.3,
+    "rise_cm_per_sec": 14,
+    "side_cm": 11,
+    "start_scale": 0.08,
+    "end_scale": 0.45,
+    "alpha": 0.22,
+    "wind_carry_cm_per_sec": 70,
+    "max_distance_cm": 3000,
+    "colour": "#B8A88A"
   }
 }

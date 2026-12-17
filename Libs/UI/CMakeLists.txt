@@ -73,6 +73,7 @@ add_executable(its_history_ui_tests
   "${CMAKE_CURRENT_SOURCE_DIR}/Tests/SpeechBubbleTests.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Tests/SkipOverlayTests.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Tests/SignsTests.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Tests/FindsTests.cpp"
   "${IH_REPO_ROOT}/Runner/Policies.cpp")
 target_link_libraries(its_history_ui_tests PRIVATE ItsHistoryUILib)
 target_include_directories(its_history_ui_tests PRIVATE "${IH_REPO_ROOT}/Tests" "${IH_REPO_ROOT}/Runner"

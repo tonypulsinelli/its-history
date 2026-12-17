@@ -10,6 +10,7 @@
 #include <cmath>
 #include <chrono>
 #include <fstream>
+#include <set>
 #include <limits>
 #include <sstream>
 
@@ -678,9 +679,55 @@ TEST_CASE(medicine_and_frailty_change_how_long_you_live) {
   CHECK(frail > hardy);
   f.me().medicineUntil = w.today - 1; // stopped
   const double off = sys::annualIllnessRisk(w, f.me());
-  f.sim.player().takeMedicine();
+  CHECK(f.sim.player().takeMedicine());
   const double on = sys::annualIllnessRisk(w, f.me());
   CHECK(on < off);
+}
+
+TEST_CASE(medicine_costs_an_action_and_money_and_cannot_be_stacked) {
+  Fixture f(50);
+  f.makeAdult(Sex::Female, 60);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  Household& hh = w.household(f.me().household);
+  w.clinicOpen = true;
+  hh.wealth = 1000;
+  w.playerActionsUsed = 0;
+  const int actions = api.actionsLeft();
+  CHECK(api.medicineCost() == w.cfg.health.medicineCourseCost);
+  CHECK(api.takeMedicine());
+  CHECK(api.actionsLeft() == actions - 1);
+  CHECK(hh.wealth == 1000 - w.cfg.health.medicineCourseCost);
+  CHECK(f.me().medicineUntil == w.today + w.cfg.health.playerMedicineDays);
+  CHECK(!api.takeMedicine()); // still on a course: nothing spent
+  CHECK(api.actionsLeft() == actions - 1);
+  f.me().medicineUntil = w.today + w.cfg.health.medicineRenewDays + 1;
+  CHECK(!api.takeMedicine()); // one day too early to renew
+  CHECK(hh.wealth == 1000 - w.cfg.health.medicineCourseCost);
+  // Near the end of a course it can be renewed; dearer with the clinic shut.
+  f.me().medicineUntil = w.today + w.cfg.health.medicineRenewDays;
+  w.clinicOpen = false;
+  const double before = hh.wealth;
+  CHECK(api.takeMedicine());
+  CHECK(hh.wealth == before - w.cfg.health.medicineCourseCost * w.cfg.health.noClinicMedicineCostFactor);
+  // Can't pay, can't have it.
+  f.me().medicineUntil = w.today - 1;
+  hh.wealth = 1;
+  w.playerActionsUsed = 0;
+  CHECK(!api.takeMedicine());
+  CHECK(hh.wealth == 1 && api.actionsLeft() == w.cfg.player.actionsPerWeek);
+  // No actions left this week: refused, nothing taken.
+  hh.wealth = 1000;
+  w.playerActionsUsed = w.cfg.player.actionsPerWeek;
+  CHECK(!api.takeMedicine());
+  CHECK(hh.wealth == 1000);
+  // A broken config never pays the player.
+  w.playerActionsUsed = 0;
+  w.cfg.health.medicineCourseCost = -50;
+  CHECK(!api.takeMedicine());
+  w.cfg.health.medicineCourseCost = std::numeric_limits<double>::quiet_NaN();
+  CHECK(!api.takeMedicine());
+  CHECK(hh.wealth == 1000);
 }
 
 TEST_CASE(feuds_can_turn_deadly_and_the_town_learns_who_did_it) {
@@ -747,6 +794,7 @@ NarrativeSources realTextBanks() {
   NarrativeSources src;
   src.legacyTemplates = readData("legacy_templates.json");
   src.gossip = readData("gossip.json");
+  src.simFallbacks = readData("sim_fallbacks.json");
   return src;
 }
 
@@ -4097,6 +4145,278 @@ TEST_CASE(any_household_can_pay_for_building_work) {
   w.household(hh).dissolved = true; // gone
   CHECK(!f.sim.spendForHousehold(hh, 1.0));
   CHECK(w.household(hh).wealth == now);
+}
+
+// SIM-27: the sim's own lines carry ids and args. Loading sim_fallbacks.json
+// must give exactly today's English (so the hash can't move), and every line
+// the sim writes must be in the file with all of its tokens filled.
+TEST_CASE(sim_lines_are_ids_with_args_and_the_file_matches_the_built_in_english) {
+  StatelessPlayer player;
+  std::string err;
+  NarrativeSources only;
+  only.simFallbacks = readData("sim_fallbacks.json");
+  CHECK(!only.simFallbacks.empty());
+
+  Simulation plain(SimConfig{}, 11);
+  plain.world().likeness = fakeFaces;
+  plain.generateTown();
+  plain.startRun(&player);
+  plain.stepYears(60);
+
+  Simulation filed(SimConfig{}, 11);
+  CHECK(filed.loadNarrative(only, err));
+  filed.world().likeness = fakeFaces;
+  filed.generateTown();
+  filed.startRun(&player);
+  filed.stepYears(60);
+  CHECK(filed.stateHash() == plain.stateHash());
+
+  const World& w = filed.world();
+  CHECK(w.narrative && w.narrative->simLines.size() >= 60);
+  const std::string missing = "\x01missing";
+  size_t described = 0;
+  std::set<std::string> ids;
+  auto check = [&](const TextRef& ref, const std::string& text, bool exact) {
+    if (ref.empty()) return;
+    ++described;
+    const std::string prefix = "Narrative_SimFallbacks/";
+    CHECK(ref.templateId.compare(0, prefix.size(), prefix) == 0);
+    ids.insert(ref.templateId.substr(prefix.size()));
+    CHECK(w.narrative->simLines.count(ref.templateId.substr(prefix.size())) == 1);
+    const std::string again = w.say(ref, missing);
+    CHECK(again != missing); // every token filled
+    if (exact) CHECK(again == text);
+    for (const auto& a : ref.args) CHECK(!a.name.empty());
+  };
+  for (const Fact& f : w.facts) check(f.ref, f.text, true);
+  for (const Record& r : w.records) check(r.ref, r.text, !r.defaced);
+  CHECK(described > 500);
+  for (const char* id : {"fact.town_founded", "fact.friends", "fact.married", "fact.moved_in", "fact.died", "record.birth",
+                         "record.death", "record.deed", "record.marriage", "record.almanac", "fact.almanac_sign"})
+    CHECK(ids.count(id) == 1);
+  // The Almanac page keeps one "- " line per Sign (the Signs screen reads them) and Narrative's footer.
+  for (const Record& r : w.records)
+    if (r.kind == RecordKind::Almanac) {
+      size_t bullets = 0;
+      for (size_t at = r.text.find("\n- "); at != std::string::npos; at = r.text.find("\n- ", at + 1)) ++bullets;
+      CHECK(bullets == size_t(SimConfig{}.rebirthChoice.omensPerLife));
+      CHECK(r.text.find("All of them, mind. Not most.") != std::string::npos);
+    }
+
+  // The plain run wrote the same refs (ids are the sim's, not the file's) and,
+  // word for word, the same English (the hash doesn't read text, so compare it).
+  CHECK(plain.world().facts.size() == w.facts.size());
+  for (size_t i = 0; i < w.facts.size() && i < plain.world().facts.size(); ++i) {
+    CHECK(plain.world().facts[i].ref.templateId == w.facts[i].ref.templateId);
+    CHECK(plain.world().facts[i].ref.args.size() == w.facts[i].ref.args.size());
+    CHECK(plain.world().facts[i].text == w.facts[i].text);
+  }
+  CHECK(plain.world().records.size() == w.records.size());
+  for (size_t i = 0; i < w.records.size() && i < plain.world().records.size(); ++i)
+    CHECK(plain.world().records[i].text == w.records[i].text);
+
+  // Refs survive a save.
+  const std::string snap = filed.save();
+  Simulation back(SimConfig{}, 1);
+  CHECK(back.loadNarrative(only, err));
+  back.world().likeness = fakeFaces;
+  back.setAgent(&player);
+  CHECK(back.load(snap, err));
+  for (size_t i = 0; i < w.facts.size(); ++i) {
+    const TextRef& a = w.facts[i].ref;
+    const TextRef& b = back.world().facts[i].ref;
+    CHECK(a.templateId == b.templateId && a.variant == b.variant && a.args.size() == b.args.size());
+    for (size_t k = 0; k < a.args.size() && k < b.args.size(); ++k)
+      CHECK(a.args[k].name == b.args[k].name && a.args[k].kind == b.args[k].kind && a.args[k].id == b.args[k].id &&
+            a.args[k].number == b.args[k].number && a.args[k].key == b.args[k].key);
+  }
+}
+
+TEST_CASE(a_sim_line_reworded_in_the_file_is_what_the_town_reads) {
+  StatelessPlayer player;
+  std::string err;
+  NarrativeSources src;
+  src.simFallbacks = R"({ "schema": "its-history/narrative/sim_fallbacks@1", "lines": [
+    { "id": "fact.town_founded", "text": "Marrow Falls got its charter" },
+    { "id": "fact.friends", "text": "{other} took a shine to {name}" },
+    { "id": "fact.moved_in", "text": "{place} has new people: {people}" },
+    { "id": "fact.left_town", "text": "{name} left for {nowhere}" } ] })";
+  Simulation sim(SimConfig{}, 3);
+  CHECK(sim.loadNarrative(src, err));
+  sim.generateTown();
+  sim.startRun(&player);
+  sim.stepYears(20);
+  const World& w = sim.world();
+  bool founded = false, friends = false, moved = false, left = false;
+  for (const Fact& f : w.facts) {
+    if (f.ref.templateId == "Narrative_SimFallbacks/fact.town_founded") founded = f.text == "Marrow Falls got its charter";
+    if (f.ref.templateId == "Narrative_SimFallbacks/fact.friends" && !friends) {
+      friends = f.text == w.nameOf(f.actors[1]) + " took a shine to " + w.nameOf(f.actors[0]);
+      CHECK(friends);
+    }
+    if (f.ref.templateId == "Narrative_SimFallbacks/fact.moved_in") {
+      moved = true;
+      CHECK(f.text.find(" has new people: ") != std::string::npos);
+    }
+    if (f.ref.templateId == "Narrative_SimFallbacks/fact.left_town") {
+      left = true;
+      CHECK(f.text == w.nameOf(f.actors[0]) + " left town"); // {nowhere} isn't filled: built-in English
+    }
+  }
+  CHECK(founded && friends && moved);
+  (void)left;
+
+  // A duplicate id is refused.
+  NarrativeSources dup;
+  dup.simFallbacks = R"({ "schema": "its-history/narrative/sim_fallbacks@1", "lines": [
+    { "id": "fact.friends", "text": "a" }, { "id": "fact.friends", "text": "b" } ] })";
+  Simulation bad(SimConfig{}, 3);
+  CHECK(!bad.loadNarrative(dup, err));
+  CHECK(err.find("duplicate") != std::string::npos);
+}
+
+TEST_CASE(the_gone_forget_but_the_living_and_past_selves_keep_their_ties) {
+  Fixture f(9);
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 40);
+  // A past self, with an opinion of someone who will die before the year turns.
+  const PersonId me = f.me().id;
+  PersonId x = kNone, y = kNone;
+  for (PersonId id : w.living) {
+    if (id == me || w.person(id).soul != kNone) continue;
+    if (x == kNone) x = id;
+    else if (y == kNone) y = id;
+  }
+  CHECK(x != kNone && y != kNone);
+  w.touch(me, x).affinity = -0.5;
+  w.touch(x, y).affinity = 0.4; // two townsfolk who knew each other
+  w.touch(y, x).affinity = 0.4;
+  // Someone alive who knew x: their list must keep its exact order.
+  PersonId z = kNone;
+  for (PersonId id : w.living)
+    if (id != me && id != x && id != y && w.person(id).soul == kNone) z = id;
+  CHECK(z != kNone);
+  w.touch(z, x);
+  sys::kill(w, x, "Fell", DeathKind::Accident);
+  sys::kill(w, y, "Fell", DeathKind::Accident);
+  f.sim.player().die("Fell", false);
+  const std::vector<PersonId> zBefore = w.contacts(z);
+  CHECK(!w.person(x).knowledge.empty());
+  for (int d = 0; d < kDaysPerYear + 7; ++d) f.sim.stepDay();
+  CHECK(w.person(x).knowledge.empty() && w.person(y).knowledge.empty());
+  CHECK(w.opinion(x, y) == nullptr && w.opinion(y, x) == nullptr); // two gone townsfolk
+  CHECK(w.opinion(me, x) != nullptr);                              // a past self keeps hers
+  CHECK(w.person(me).knowledge.empty());                           // (copied into pastLifeFacts at death)
+  CHECK(!w.soul(w.person(me).soul).pastLifeFacts.empty());
+  // The living keep their lists exactly (their order drives the RNG), dead entries included.
+  const std::vector<PersonId>& zAfter = w.contacts(z);
+  CHECK(zAfter.size() >= zBefore.size());
+  CHECK(std::equal(zBefore.begin(), zBefore.end(), zAfter.begin()));
+  for (const Person& p : w.people)
+    if (!p.alive()) CHECK(p.knowledge.empty());
+}
+
+TEST_CASE(the_player_can_ask_for_work_and_gets_first_look_at_openings) {
+  Fixture f(9);
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 30);
+  const PersonId me = f.me().id;
+  f.me().workplace = kNone;
+  f.me().education = 0.0; // poor grades
+  PlayerApi& api = f.sim.player();
+  BuildingId farm = kNone, clinic = kNone;
+  for (const auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace) {
+      const auto& def = w.cfg.town.workplaces[size_t(b.workplaceDef)];
+      if (def.minEducation <= 0.0 && farm == kNone) farm = b.id;
+      if (def.minEducation >= 0.5 && clinic == kNone) clinic = b.id;
+    }
+  CHECK(farm != kNone && clinic != kNone);
+  if (farm == kNone || clinic == kNone) return;
+  while (api.actionsLeft() == 0) f.sim.stepDay();
+  const int start = api.actionsLeft();
+  CHECK(!api.applyForJob(clinic)); // not schooled enough
+  CHECK(!api.applyForJob(BuildingId(-1)));
+  w.building(farm).open = false;
+  CHECK(!api.applyForJob(farm)); // closed
+  w.building(farm).open = true;
+  f.makeAdult(Sex::Male, 70);
+  CHECK(!api.applyForJob(farm)); // past retirement age
+  f.makeAdult(Sex::Male, 30);
+  CHECK(api.actionsLeft() == start); // refusals cost nothing
+  // Fill the farm with steady workers, then make one of them poor at it.
+  const int slots = w.cfg.town.workplaces[size_t(w.building(farm).workplaceDef)].jobSlots;
+  int taken = 0;
+  PersonId weakest = kNone;
+  for (PersonId id : w.living) {
+    Person& o = w.person(id);
+    if (o.workplace == farm) ++taken;
+  }
+  for (PersonId id : w.living) {
+    Person& o = w.person(id);
+    if (taken >= slots) break;
+    const double age = o.ageYears(w.today);
+    if (id == me || o.workplace != kNone || age < 20 || age > 60) continue;
+    o.workplace = farm;
+    ++taken;
+  }
+  CHECK(taken > 0);
+  w.cfg.town.workplaces[size_t(w.building(farm).workplaceDef)].jobSlots = taken; // full now
+  for (PersonId id : w.living) {
+    Person& o = w.person(id);
+    if (o.workplace != farm) continue;
+    o.workPerformance = 0.9;
+    if (weakest == kNone) weakest = id;
+  }
+  CHECK(weakest != kNone);
+  if (weakest == kNone) return;
+  api.setWorkPerformance(0.5);
+  CHECK(!api.applyForJob(farm)); // full, and every worker is better
+  w.person(weakest).workPerformance = 0.1;
+  const int before = api.actionsLeft();
+  CHECK(api.applyForJob(farm));
+  CHECK(f.me().workplace == farm && api.careerLevel() == 1 && f.me().careerWorkplace == farm);
+  CHECK(w.person(weakest).careerLevel == 0 && w.person(weakest).careerWorkplace == kNone);
+  CHECK(w.person(weakest).workplace == kNone && w.person(weakest).laidOffOn == w.today);
+  CHECK(api.actionsLeft() == before - 1);
+  CHECK(!api.applyForJob(farm)); // already works there
+  // Barred after quitting.
+  while (api.actionsLeft() == 0) f.sim.stepDay();
+  CHECK(api.quitJob());
+  while (api.actionsLeft() == 0) f.sim.stepDay();
+  CHECK(!api.applyForJob(farm));
+}
+
+TEST_CASE(the_yearly_job_market_seats_the_player_first) {
+  // A poorly schooled adult player with no job: the market seats them before
+  // better-schooled townsfolk, as long as a no-schooling job has room.
+  Fixture f(9);
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 25);
+  f.me().workplace = kNone;
+  f.me().education = 0.0;
+  // Free exactly one no-schooling slot; unemployed townsfolk with better grades compete for it.
+  BuildingId diner = kNone;
+  for (const auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace && b.name == "Diner") diner = b.id;
+  CHECK(diner != kNone);
+  if (diner == kNone) return;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace && b.id != diner) b.open = false; // only the diner hires
+  int slots = w.cfg.town.workplaces[size_t(w.building(diner).workplaceDef)].jobSlots;
+  for (PersonId id : w.living) {
+    Person& o = w.person(id);
+    if (o.workplace == diner && o.id != f.me().id) {
+      if (slots > 1) --slots;
+      else o.workplace = kNone;
+    }
+  }
+  const PersonId me = f.me().id;
+  for (int d = 0; d < kDaysPerYear + 7 && w.person(me).alive(); ++d) {
+    f.sim.stepDay();
+    if (w.person(me).workplace != kNone) break;
+  }
+  CHECK(w.person(me).workplace == diner);
 }
 
 TEST_CASE(weather_getters_follow_the_storm_and_flood_days) {

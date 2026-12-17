@@ -1,8 +1,8 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library.
 // Who is out walking or cycling right now, and where, on or off screen. For the
-// Vehicles studio: cars yield to these (ihv::Traffic::setObstacles takes the
-// same metres, pos = {x, y}); a driver (TravelMode::Drive) is in the car, so
-// never listed here.
+// Vehicles studio: cars yield to these (ihveh::Traffic::setObstacles takes the
+// same metres, pos = {x, y}); a driver is listed only while walking to the car
+// (before Journey::boardMinute, mode Walk), never once inside it.
 //
 // Positions follow the walk the town director gives an on-screen person: the
 // same ends (a pavement spot near the place they leave, the door they go in at
@@ -57,7 +57,7 @@ struct WalkerCache {
   void clear() { key = 0; state.clear(); routes.clear(); }
 };
 
-// Everyone walking or cycling (not driving) at plan minute `minute`: every
+// Everyone walking or cycling (not inside a car) at plan minute `minute`: every
 // journey with departMinute <= minute < arriveMinute (journeys() leaves out
 // players and infants; infants in arms ride with their carer). Sorted by
 // person. Deterministic. Empty when nobody is out (the small hours).

@@ -21,6 +21,7 @@ struct NarrativeSources {
   std::string lifeEvents;      // life_events.json: authored moments (the director)
   std::string achievements;    // achievements.json: its "grant" rules (who earns what, when)
   std::string town;            // town.json: landmark ids -> sim buildings (landmark(<id>), workplace(<id>))
+  std::string simFallbacks;    // sim_fallbacks.json: the sim's own lines by id (SIM-27); empty = built-in English
 };
 class PlayerApi;
 
@@ -126,7 +127,12 @@ public:
 
   // --- life verbs ---------------------------------------------------------
   // Keep taking medicine for health.playerMedicineDays (cuts illness risk).
-  void takeMedicine();
+  // A course of medicine (health.playerMedicineDays) for one action and
+  // health.medicineCourseCost from the household (x noClinicMedicineCostFactor
+  // with the clinic closed). False, and nothing spent, if the household can't pay,
+  // no action is left, or the current course has over medicineRenewDays to run.
+  bool takeMedicine();
+  double medicineCost() const;
   RecordId writeDiary(const std::string& text);              // kept at home
   RecordId writeDeadLetter(const std::string& text, int deliverYear); // town archive
   // Inks a record's facts if it is legible. Private papers in a house can only
@@ -182,6 +188,13 @@ public:
   int careerLevel() const;
   // Leave the job (a fact; no new job for career.jobBarDays). Costs an action.
   bool quitJob();
+  // Ask for a job at a workplace (SIM-23). Hired if it is open, the character is
+  // of working age, not barred (after quitting or a firing), schooled enough
+  // (minEducation), and either a place is free or they outdo the weakest worker
+  // there by work performance (that worker is let go). Changing jobs starts the
+  // career afresh. Costs an action only when it succeeds. The yearly job market
+  // also gives the player the first look at openings.
+  bool applyForJob(BuildingId workplace);
   // Build mode (BLD-05): pay for building work from the player's household
   // (a negative amount is a refund to it). False, and nothing changes, if the
   // player isn't alive, has no household, the amount isn't finite, or the

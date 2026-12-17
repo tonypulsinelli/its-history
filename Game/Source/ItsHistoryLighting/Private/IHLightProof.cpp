@@ -38,7 +38,8 @@ bool AIHLightProof::Setup()
 {
 	UWorld* World = GetWorld();
 	UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
-	if (!Sim || !Sim->HasRun()) return false;
+	// Wait for a living player: during the rebirth beat the life grade is still black and white.
+	if (!Sim || !Sim->HasRun() || Sim->GetPhase() != EIHPhase::Living) return false;
 
 	// Our sky, even if DefaultGame.ini doesn't name it yet.
 	AIHLightingAtmosphere* Sky = AIHLightingAtmosphere::Get(this);
@@ -77,6 +78,22 @@ bool AIHLightProof::Setup()
 	}
 
 	const ihl::Config& C = IHLightingConfig(); // the same lighting.json the sky reads
+	if (FParse::Param(FCommandLine::Get(), TEXT("ihgapproof")))
+	{
+		// LGT-16: one summer-noon clear shot per life grade band (years between lives).
+		for (const int32 Gap : {10, 30, 50, 70})
+		{
+			FShot S;
+			S.Name = FString::Printf(TEXT("lgt16_gap%02d"), Gap);
+			S.Season = int32(ihl::Season::Summer);
+			S.Hour = 12.5f;
+			S.Weather = int32(ihl::Weather::Clear);
+			S.GapYears = Gap;
+			Shots.Add(S);
+		}
+		UE_LOG(LogItsHistory, Display, TEXT("IH_LIGHTPROOF gap proof, %d shots"), Shots.Num());
+		return true;
+	}
 	for (const ihl::ProofShot& P : ihl::proofShots(C))
 	{
 		Shots.Add({UTF8_TO_TCHAR(P.name.c_str()), int32(P.season), float(P.clockHour), int32(P.weather)});
@@ -121,13 +138,29 @@ void AIHLightProof::Tick(float DeltaSeconds)
 	}
 
 	const FShot& S = Shots[Index];
+	// A cinematic that ends mid-proof hands the view back to the overview pawn: take it back every shot.
+	auto HoldCamera = [this]()
+	{
+		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+		if (PC && Camera && PC->GetViewTarget() != Camera) PC->SetViewTarget(Camera);
+	};
 	if (!bApplied)
 	{
 		bApplied = true;
-		if (AIHLightingAtmosphere* Sky = AIHLightingAtmosphere::Get(this)) Sky->SetLightOverride(S.Season, S.Hour, S.Weather);
+		HoldCamera();
+		if (AIHLightingAtmosphere* Sky = AIHLightingAtmosphere::Get(this))
+		{
+			Sky->SetLightOverride(S.Season, S.Hour, S.Weather);
+			if (S.GapYears >= 0)
+			{
+				const FName Band = Sky->PreviewLifeGrade(S.GapYears);
+				UE_LOG(LogItsHistory, Display, TEXT("IH_LIGHTPROOF %s gap=%d grade=%s"), *S.Name, S.GapYears, *Band.ToString());
+			}
+		}
 	}
 	if (!bShotRequested && Timer >= SettleSeconds)
 	{
+		HoldCamera();
 		const FString Path = FPaths::Combine(Dir, S.Name + TEXT(".png"));
 		FScreenshotRequest::RequestScreenshot(Path, false, false);
 		bShotRequested = true;

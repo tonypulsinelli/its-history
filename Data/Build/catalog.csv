@@ -6,50 +6,50 @@
 # teen: interior work a teen (13-17) may do anywhere in the home (Apoth/TP, 16 Dec 2026).
 # kit_module: World art kit id (Data/World/kit.json and its module_files, e.g. kit_build.json); "TBD:" = needs a module (BLD-04 / COL-13).
 id,category,w,d,cost,build_days,permit,wear_pct,keep_pct,survivor,signature,outdoor,teen,kit_module,label
-room,Room,1,1,60,3,1,100,85,0,0,0,0,SM_Plinth_1x1+SM_Floor_1x1,Room
-room_upper,UpperRoom,1,1,80,4,1,110,80,0,0,0,0,SM_Floor_1x1,Upstairs room
-basement,Basement,1,1,90,5,1,40,95,1,0,0,0,SM_Basement_1x1,Basement
-wall,Wall,1,1,4,0,0,100,70,0,0,0,1,SM_Wall_Solid_1x1,Wall
-door,Door,1,1,6,0,0,100,70,0,0,0,1,SM_Wall_Door_1x1,Door
-window,Window,1,1,8,0,0,100,70,0,0,0,1,SM_Wall_Window_1x1,Window
-stairs,Stairs,1,1,25,1,0,100,85,0,0,0,0,SM_Stairs_1x1,Stairs
-roof_gable,Roof,1,1,40,2,0,100,60,0,0,0,0,SM_Roof_Gable_1x1,Gable roof
-roof_hip,Roof,1,1,45,2,0,100,60,0,0,0,0,SM_Roof_Hip_Corner,Hip roof
-roof_flat,Roof,1,1,30,2,0,120,50,0,0,0,0,SM_Roof_Flat_1x1,Flat roof
-porch,Porch,1,1,30,2,0,140,55,0,0,0,0,SM_Porch_1x1,Porch
-deck,Porch,1,1,25,2,0,160,45,0,0,0,0,SM_Deck_1x1,Deck
-pool_small,Pool,2,3,270,7,1,150,45,1,0,0,0,SM_Pool,Small pool
-pool_large,Pool,3,4,540,10,1,150,50,1,0,0,0,SM_Pool,Big pool
-path,Paving,1,1,6,1,0,110,60,0,0,0,0,SM_Path_1x1,Garden path
-driveway,Paving,1,2,14,2,0,110,70,0,0,0,0,SM_Driveway,Driveway
-patio,Paving,1,1,10,1,0,110,55,0,0,0,0,SM_Patio_1x1,Patio
-fence_picket,Fence,1,1,3,0,0,150,45,0,0,0,0,SM_Fence_Picket_1x1,Picket fence
-fence_iron,Fence,1,1,7,0,0,90,65,1,0,0,0,SM_Fence_Iron_1x1,Iron railing
-hedge,Fence,1,1,2,0,0,60,55,0,0,0,0,SM_Hedge_1x1,Hedge
-garden_wall,Fence,1,1,7,1,0,50,70,1,0,0,0,SM_GardenWall_1x1,Garden wall
-garden_bed,Garden,1,1,4,0,0,130,40,0,0,0,0,SM_GardenBed_1x1,Garden bed
-tree,Tree,1,1,10,0,0,0,80,1,0,0,0,SM_Tree_Sapling,Tree
-treehouse,Tree,1,1,35,3,0,140,60,1,1,0,0,SM_Treehouse,Treehouse with your name
-initials_step,Paving,1,1,5,1,0,60,90,1,1,0,0,SM_Steps_1x1,Initials in the wet concrete
-height_chart,Furniture,1,1,1,0,0,80,60,0,1,0,1,SM_HeightChart,Height marks on the door frame
-paint,Surface,1,1,3,0,0,120,25,0,0,0,1,,Paint
-wallpaper,Surface,1,1,4,0,0,120,20,0,0,0,1,,Wallpaper
-floor_wood,Surface,1,1,6,1,0,90,50,0,0,0,1,,Wood floor
-bed_single,Furniture,2,4,12,0,0,100,30,0,0,0,1,SM_Bed_Single,Single bed
-bed_double,Furniture,3,4,20,0,0,100,30,0,0,0,1,SM_Bed_Double,Double bed
-sofa,Furniture,4,2,18,0,0,110,25,0,0,0,1,SM_Sofa,Sofa
-armchair,Furniture,2,2,8,0,0,110,30,0,0,0,1,SM_Armchair,Armchair
-table_dining,Furniture,3,2,14,0,0,90,40,0,0,0,1,SM_Table_Dining,Dining table
-desk,Furniture,3,2,10,0,0,100,35,0,0,0,1,SM_Desk,Desk
-bookcase,Furniture,2,1,9,0,0,80,45,0,0,0,1,SM_Bookcase,Bookcase
-tv_crt,Furniture,2,1,22,0,0,100,15,0,0,0,1,SM_TV_CRT,CRT television
-record_player,Furniture,1,1,15,0,0,100,35,0,0,0,1,SM_RecordPlayer,Record player
-poster,Furniture,1,1,2,0,0,150,10,0,0,0,1,SM_Poster,Poster
-fridge,Furniture,2,2,25,0,0,100,30,0,0,0,1,SM_Fridge,Fridge
-stove,Furniture,2,2,20,0,0,100,30,0,0,0,1,SM_Stove,Stove
-grandfather_clock,Furniture,1,1,40,0,0,50,85,0,0,0,1,SM_GrandfatherClock,Grandfather clock
-piano,Furniture,3,2,60,0,0,60,75,0,0,0,1,SM_Piano,Upright piano
-bench_garden,Furniture,3,1,8,0,0,140,40,0,0,1,0,SM_Bench_Garden,Garden bench
-grill,Furniture,2,2,10,0,0,150,30,0,0,1,0,SM_Grill,Barbecue grill
-swing_set,Furniture,4,2,18,1,0,160,35,0,0,1,0,SM_SwingSet,Swing set
-mailbox,Furniture,1,1,4,0,0,100,60,1,0,1,0,SM_Mailbox,Mailbox
+room,Room,1,1,900,3,1,100,85,0,0,0,0,SM_Plinth_1x1+SM_Floor_1x1,Room
+room_upper,UpperRoom,1,1,1200,4,1,110,80,0,0,0,0,SM_Floor_1x1,Upstairs room
+basement,Basement,1,1,1350,5,1,40,95,1,0,0,0,SM_Basement_1x1,Basement
+wall,Wall,1,1,60,0,0,100,70,0,0,0,1,SM_Wall_Solid_1x1,Wall
+door,Door,1,1,90,0,0,100,70,0,0,0,1,SM_Wall_Door_1x1,Door
+window,Window,1,1,120,0,0,100,70,0,0,0,1,SM_Wall_Window_1x1,Window
+stairs,Stairs,1,1,375,1,0,100,85,0,0,0,0,SM_Stairs_1x1,Stairs
+roof_gable,Roof,1,1,600,2,0,100,60,0,0,0,0,SM_Roof_Gable_1x1,Gable roof
+roof_hip,Roof,1,1,675,2,0,100,60,0,0,0,0,SM_Roof_Hip_Corner,Hip roof
+roof_flat,Roof,1,1,450,2,0,120,50,0,0,0,0,SM_Roof_Flat_1x1,Flat roof
+porch,Porch,1,1,450,2,0,140,55,0,0,0,0,SM_Porch_1x1,Porch
+deck,Porch,1,1,375,2,0,160,45,0,0,0,0,SM_Deck_1x1,Deck
+pool_small,Pool,2,3,4050,7,1,150,45,1,0,0,0,SM_Pool,Small pool
+pool_large,Pool,3,4,8100,10,1,150,50,1,0,0,0,SM_Pool,Big pool
+path,Paving,1,1,90,1,0,110,60,0,0,0,0,SM_Path_1x1,Garden path
+driveway,Paving,1,2,210,2,0,110,70,0,0,0,0,SM_Driveway,Driveway
+patio,Paving,1,1,150,1,0,110,55,0,0,0,0,SM_Patio_1x1,Patio
+fence_picket,Fence,1,1,45,0,0,150,45,0,0,0,0,SM_Fence_Picket_1x1,Picket fence
+fence_iron,Fence,1,1,105,0,0,90,65,1,0,0,0,SM_Fence_Iron_1x1,Iron railing
+hedge,Fence,1,1,30,0,0,60,55,0,0,0,0,SM_Hedge_1x1,Hedge
+garden_wall,Fence,1,1,105,1,0,50,70,1,0,0,0,SM_GardenWall_1x1,Garden wall
+garden_bed,Garden,1,1,60,0,0,130,40,0,0,0,0,SM_GardenBed_1x1,Garden bed
+tree,Tree,1,1,150,0,0,0,80,1,0,0,0,SM_Tree_Sapling,Tree
+treehouse,Tree,1,1,525,3,0,140,60,1,1,0,0,SM_Treehouse,Treehouse with your name
+initials_step,Paving,1,1,75,1,0,60,90,1,1,0,0,SM_Steps_1x1,Initials in the wet concrete
+height_chart,Furniture,1,1,15,0,0,80,60,0,1,0,1,SM_HeightChart,Height marks on the door frame
+paint,Surface,1,1,45,0,0,120,25,0,0,0,1,,Paint
+wallpaper,Surface,1,1,60,0,0,120,20,0,0,0,1,,Wallpaper
+floor_wood,Surface,1,1,90,1,0,90,50,0,0,0,1,,Wood floor
+bed_single,Furniture,2,4,180,0,0,100,30,0,0,0,1,SM_Bed_Single,Single bed
+bed_double,Furniture,3,4,300,0,0,100,30,0,0,0,1,SM_Bed_Double,Double bed
+sofa,Furniture,4,2,270,0,0,110,25,0,0,0,1,SM_Sofa,Sofa
+armchair,Furniture,2,2,120,0,0,110,30,0,0,0,1,SM_Armchair,Armchair
+table_dining,Furniture,3,2,210,0,0,90,40,0,0,0,1,SM_Table_Dining,Dining table
+desk,Furniture,3,2,150,0,0,100,35,0,0,0,1,SM_Desk,Desk
+bookcase,Furniture,2,1,135,0,0,80,45,0,0,0,1,SM_Bookcase,Bookcase
+tv_crt,Furniture,2,1,330,0,0,100,15,0,0,0,1,SM_TV_CRT,CRT television
+record_player,Furniture,1,1,225,0,0,100,35,0,0,0,1,SM_RecordPlayer,Record player
+poster,Furniture,1,1,30,0,0,150,10,0,0,0,1,SM_Poster,Poster
+fridge,Furniture,2,2,375,0,0,100,30,0,0,0,1,SM_Fridge,Fridge
+stove,Furniture,2,2,300,0,0,100,30,0,0,0,1,SM_Stove,Stove
+grandfather_clock,Furniture,1,1,600,0,0,50,85,0,0,0,1,SM_GrandfatherClock,Grandfather clock
+piano,Furniture,3,2,900,0,0,60,75,0,0,0,1,SM_Piano,Upright piano
+bench_garden,Furniture,3,1,120,0,0,140,40,0,0,1,0,SM_Bench_Garden,Garden bench
+grill,Furniture,2,2,150,0,0,150,30,0,0,1,0,SM_Grill,Barbecue grill
+swing_set,Furniture,4,2,270,1,0,160,35,0,0,1,0,SM_SwingSet,Swing set
+mailbox,Furniture,1,1,60,0,0,100,60,1,0,1,0,SM_Mailbox,Mailbox
