@@ -249,10 +249,12 @@ def main():
     try:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "Unreal", "budgets.json")) as bf:
             budgets = json.load(bf).get("sim", {})
-    except (OSError, ValueError):
+        if not isinstance(budgets, dict):
+            budgets = {}
+    except (OSError, ValueError, AttributeError):
         pass
     saveChecked = any(int(r.get("save_checks") or 0) > 0 for r in runs)
-    if budgets and skips:
+    if budgets and skips:  # skips: lives with a measured skip (skip_wall_s >= 0)
         perYear = [s[0] / s[1] for s in skips if s[1] >= 10]  # short gaps are mostly fixed cost
         worstPer = max(perYear) if perYear else 0.0
         over = worst[0] > budgets.get("skipSecondsWorst", 1e9) or worstPer > budgets.get("skipSecondsPerYear", 1e9)
@@ -261,6 +263,10 @@ def main():
           f"{f(worstPer,3)} s per gap year: **{'OVER' if over else 'within'}**"
           + (" (inflated: this sweep ran the save check, which doubles skip cost; re-measure with --no-save-check)" if saveChecked else "") + ".")
     yrs = [(float(r["wall_s"]) / max(1, int(r["years"])), r) for r in runs]
+    if yrs and isinstance(budgets, dict) and budgets.get("msPerSimYear"):
+        worstMs = max(y[0] for y in yrs) * 1000
+        p(f"- Budget: under {budgets['msPerSimYear']} ms per simulated year; this sweep's worst run {f(worstMs,1)} ms: "
+          f"**{'OVER' if worstMs > budgets['msPerSimYear'] else 'within'}**" + (" (inflated by the save check)" if saveChecked else "") + ".")
     if yrs:
         p(f"- Whole-run cost: median {f(med([y[0] * 1000 for y in yrs]),1)} ms per simulated year, worst "
           f"{f(max(yrs, key=lambda y: y[0])[0] * 1000,1)} ms.")
