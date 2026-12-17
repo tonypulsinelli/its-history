@@ -4,6 +4,7 @@
 #include "ItsHistoryGameplay/Gameplay.h"
 
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -517,8 +518,24 @@ static void habitsAndHealth() {
     CHECK(setHabit(cfg, v, "smoking", true, 30));
     CHECK(setHabit(cfg, v, "heavy_drinking", true, 30));
     for (int s = 0; s < 80; ++s) applyHealthSeason(cfg, v, 0.0);
-    CHECK(v.score <= -14.0 && v.score >= -15.0); // stops at the floor exactly
+    NEAR(v.score, -15.0, 1e-12); // stops at the floor exactly, and stays there
+    applyHealthSeason(cfg, v, 0.0);
+    NEAR(v.score, -15.0, 1e-12);
     CHECK(illnessMultiplier(cfg.health, v.score) < 1.1);
+  }
+  {
+    // The order habits were taken up in never changes the result.
+    HealthState a, b;
+    a.score = b.score = -14.0;
+    CHECK(setHabit(cfg, a, "smoking", true, 30) && setHabit(cfg, a, "exercise", true, 30));
+    CHECK(setHabit(cfg, b, "exercise", true, 30) && setHabit(cfg, b, "smoking", true, 30));
+    NEAR(seasonHealthDelta(cfg, a, 0.0), seasonHealthDelta(cfg, b, 0.0), 1e-12);
+    NEAR(seasonHealthDelta(cfg, a, 0.0), 4.0, 1e-12); // +8 to -6, then smoking's full -4
+    HealthState c, e;
+    c.score = e.score = -14.0;
+    CHECK(setHabit(cfg, c, "smoking", true, 30) && setHabit(cfg, c, "overwork", true, 30));
+    CHECK(setHabit(cfg, e, "overwork", true, 30) && setHabit(cfg, e, "smoking", true, 30));
+    NEAR(seasonHealthDelta(cfg, c, 0.0), seasonHealthDelta(cfg, e, 0.0), 1e-12);
   }
   CHECK(setHabit(cfg, h, "smoking", false, 20));
   CHECK(!h.has("smoking") && h.has("exercise"));
@@ -1244,6 +1261,20 @@ static void quietSeasons() {
   bad = C();
   bad.pacing.quiet.oddJobLevel = 0;
   CHECK(!validate(bad).empty());
+  // GPL-14 normal day.
+  bad = C();
+  bad.pacing.normalDay.maxMinutes = 10.0; // below minMinutes
+  CHECK(!validate(bad).empty());
+  bad = C();
+  bad.pacing.normalDay.toHours = bad.pacing.normalDay.fromHours;
+  CHECK(!validate(bad).empty());
+  bad = C();
+  bad.pacing.normalDay.minMinutes = std::nan("");
+  CHECK(!validate(bad).empty());
+  // An unusable pace leaves normalScale alone (never 0 or inf to the glue).
+  const GameplayConfig ok = C();
+  CHECK(paceFor(ok.pacing, std::numeric_limits<double>::infinity(), 364).normalScale == ok.pacing.normalScale);
+  CHECK(paceFor(ok.pacing, std::nan(""), 364).normalScale == ok.pacing.normalScale);
 }
 
 static void dayPaceMatchesEstimate() {

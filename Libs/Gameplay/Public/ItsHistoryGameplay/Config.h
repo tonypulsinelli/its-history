@@ -426,10 +426,10 @@ struct PacingConfig {
   double dawnCardSeconds = 2.0;
   double beatSeconds = 15.0;
   double milestoneSeconds = 20.0;
-  // Calibration: Normal speed is slowed by this factor so a player who leaves
-  // the director alone lives a life close to the preset's hours (Apoth: 12-24
-  // real hours). 1.0 = the sim's raw pace; 2.0 puts a lean-back Standard life
-  // at about 18 h (its_history_gameplay_proto). See Docs/Studios/gameplay.md.
+  // Normal speed is slowed by this factor (1.0 = the sim's raw pace). Since
+  // GPL-14 the player presets ignore it: paceFor derives it from normalDay
+  // (Standard: about 1.30). Used only when the played day's length is unknown
+  // or normalDay.minMinutes is 0. See Docs/Studios/gameplay.md.
   double normalScale = 2.0;
   NormalDayConfig normalDay; // real minutes per played day at Normal (GPL-14)
   BriefCardsConfig brief; // very short presets (Demo): see BriefCardsConfig

@@ -102,7 +102,7 @@ PacingConfig paceFor(const PacingConfig& cfg, double realSecondsPerSimDay, int s
   PacingConfig p = cfg;
   if (!briefCards(cfg, realSecondsPerSimDay)) {
     const NormalDayConfig& n = cfg.normalDay;
-    if (simDaysPerPlayedDay > 0 && realSecondsPerSimDay > 0 && n.minMinutes > 0) {
+    if (simDaysPerPlayedDay > 0 && std::isfinite(realSecondsPerSimDay) && realSecondsPerSimDay > 0 && n.minMinutes > 0) {
       const double hours = presetHoursPerLife(cfg, realSecondsPerSimDay);
       double t = n.toHours > n.fromHours ? (hours - n.fromHours) / (n.toHours - n.fromHours) : 0.0;
       t = t < 0 ? 0 : t > 1 ? 1 : t;

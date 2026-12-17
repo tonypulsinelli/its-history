@@ -1099,9 +1099,10 @@ int main(int argc, char** argv) {
   const auto& presets = simCfg.pacing.presets;
   const ihg::LifeModel model;
   std::printf("IT'S HISTORY gameplay x sim run - a game by Apoth/TP\n");
-  std::printf("Seeds %llu-%llu, %d lives each. One played day = one year of life (%d sim days); normalScale %.2f.\n\n",
+  std::printf("Seeds %llu-%llu, %d lives each. One played day = one year of life (%d sim days); Normal day at Standard %.1f min.\n\n",
               (unsigned long long)seedFrom, (unsigned long long)seedTo, lives, cfg.clock.simDaysPerPlayedDay,
-              cfg.pacing.normalScale);
+              ihg::normalDayMinutes(ihg::paceFor(cfg.pacing, 18.0 * 3600.0 / (80.0 * 364.0), cfg.clock.simDaysPerPlayedDay),
+                                    18.0 * 3600.0 / (80.0 * 364.0), cfg.clock.simDaysPerPlayedDay));
 
   bool ok = true;
   // Every omen kind the sim can roll has a gameplay case (Omens.h).

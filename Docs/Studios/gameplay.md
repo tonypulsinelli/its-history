@@ -25,11 +25,13 @@ for the year. Births, deaths, omens and loops keep their exact sim days.
 
 Per-played-day numbers were rescaled for a year (GPL-14): habit health x4
 (exercise +8, eat well +4, smoking and heavy drinking -4 down to their -15 floor,
-which a year's harm now stops at exactly; overwork -8), hard living -8 and
+which a year's harm now stops at exactly and holds without drifting back; harmful habits are applied after the healthy ones and hard living, in config order, so the order they were taken up never matters; overwork -8), hard living -8 and
 recovery 2 a played day, 2 dares a played day (the sim's per-dare risk cooldown
 still holds), and a quiet-day card on every played day without school or work
 (`pacing.quiet.afterPlayedDays` 1). Career rules (promote after 2 good, demote
-after 2 poor, fired after 3 poor at the floor) now count years.
+after 2 poor, fired after 3 poor at the floor) now count years. The dare cooldown on the
+UI stays in seasons of the sim year (91 days), not played days. The glue logs a
+warning if `UIHSettings::VisualDaySimDays` differs from `clock.simDaysPerPlayedDay`.
 
 ## What's here
 

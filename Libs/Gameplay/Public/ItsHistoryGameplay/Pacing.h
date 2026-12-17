@@ -98,7 +98,8 @@ struct LifeEstimate {
   double playedDays = 0.0;
 };
 
-// Uses paceFor(cfg.pacing, realSecondsPerSimDay): brief cards at a Demo pace.
+// Uses paceFor(cfg.pacing, realSecondsPerSimDay, cfg.clock.simDaysPerPlayedDay):
+// the Normal day's minutes, or brief cards at a Demo pace.
 LifeEstimate estimateLife(const GameplayConfig& cfg, const LifeModel& life, double realSecondsPerSimDay,
                           double lifeYears, PlayStyle style);
 

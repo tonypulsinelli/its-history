@@ -1,10 +1,12 @@
-// The season-day clock: every day you play is a season you live.
+// The played-day clock: every day you play is a year you live (GPL-14).
 //
 // One played day (one visual day/night cycle) covers ClockConfig::
-// simDaysPerPlayedDay sim days (91 = 13 weeks = one season; 4 per 364-day sim
-// year). Played hours run 0..24 from dawn; the clock face shows
-// dawnHour + playedHour, the same as FIHDate::Hour in the UE contract.
-// Routines are scheduled in clock-face hours; consequences are per season.
+// simDaysPerPlayedDay sim days (364 = one sim year since GPL-14; it was 91,
+// one season). Seasons follow the sim year, so they pass inside the day.
+// Played hours run 0..24 from dawn; the clock face shows dawnHour + playedHour,
+// the same as FIHDate::Hour in the UE contract. Routines are scheduled in
+// clock-face hours; consequences are per played day (the "season" names in
+// the API are older than GPL-14).
 #pragma once
 
 #include "ItsHistoryGameplay/Config.h"
