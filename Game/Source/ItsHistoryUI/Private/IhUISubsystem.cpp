@@ -2096,6 +2096,42 @@ void UIhUISubsystem::RefreshNearbyFromWorld()
 			Found.Emplace(D, C->GetSimId());
 		}
 	}
+#if IH_UI_NPC_PEOPLE_AT
+	// QA-27: people inside a building have no visible actor (indoors hides it), but
+	// the ones in the building you are at are close by: a newborn's parents asleep
+	// in the same house. NPC life's plan says who is in it now. Only the nearest
+	// building within reach (the one you are at), never the neighbours' through
+	// walls; they count at its distance, after anyone seen in the street.
+	if (UIHNpcLife* Npc = GI->GetSubsystem<UIHNpcLife>())
+	{
+		int32 AtBuilding = INDEX_NONE;
+		float AtDist = Radius;
+		for (const FIHBuildingView& B : SimSubsystem->GetBuildings())
+		{
+			const AIHBuildingActor* Actor = Town->FindBuilding(B.Id);
+			const float D = Actor ? FVector::Dist2D(Actor->GetActorLocation(), Here) : TNumericLimits<float>::Max();
+			if (D <= AtDist)
+			{
+				AtDist = D;
+				AtBuilding = B.Id;
+			}
+		}
+		if (AtBuilding != INDEX_NONE)
+		{
+			const int32 PlayerId = SimSubsystem->GetPlayerPerson();
+			TArray<int32> Inside;
+			Npc->GetPeopleAt(AtBuilding, Inside);
+			for (int32 Id : Inside)
+			{
+				if (Id < 0 || Id == PlayerId || Found.ContainsByPredicate([Id](const TPair<float, int32>& F) { return F.Value == Id; }))
+				{
+					continue;
+				}
+				Found.Emplace(AtDist, Id);
+			}
+		}
+	}
+#endif
 	Found.Sort([](const TPair<float, int32>& A, const TPair<float, int32>& B)
 	{
 		return A.Key != B.Key ? A.Key < B.Key : A.Value < B.Value;

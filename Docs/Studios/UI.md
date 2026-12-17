@@ -496,7 +496,12 @@ ignoring case. Clashes found so far were renamed with `IhUI`:
   the HUD shows each need as "—" with an empty bar, never a guess.
 - Nearby: nothing calls `SetNearbyPeople` yet, so the HUD reads the 5 nearest
   `AIHCharacter`s within `NearbyRadiusCm` itself (`RefreshNearbyFromWorld`,
-  twice a second); a caller of `SetNearbyPeople` takes over.
+  twice a second); a caller of `SetNearbyPeople` takes over. Indoor people
+  have no visible actor, so (QA-27, once NPC life's `UIHNpcLife::GetPeopleAt`
+  is on main: `IH_UI_NPC_PEOPLE_AT`) the people NPC life places in the nearest
+  building within reach (the one you are at) are added at that building's
+  distance; never the neighbours' houses, never the player. Landmarks aren't
+  counted yet.
 - Birth choice: Slice now raises `UIHSimSubsystem::OnBirthChoiceRequested`;
   the time-skip card shows the choices and answers with `ChooseBirth`
   ("Leave it to fate" = -1). With no card able to show it, fate decides.
