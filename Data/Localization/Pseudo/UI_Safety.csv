@@ -1,0 +1,5 @@
+Key,SourceString,Comment,MaxChars
+ui.safety.care_note,"[Íƒ ŧĥíš ŧöüçĥéš šöméŧĥíñĝ íñ ýöüŕ öŵñ ļíƒé, ýöü ðöñ'ŧ ĥávé ŧö çáŕŕý íŧ áļöñé. Ŕéáçĥíñĝ öüŧ ŧö šöméöñé ýöü ŧŕüšŧ, öŕ ŧö á ļöçáļ šüþþöŕŧ ļíñé, çáñ ĥéļþ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]","Shown after a death by suicide. Calm, supportive, never a method. Translators: keep the meaning exactly.",220
+ui.safety.expecting,[{name} íš éxþéçŧíñĝ á bábý~~~~~~~~],Notebook line. {name} = the mother's full name.,220
+ui.safety.expecting_someone,[Šöméöñé íš éxþéçŧíñĝ á bábý~~~~~~~~~],Notebook line when the mother is unknown.,220
+ui.safety.private,[Šöméŧĥíñĝ þŕíváŧé ĥáþþéñéð.~~~~~~~~~],Replaces any line that would describe intimacy. Keep it discreet.,220

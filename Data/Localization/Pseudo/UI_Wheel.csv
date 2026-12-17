@@ -1,0 +1,19 @@
+Key,SourceString,Comment,MaxChars
+ui.wheel.blocked_infant,[Ýöü çáñ öñļý çŕý áñð çöö.~~~~~~~~],Why a baby can't use the wheel.,220
+ui.wheel.blocked_no_time,[Ñö ŧímé ļéƒŧ ŧĥíš ŵééķ.~~~~~~~],Why actions are greyed out.,220
+ui.wheel.flirt_taken,[Ŧĥéý'ŕé ŵíŧĥ šöméöñé.~~~~~~~],Warning on Flirt.,220
+ui.wheel.gated_topic,[Öñļý ýöü ŕémémbéŕ ŧĥíš. Fíñð á ŧĥíš-ļíƒé šöüŕçé ŧö šáý íŧ.~~~~~~~~~~~~~~~~~~],A past-life fact the character cannot bring up yet.,220
+ui.wheel.gossip_nothing,[Ýöü ðöñ'ŧ ķñöŵ áñýŧĥíñĝ ŵöŕŧĥ ŕéþéáŧíñĝ.~~~~~~~~~~~~],Why Gossip is greyed out.,220
+ui.wheel.introduce_later,[Íñŧŕöðüçŧíöñš áŕéñ'ŧ íñ ŧĥé šímüļáŧíöñ ýéŧ.~~~~~~~~~~~~~],Why Introduce is greyed out (a later build).,220
+ui.wheel.lead_public_record,[Ŧĥé ŕéçöŕðš šáý...~~~~~~~~],Said before passing on a public record.,220
+ui.wheel.lead_read,[Í ŕéáð ŧĥáŧ...~~~~~~],Said before passing on something you read.,220
+ui.wheel.lead_told,[Í ĥéáŕð ŧĥáŧ...~~~~~~],Said before passing on something you were told.,220
+ui.wheel.msg_about_them,"[Ŧĥáŧ'š ñöŧ ĝöššíþ, ŧĥáŧ'š áböüŧ ŧĥém.~~~~~~~~~~~~]",Gossip refused: the fact is about the listener.,220
+ui.wheel.msg_failed,[Íŧ ðíðñ'ŧ ŵöŕķ.~~~~~~],Action failed.,220
+ui.wheel.msg_nobody,[Ŧĥéŕé'š ñöböðý ŧö ŧáļķ ŧö.~~~~~~~~],Action refused.,220
+ui.wheel.msg_not_option,[Ñöŧ áñ öþŧíöñ.~~~~~~],Action refused.,220
+ui.wheel.msg_not_worth,[Ŧĥáŧ'š ñöŧ ŵöŕŧĥ ŕéþéáŧíñĝ.~~~~~~~~~],Gossip refused.,220
+ui.wheel.remembered,[Ŧĥéý ŵíļļ ŕémémbéŕ ŧĥíš.~~~~~~~~],Warning on Argue and Insult.,220
+ui.wheel.sabotage_nobody,[Ŧĥéý áŕéñ'ŧ šééíñĝ áñýöñé.~~~~~~~~],Why Sabotage is greyed out.,220
+ui.wheel.sabotage_not_close,[Ýöü ðöñ'ŧ ķñöŵ ŧĥém ŵéļļ éñöüĝĥ.~~~~~~~~~~],Why Sabotage is greyed out.,220
+ui.wheel.sabotage_risk,"[Íƒ ýöü'ŕé çáüĝĥŧ, ŧĥé ŵĥöļé ŧöŵñ ĥéáŕš.~~~~~~~~~~~~]",Warning on Sabotage (splitting up a couple).,220
