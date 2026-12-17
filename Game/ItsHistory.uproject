@@ -143,7 +143,8 @@
 			"AdditionalDependencies": [
 				"Engine",
 				"CoreUObject",
-				"ItsHistorySim"
+				"ItsHistorySim",
+				"ItsHistoryNPC"
 			]
 		},
 		{
