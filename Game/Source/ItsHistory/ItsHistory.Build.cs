@@ -30,6 +30,9 @@ public class ItsHistory : ModuleRules
 			if (!Directory.Exists(Dir)) continue;
 			var Files = new List<string>(Directory.GetFiles(Dir, "*.json", SearchOption.AllDirectories));
 			Files.AddRange(Directory.GetFiles(Dir, "*.csv", SearchOption.AllDirectories));
+			// Plain-text runtime tables too (World's dressing_town.txt: without it a packaged
+			// game had no street props, Tony's rerun 17 Dec).
+			Files.AddRange(Directory.GetFiles(Dir, "*.txt", SearchOption.AllDirectories));
 			foreach (string File in Files)
 			{
 				string Rel = File.Substring(Dir.Length + 1).Replace('\\', '/');
