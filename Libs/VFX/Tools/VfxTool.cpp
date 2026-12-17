@@ -51,6 +51,16 @@ static uint64_t golden() {
     for (const Puff& p : puffs) { mixd(p.x); mixd(p.z); mixd(p.scale); mixd(p.alpha); mixd(p.age); }
     const TimeSkipLayer dl = evaluateDying(c, s / 15.0, (s % 3) == 0);
     mixd(dl.ambientScale); h = hashCombine(h, uint64_t(dl.emberCount));
+    // The Falls.
+    FallsInput fi;
+    fi.spray = s / 15.0; fi.mist = 1.0 - s / 20.0; fi.foam = 0.5; fi.rainbow = (s % 2) ? 0.8 : 0.0;
+    fi.ice = (s % 5 == 0) ? 0.6 : 0.0; fi.windX = 0.3; fi.windY = -0.2; fi.quality = 0.75;
+    const FallsLevels fl = evaluateFalls(c, fi);
+    mixd(fl.rainbowAlpha);
+    for (int part = 0; part < 3; ++part) {
+      fallsPuffs(c, fi, fl, FallsPart(part), s * 1.9, puffs);
+      for (const Puff& p : puffs) { mixd(p.x); mixd(p.y); mixd(p.z); mixd(p.scale); mixd(p.alpha); }
+    }
   }
   return h;
 }

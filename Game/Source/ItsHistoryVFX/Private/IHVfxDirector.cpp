@@ -20,6 +20,11 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 #include "Lib/IHVfxInclude.h"
 IH_VFX_BEGIN
@@ -37,6 +42,7 @@ namespace
 	TAutoConsoleVariable<float> CVarWindDir(TEXT("ih.vfx.WindDir"), -1.f, TEXT("VFX: wind direction in degrees, 0 = +X, counter-clockwise (negative = from Lighting)."));
 	TAutoConsoleVariable<float> CVarSeason(TEXT("ih.vfx.Season"), -1.f, TEXT("VFX: season 0..4 (0 spring, 1 summer, 2 autumn, 3 winter; negative = from the sim)."));
 	TAutoConsoleVariable<float> CVarSnowCover(TEXT("ih.vfx.SnowCover"), -1.f, TEXT("VFX: lying snow 0..1 for roof drift (negative = from Lighting)."));
+	TAutoConsoleVariable<float> CVarFalls(TEXT("ih.vfx.Falls"), -1.f, TEXT("VFX: Falls spray, mist and foam 0..1 together (negative = from Lighting)."));
 	TAutoConsoleVariable<int32> CVarEnable(TEXT("ih.vfx.Enable"), 1, TEXT("VFX: 0 hides every VFX studio effect."));
 
 	const TCHAR* LitPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxLit.M_ITH_VfxLit");
@@ -98,6 +104,7 @@ void AIHVfxDirector::BeginPlay()
 	{
 		Seed = uint64(uint32(Sim->GetSeed())) + 1;
 	}
+	ReadFallsLandmark();
 	LoadAssets();
 	if (UIHCinematicsSubsystem* Cine = GetWorld()->GetSubsystem<UIHCinematicsSubsystem>())
 	{
@@ -185,6 +192,10 @@ void AIHVfxDirector::LoadAssets()
 	}
 	SmokeField = MakeField(TEXT("Vfx_chimney_smoke"), SoftMat);
 	BreathField = MakeField(TEXT("Vfx_breath"), SoftMat);
+	FallsFields.Reset();
+	FallsFields.Add(MakeField(TEXT("Vfx_falls_spray"), SoftMat));
+	FallsFields.Add(MakeField(TEXT("Vfx_falls_mist"), SoftMat));
+	FallsFields.Add(MakeField(TEXT("Vfx_falls_foam"), SoftMat));
 }
 
 AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
@@ -236,6 +247,25 @@ AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
 		M.AirTempC = L.AirTempC;
 		M.bHasAirTemp = true;
 #endif
+#if IHV_LGT_WATER
+		const FIHWaterState& W = Lgt->GetWaterState();
+		M.FallsSpray = W.Spray;
+		M.FallsMist = W.Mist;
+		M.FallsFoam = W.Foam;
+		M.FallsFlow = W.FallsFlow;
+		M.FallsIce = W.FallsIce;
+		M.FallsRainbow = W.Rainbow;
+		M.MistColor = W.MistColor;
+#endif
+	}
+	{
+		const float F = CVarFalls.GetValueOnGameThread();
+		if (F >= 0.f)
+		{
+			M.FallsSpray = M.FallsMist = M.FallsFoam = F;
+			M.FallsFlow = 1.0;
+			M.FallsIce = 0.0;
+		}
 	}
 	auto Over = [](const TAutoConsoleVariable<float>& V, double& Into) { const float F = V.GetValueOnGameThread(); if (F >= 0.f) Into = F; };
 	Over(CVarRain, M.Rain);
@@ -283,6 +313,10 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	}
 	if (SmokeField) SmokeField->SetHiddenInGame(!bEnabled);
 	if (BreathField) BreathField->SetHiddenInGame(!bEnabled);
+	for (UInstancedStaticMeshComponent* F : FallsFields)
+	{
+		if (F) F->SetHiddenInGame(!bEnabled);
+	}
 	if (!bEnabled)
 	{
 		if (!bEffectsHidden)
@@ -348,6 +382,7 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	int32 Count = UpdateFields(M, Time, Breath, bSkipping, L.season, L.seasonBlur, L.ambientScale, L.dust, L.emberCount, L.emberAlpha);
 	Count += UpdateSmoke(M, Time, bSkipping);
 	Count += UpdateBreath(M, Time, (bSkipping || bDying) ? 0.0 : Breath);
+	Count += UpdateFalls(M, Time);
 	UpdateEchoes(M, Time);
 	LastParticleCount = Count;
 }
@@ -641,6 +676,105 @@ int32 AIHVfxDirector::UpdateBreath(const FMoment& M, double Time, double Breath)
 	}
 	WriteInstances(BreathField, Xf, Col, Emi);
 	return Xf.Num();
+}
+
+void AIHVfxDirector::ReadFallsLandmark()
+{
+	// Same lookup as UIHTownLayout: staged Core/Data in a package, the repo's Data/Town otherwise.
+	const FString Candidates[] = {
+		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Town/landmarks.json"),
+		FPaths::ProjectDir() / TEXT("../Data/Town/landmarks.json"),
+	};
+	for (const FString& Path : Candidates)
+	{
+		FString Text;
+		if (!FPaths::FileExists(Path) || !FFileHelper::LoadFileToString(Text, *Path)) continue;
+		TSharedPtr<FJsonObject> Root;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
+		if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid()) continue;
+		const TSharedPtr<FJsonObject>* Marks = nullptr;
+		const TSharedPtr<FJsonObject>* Falls = nullptr;
+		if (!Root->TryGetObjectField(TEXT("landmarks"), Marks) || !(*Marks)->TryGetObjectField(TEXT("the_falls"), Falls)) continue;
+		const TSharedPtr<FJsonObject>* Anchors = nullptr;
+		const TSharedPtr<FJsonObject>* Spray = nullptr;
+		if ((*Falls)->TryGetObjectField(TEXT("anchors"), Anchors) && (*Anchors)->TryGetObjectField(TEXT("spray"), Spray))
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Loc = nullptr;
+			if ((*Spray)->TryGetArrayField(TEXT("location"), Loc) && Loc->Num() == 3)
+			{
+				FallsAnchor = FVector((*Loc)[0]->AsNumber(), (*Loc)[1]->AsNumber(), (*Loc)[2]->AsNumber());
+			}
+			double Yaw = 0.0;
+			if ((*Spray)->TryGetNumberField(TEXT("yaw"), Yaw)) FallsYawDeg = float(Yaw);
+		}
+		const TSharedPtr<FJsonObject>* Curtain = nullptr;
+		double Width = 0.0;
+		if ((*Falls)->TryGetObjectField(TEXT("curtain"), Curtain) && (*Curtain)->TryGetNumberField(TEXT("width"), Width) && Width > 0.0)
+		{
+			FallsWidthCm = float(Width);
+		}
+		return;
+	}
+}
+
+int32 AIHVfxDirector::UpdateFalls(const FMoment& M, double Time)
+{
+	if (FallsFields.Num() != 3) return 0;
+	const ihv::Config& C = ihv::defaultConfig();
+	const double Dist = FVector::Dist(M.Camera, FallsAnchor);
+	ihv::FallsInput In;
+	// Fade out over the last 20% of each range (levels thin slots smoothly, no pop).
+	const double Near = 1.0 - FMath::SmoothStep(0.8 * double(FallsNearCm), double(FallsNearCm), Dist);
+	const double Far = 1.0 - FMath::SmoothStep(0.8 * double(FallsFarCm), double(FallsFarCm), Dist);
+	In.spray = M.FallsSpray * Near;
+	In.foam = M.FallsFoam * Near;
+	In.mist = M.FallsMist * Far;
+	In.rainbow = M.FallsRainbow;
+	In.flow = M.FallsFlow;
+	In.ice = M.FallsIce;
+	In.widthCm = FallsWidthCm;
+	In.quality = C.quality.scale[FMath::Clamp(Quality, 0, 3)];
+	// Wind into the Falls' frame: x along the lip, y downstream.
+	const FVector Out = FRotator(0.0, FallsYawDeg, 0.0).Vector();
+	const FVector Along = FVector(-Out.Y, Out.X, 0.0);
+	const double Rad = FMath::DegreesToRadians(M.WindDirDeg);
+	const FVector Wind = FVector(FMath::Cos(Rad), FMath::Sin(Rad), 0.0) * M.Wind;
+	In.windX = FVector::DotProduct(Wind, Along);
+	In.windY = FVector::DotProduct(Wind, Out);
+	const ihv::FallsLevels Lv = ihv::evaluateFalls(C, In);
+	const ihv::Rgb Pale = ihv::hexToRgb(C.falls.colour.c_str());
+	const FLinearColor Tint = M.MistColor;
+
+	int32 Count = 0;
+	std::vector<ihv::Puff> Puffs;
+	for (int32 Part = 0; Part < 3; ++Part)
+	{
+		UInstancedStaticMeshComponent* Ism = FallsFields[Part];
+		if (!Ism) continue;
+		TArray<FTransform> Xf;
+		TArray<FLinearColor> Col;
+		TArray<float> Emi;
+		if (Ism->IsVisible() && Lv.part[Part] > 0.0)
+		{
+			ihv::fallsPuffs(C, In, Lv, ihv::FallsPart(Part), Time, Puffs);
+			for (const ihv::Puff& P : Puffs)
+			{
+				const FVector At = FallsAnchor + Along * P.x + Out * P.y + FVector(0.0, 0.0, P.z);
+				// Spray and mist face the camera; foam lies flat on the pool.
+				const FRotator Face = Part == int32(ihv::FallsPart::Foam)
+					? FRotator(0.0, FallsYawDeg + FMath::Fmod(FMath::Abs(P.x) * 1.7, 360.0), 0.0) // stable per patch
+					: FRotator(-90.0, (M.Camera - At).Rotation().Yaw, 0.0);
+				Xf.Add(FTransform(Face, At, FVector(P.scale)));
+				FLinearColor L = Part == int32(ihv::FallsPart::Mist) ? Tint : ToLinear(Pale, 1.0);
+				L.A = float(P.alpha);
+				Col.Add(L);
+				Emi.Add(0.f);
+			}
+		}
+		WriteInstances(Ism, Xf, Col, Emi);
+		Count += Xf.Num();
+	}
+	return Count;
 }
 
 void AIHVfxDirector::WriteInstances(UInstancedStaticMeshComponent* Ism, const TArray<FTransform>& Xf, const TArray<FLinearColor>& Colour, const TArray<float>& Emissive)

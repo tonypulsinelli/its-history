@@ -435,6 +435,64 @@ static void testRobustAndSmooth() {
   CHECK(maxStep < 0.02);
 }
 
+static void testFalls() {
+  const Config& c = defaultConfig();
+  FallsInput in;
+  in.spray = 1.0; in.mist = 1.0; in.foam = 1.0; in.rainbow = 1.0;
+  FallsLevels lv = evaluateFalls(c, in);
+  CHECK(lv.part[0] == 1.0 && lv.rainbowAlpha > 0.0);
+  std::vector<Puff> a, b;
+  for (int part = 0; part < 3; ++part) {
+    fallsPuffs(c, in, lv, FallsPart(part), 12.5, a);
+    fallsPuffs(c, in, lv, FallsPart(part), 12.5, b);
+    CHECK(!a.empty() && a.size() == b.size()); // stateless
+    CHECK(int(a.size()) <= c.falls.maxPuffs[part]);
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i) CHECK(a[i].x == b[i].x && a[i].z == b[i].z);
+    for (const Puff& p : a) {
+      CHECK(p.z >= 0.0 && p.alpha >= 0.0 && p.alpha <= 1.0);
+      CHECK(std::fabs(p.x) <= in.widthCm * 0.5 + c.falls.windCarryCmPerSec * c.falls.lifeSec[part] * 1.3);
+    }
+  }
+  // Frozen falls and dry falls throw nothing; the rainbow needs mist.
+  FallsInput ice = in; ice.ice = 1.0;
+  FallsLevels li = evaluateFalls(c, ice);
+  fallsPuffs(c, ice, li, FallsPart::Spray, 3.0, a);
+  CHECK(a.empty() && li.rainbowAlpha == 0.0);
+  FallsInput dry = in; dry.flow = 0.0;
+  CHECK(evaluateFalls(c, dry).part[1] == 0.0);
+  // Quality thins slots; a lower level is a subset (no puff moves).
+  FallsInput low = in; low.quality = 0.2;
+  fallsPuffs(c, low, lv, FallsPart::Mist, 4.0, a);
+  fallsPuffs(c, in, lv, FallsPart::Mist, 4.0, b);
+  CHECK(a.size() < b.size());
+  // Smooth in time: every visible puff has a near neighbour one frame later
+  // (nothing pops away or teleports while it can be seen).
+  FallsLevels half = lv; half.part[0] = 0.5;
+  int pops = 0;
+  for (int part = 0; part < 3; ++part) {
+    for (int f = 0; f < 300; ++f) {
+      fallsPuffs(c, in, half, FallsPart(part), f / 60.0, a);
+      fallsPuffs(c, in, half, FallsPart(part), (f + 1) / 60.0, b);
+      for (const Puff& p : a) {
+        if (p.alpha < 0.03) continue;
+        double best = 1e30;
+        for (const Puff& q : b) {
+          const double d = std::fabs(p.x - q.x) + std::fabs(p.y - q.y) + std::fabs(p.z - q.z);
+          if (d < best) best = d;
+        }
+        if (best > 25.0) ++pops;
+      }
+    }
+  }
+  CHECK(pops == 0);
+  // Garbage in, nothing out (no NaN, no crash).
+  FallsInput bad = in; bad.spray = std::nan(""); bad.widthCm = -5.0; bad.quality = std::nan("");
+  FallsLevels lb = evaluateFalls(c, bad);
+  CHECK(lb.part[0] == 0.0);
+  fallsPuffs(c, bad, lv, FallsPart::Spray, 1e300, a);
+  for (const Puff& p : a) CHECK(p.x == p.x && p.z == p.z);
+}
+
 static void testRainLean() {
   const Config& c = defaultConfig();
   std::vector<Particle> still, windy;
@@ -468,6 +526,7 @@ int main(int argc, char** argv) {
     {"rain_lean", testRainLean},
     {"drift_and_breath", testDriftAndBreath},
     {"robust_and_smooth", testRobustAndSmooth},
+    {"falls", testFalls},
   };
   int ran = 0;
   for (const T& t : tests) {

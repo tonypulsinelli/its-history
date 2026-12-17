@@ -113,3 +113,13 @@ textures, VFX-04 time-skip binding to Cinematics, VFX-05 PC proof shots.
 `SourceArt/VFX/Preview/build.py` bakes the data into `dist/index.html`, a
 browser port of the same maths (counts match the C++ tool). Hosted copy:
 https://claude.ai/artifact/JznWRDhFrkJYbr1xGsnhR6
+
+## The Falls (VFX-08)
+
+Spray, mist and foam at the foot of the Falls, driven by Lighting's `FIHWaterState` (`Spray`, `Mist`, `MistColor`, `Foam`, `FallsFlow`, `FallsIce`). Frozen or dry falls throw nothing.
+
+- Lib: `ihv::evaluateFalls` (levels) and `ihv::fallsPuffs` (stateless slots on a clock, like smoke). The tuning is in `FallsDef`, and `Data/VFX/vfx.json` has it under `falls`.
+- UE: `AIHVfxDirector::UpdateFalls`. The anchor, yaw and width come from `Data/Town/landmarks.json` (`the_falls.anchors.spray`, `curtain.width`), with built-in defaults when that file isn't staged. Spray and foam draw within `FallsNearCm` (150 m) and mist within `FallsFarCm` (400 m).
+- `IHV_LGT_WATER` switches on automatically when Lighting's `GetWaterState()` lands. Until then, the director uses a steady default pour.
+- Console: `ih.vfx.Falls 0..1` overrides all three levels.
+- Not yet built: the rainbow quad. `FallsLevels::rainbowAlpha` is ready, but it still needs a material.
