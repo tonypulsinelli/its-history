@@ -41,6 +41,8 @@ public class ItsHistoryAudio : ModuleRules
 		});
 		// The time-skip cinematic's cues (UIHCinematicsSubsystem::OnSkipCue).
 		PrivateDependencyModuleNames.Add("ItsHistoryCinematics");
+		// Weather (AIHLightingAtmosphere's light state: rain, wind, snow, lightning).
+		PrivateDependencyModuleNames.Add("ItsHistoryLighting");
 	}
 
 	void WriteMissingLibWrappers(string LibDir)

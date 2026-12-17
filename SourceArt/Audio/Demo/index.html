@@ -203,6 +203,9 @@ footer{padding:28px 0 40px;color:var(--soft);font-size:14px}
  <h3>Vehicles</h3>
  <p class="lead">Mono, dry, spatialised in the game. Loops (engine idle and cruise, tyres, the freewheel, a rattle layer the game adds at gain = wear) play once round and a few seconds past the seam; another loop stops the last one. Drive loops sit at a steady cruise: the game sets pitch from speed.</p>
  <div class="ui-grid" id="vehGrid"></div>
+ <h3>Weather</h3>
+ <p class="lead">Stereo, dry, laid over the whole town (not spatialised). Rain light and heavy, wind, drips after rain and snowfall are seamless loops that play once round and a few seconds past the seam, and can be layered (rain over wind). Thunder near cracks overhead and rolls; thunder far only rumbles.</p>
+ <div class="ui-grid" id="wxGrid"></div>
 </div></section>
 
 <footer class="wrap">
@@ -817,6 +820,184 @@ Object.assign(GAME,{
  VEH_Horn_Bus:[1.4,(t,d)=>vPlay(vHorn(VHORNS.Bus),t,d)],
 });
 
+// ---------- weather: rain, wind, drips, snow, thunder (stereo, dry; 2D beds the game lays over the town) ----------
+// Built sample by sample like the vehicles (same filters and curves), in two channels. Loops are exactly
+// periodic: noise is filtered circularly, every drop, drip and gust wraps round the end, and the small
+// outdoor reverb runs over the loop twice. Rain is thousands of single drops, each one a tiny impact on
+// its surface (a tick on paving, a soft tap on leaves, a knock on a roof, a bubble in a puddle), over
+// filtered noise beds for the rain too far away to pick out.
+const WD=new Float64Array(16384); // scratch for one drop
+const wr=v=>Array.isArray(v)?v[0]+(v[1]-v[0])*rnd():v;
+const wpan=p=>[Math.cos((p+1)*Math.PI/4),Math.sin((p+1)*Math.PI/4)]; // -1 left .. 1 right, equal power
+// time-varying state-variable filter (lp|bp|hp); fc a number or a per-sample array. circ as vf.
+function wsvf(x,type,fc,q,circ=true){const sr=ctx.sampleRate,n=x.length,y=new Float64Array(n),k=1/q,arr=typeof fc!='number';let s1=0,s2=0,f0=-1,a1=0,a2=0,a3=0;
+ for(let p=circ?0:1;p<2;p++)for(let i=0;i<n;i++){const f=arr?fc[i]:fc;if(f!==f0){const g=Math.tan(Math.PI*Math.min(Math.max(f,5),sr*.45)/sr);a1=1/(1+g*(g+k));a2=g*a1;a3=g*a2;f0=f}
+  const v3=x[i]-s2,v1=a1*s1+a2*v3,v2=s2+a2*s1+a3*v3;s1=2*v1-s1;s2=2*v2-s2;y[i]=type=='lp'?v2:type=='bp'?k*v1:x[i]-k*v1-v2}
+ return y}
+// pink noise (Kellet), circular
+function wpink(n){const w=vwhite(n),y=new Float64Array(n);let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+ for(let p=0;p<2;p++)for(let i=0;i<n;i++){const x=w[i];b0=.99886*b0+x*.0555179;b1=.99332*b1+x*.0750759;b2=.969*b2+x*.153852;b3=.8665*b3+x*.3104856;b4=.55*b4+x*.5329522;b5=-.7616*b5-x*.016898;y[i]=b0+b1+b2+b3+b4+b5+b6+x*.5362;b6=x*.115926}
+ return y}
+// stereo noise: two channels sharing corr of a common part (spaced-pair feel), each run through f(x)
+function wst(n,f,corr=.3,pink=true){const g=()=>pink?wpink(n):vwhite(n),M=g(),A=g(),B=g(),s=Math.sqrt(1-corr*corr),L=new Float64Array(n),R=new Float64Array(n);
+ for(let i=0;i<n;i++){L[i]=corr*M[i]+s*A[i];R[i]=corr*M[i]+s*B[i]}return[f(L),f(R)]}
+const wrms2=([L,R])=>Math.sqrt((vrms(L)**2+vrms(R)**2)/2);
+// stereo layers [[L,R], dB], each scaled to unit RMS first (as vmix)
+function wmix(n,layers){const L=new Float64Array(n),R=new Float64Array(n);layers.forEach(([x,dB])=>{if(!x||dB==null)return;const g=Math.pow(10,dB/20)/wrms2(x);
+ for(let i=0;i<n;i++){L[i]+=x[0][i]*g;R[i]+=x[1][i]*g}});return[L,R]}
+const wam=([L,R],c,d,cR)=>{for(let i=0;i<L.length;i++){L[i]*=Math.max(0,1+d*c[i]);R[i]*=Math.max(0,1+d*(cR||c)[i])}return[L,R]};
+// small outdoor space (street walls, eaves): Schroeder-Freeverb, room = comb feedback, damp = HF loss; circ as vf
+function wverb([L,R],room,damp,wet,circ=true){const n=L.length,sc=ctx.sampleRate/44100,CB=[1116,1188,1277,1356,1422,1491,1557,1617],AP=[556,441,341,225];
+ const run=(x,sp)=>{const y=new Float64Array(n),cb=CB.map(d=>new Float64Array(Math.round((d+sp)*sc))),ci=CB.map(()=>0),cf=CB.map(()=>0),ab=AP.map(d=>new Float64Array(Math.round((d+sp)*sc))),ai=AP.map(()=>0);
+  for(let p=circ?0:1;p<2;p++)for(let i=0;i<n;i++){const xi=x[i]*.015;let s=0;
+   for(let c=0;c<8;c++){const b=cb[c],o=b[ci[c]];cf[c]=o*(1-damp)+cf[c]*damp;b[ci[c]]=xi+cf[c]*room;if(++ci[c]>=b.length)ci[c]=0;s+=o}
+   for(let a=0;a<4;a++){const b=ab[a],bo=b[ai[a]];b[ai[a]]=s+bo*.5;if(++ai[a]>=b.length)ai[a]=0;s=bo-s}y[i]=s}
+  return y};
+ const yl=run(L,0),yr=run(R,23),o=[new Float64Array(n),new Float64Array(n)];for(let i=0;i<n;i++){o[0][i]=L[i]+wet*yl[i];o[1][i]=R[i]+wet*yr[i]}return o}
+// one drop into WD, returns its length. s: surface. Impact: a noise burst (decay tn) through the surface's
+// resonance (f, q) plus some raw click (mix); a puddle or wet hollow adds a Minnaert bubble whose pitch rises.
+function wdrop(s,big){const sr=ctx.sampleRate,tn=wr(s.tn)*(big?1.6:1),f=wr(s.f)*(big?.8:1),[b0,b1,b2,a1,a2]=vcoef('bp',f,wr(s.q),sr);
+ let m=Math.min(WD.length,Math.round(sr*tn*8)+2),x1=0,x2=0,y1=0,y2=0,lp=0;const lc=s.lp?Math.exp(-VTAU*s.lp/sr):0,body=s.body?vcoef('bp',wr(s.body[0]),s.body[1],sr):null;let u1=0,u2=0,v1=0,v2=0;
+ for(let j=0;j<m;j++){let e=(rnd()*2-1)*Math.exp(-j/(tn*sr));lp=e+(lp-e)*lc;e=s.lp?lp:e;const y=b0*e+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=e;y2=y1;y1=y;let o=y*(s.res??1)+e*(s.mix??0);
+  if(body){const[c0,c1,c2,d1,d2]=body,z=c0*e+c1*u1+c2*u2-d1*v1-d2*v2;u2=u1;u1=e;v2=v1;v1=z;o+=z*s.body[2]}WD[j]=o}
+ if(s.bub&&rnd()<s.bub[0]){const bf=wr(s.bub[1])*(big?.75:1),bt=wr(s.bub[2]),rise=wr(s.bub[3]),d0=Math.round(sr*wr([.0005,.003])),bm=Math.min(WD.length-d0,Math.round(sr*bt*7)),ba=s.bub[4]*(.5+.5*rnd());let ph=rnd();
+  for(let j=m;j<d0+bm;j++)WD[j]=0;
+  for(let j=0;j<bm;j++){const t=j/sr;ph+=bf*(1+rise*t/bt)/sr;WD[d0+j]+=ba*Math.sin(VTAU*ph)*Math.exp(-t/bt)*Math.min(1,t/.0004)}m=Math.max(m,d0+bm)}
+ return m}
+// add WD[0..m) at sample i0 (wrapping round a loop, or clipped for a one-shot), panned, with a tiny interaural delay
+function wput(L,R,i0,m,pan,a,wrap=true){const n=L.length,[gl,gr]=wpan(pan),dl=Math.round(Math.max(0,pan)*ctx.sampleRate*.0003),dr=Math.round(Math.max(0,-pan)*ctx.sampleRate*.0003);
+ for(let j=0;j<m;j++){const v=WD[j]*a;let kl=i0+j+dl,kr=i0+j+dr;if(wrap){kl%=n;kr%=n}if(kl<n)L[kl]+=v*gl;if(kr<n)R[kr]+=v*gr}}
+// a surface rained on at rate drops/s, density following dens (periodic curve), drops pan in s.pan
+// amplitudes skew small (most drops are tiny, a few are big and close)
+function wrainOn(L,R,len,s,dens,dd){const sr=ctx.sampleRate,n=L.length,rm=s.rate*(1+dd);let t=rnd()/rm;
+ while(t<len){const i0=Math.floor(t*sr);if(rnd()<(1+dd*dens[i0])/(1+dd)){const u=rnd(),big=u>.97,m=wdrop(s,big),a=s.amp*(.06+.94*u*u*u)*(big?1.5:1);wput(L,R,i0,m,wr(s.pan),a)}
+  t+=-Math.log(1-rnd()*.999999)/rm}}
+// rain surfaces
+const WS={
+ pave:{tn:[.0003,.0009],f:[2600,6500],q:[.8,1.6],mix:.35,lp:9000,bub:[.12,[1800,3600],[.004,.012],[.3,.8],.5],pan:[-1,1],amp:1},
+ puddle:{tn:[.0002,.0005],f:[3000,6000],q:1,mix:.2,res:.4,bub:[.85,[900,2600],[.008,.03],[.4,1.2],1.2],pan:[-1,1],amp:1},
+ leaf:{tn:[.0015,.005],f:[1400,3800],q:[1.8,3.5],mix:.15,lp:7000,body:[[260,600],5,.35],pan:[-1,1],amp:1},
+ tile:{tn:[.0006,.0018],f:[900,2200],q:[1.5,3],mix:.25,lp:5000,body:[[180,320],6,.4],pan:[-1,1],amp:1},
+ splash:{tn:[.006,.02],f:[1800,5000],q:[.6,1],mix:.5,lp:7000,bub:[.5,[700,1600],[.01,.03],[.3,.8],.4],pan:[-1,1],amp:1},
+};
+const ws=(name,o)=>Object.assign({},WS[name],o);
+// a gutter or downpipe: a stream of small bubbles round a slowly wandering pitch, plus the water's hiss
+function wGutter(n,len,o){const sr=ctx.sampleRate,L=new Float64Array(n),R=new Float64Array(n),wan=vcurve(n,Math.round(len*1.5)),fl=vcurve(n,Math.round(len*6));
+ const s={tn:.0002,f:3000,q:1,mix:0,res:0,bub:[1,null,o.bt,o.rise,1]};let t=rnd()/o.rate;
+ while(t<len){const i0=Math.floor(t*sr),c=1+.25*wan[i0];if(rnd()<.6+.4*fl[i0]){s.bub[1]=[o.f[0]*c,o.f[1]*c];const m=wdrop(s,rnd()<.05),u=rnd();wput(L,R,i0,m,o.pan+wr([-o.w,o.w]),.25+.75*u*u)}
+  t+=-Math.log(1-rnd()*.999999)/o.rate}
+ const hiss=wam(wst(n,x=>vf(vf(x,'bp',o.hf,1.2),'lp',o.hf*2.5,.7),.6,false),fl,.35);
+ const [hl,hr]=wpan(o.pan);for(let i=0;i<n;i++){hiss[0][i]*=hl*1.4;hiss[1][i]*=hr*1.4}
+ return wmix(n,[[[L,R],0],[hiss,o.hiss]])}
+function wRain(len,o){const sr=ctx.sampleRate,n=Math.round(sr*len),dens=vcurve(n,Math.round(len*.5)),dR=vcurve(n,Math.round(len*.5));
+ const near=[new Float64Array(n),new Float64Array(n)],far=[new Float64Array(n),new Float64Array(n)];
+ o.near.forEach(s=>wrainOn(near[0],near[1],len,s,dens,o.sway));
+ o.far.forEach(s=>wrainOn(far[0],far[1],len,s,dens,o.sway));
+ const farF=[vf(vf(far[0],'lp',o.farLp,.7),'hp',150,.7),vf(vf(far[1],'lp',o.farLp,.7),'hp',150,.7)];
+ // beds: the mass of rain too far off to pick out, and its fine sizzle close by
+ const body=wam(wst(n,x=>vf(vf(vf(x,'hp',o.bodyHp,.7),'lp',o.bodyLp,.7),'lp',o.bodyLp*1.3,.7),.35),dens,o.sway*.8,dR);
+ const fizz=wam(wst(n,x=>vf(vf(x,'hp',5200,.7),'lp',12000,.7),.1,false),dens,o.sway,dR);
+ const low=o.low!=null?wam(wst(n,x=>vf(vf(x,'lp',220,.7),'hp',45,.7),.7),dens,o.sway*.6):null;
+ const layers=[[near,0],[farF,o.farDb],[body,o.bodyDb],[fizz,o.fizzDb],[low,o.low]];
+ (o.gutters||[]).forEach(g=>layers.push([wGutter(n,len,g),g.dB]));
+ (o.extra||[]).forEach(f=>layers.push(f(n,len)));
+ return wverb(wmix(n,layers),o.room,.45,o.wet)}
+// wind: noise through band-passes that open and rise with each gust; a low buffet; leaves; a faint whistle
+// (narrow, gliding) when a gust is strong enough to sing round a chimney or a wire
+function wWind(n,len,o){const sr=ctx.sampleRate,c0=vcurve(n,Math.max(2,Math.round(len*o.gk))),c1=vcurve(n,Math.max(2,Math.round(len*o.gk*4))),sL=vcurve(n,Math.round(len*1.5)),sR=vcurve(n,Math.round(len*1.5));
+ const G=new Float64Array(n),GL=new Float64Array(n),GR=new Float64Array(n);for(let i=0;i<n;i++){const g=clamp(.45+.5*c0[i]+.12*c1[i]);G[i]=g*g*(3-2*g);GL[i]=clamp(G[i]*(1+.12*sL[i]));GR[i]=clamp(G[i]*(1+.12*sR[i]))}
+ const pn=[wpink(n),wpink(n)],wn=[vwhite(n),vwhite(n)];
+ const band=[0,1].map(c=>{const g=c?GR:GL,fc=new Float64Array(n),y0=wsvf(pn[c],'bp',(()=>{for(let i=0;i<n;i++)fc[i]=o.f0*(1+o.fs*g[i]);return fc})(),o.q);for(let i=0;i<n;i++)y0[i]*=o.base+g[i]*g[i];return y0});
+ const air=[0,1].map(c=>{const g=c?GR:GL,y=vf(vf(wn[c],'hp',1800,.7),'lp',o.airLp||6000,.7);for(let i=0;i<n;i++)y[i]*=.15+g[i]*g[i]*g[i];return y});
+ const buff=[0,1].map(c=>{const g=c?GR:GL,y=vf(vf(pn[1-c],'lp',90,.7),'lp',120,.7);for(let i=0;i<n;i++)y[i]*=.3+g[i];return y});
+ const L=[[band,0],[air,o.air],[buff,o.buff]];
+ if(o.rustle!=null){const gr=vcurve(n,Math.round(len*25)),y=[0,1].map(c=>{const g=c?GR:GL,x=vf(vf(vwhite(n),'hp',2600,.7),'lp',8000,.7);for(let i=0;i<n;i++){const r=clamp(g[i]*1.3-.35);x[i]*=r*r*(.4+.6*Math.abs(gr[i]))}return x});L.push([y,o.rustle])}
+ (o.wh||[]).forEach(([f,thr,pan,dB])=>{const cw=vcurve(n,Math.round(len*2)),fc=new Float64Array(n),x=vwhite(n);for(let i=0;i<n;i++)fc[i]=f*(1+.18*(G[i]-.5)+.015*cw[i]);
+  const y=wsvf(x,'bp',fc,70);for(let i=0;i<n;i++){const e=clamp((G[i]-thr)/(1-thr));y[i]*=e*e}const[gl,gr]=wpan(pan),yl=new Float64Array(n),yr=new Float64Array(n);for(let i=0;i<n;i++){yl[i]=y[i]*gl;yr[i]=y[i]*gr}L.push([[yl,yr],dB])});
+ return wmix(n,L)}
+// drips after rain: each eave or sill drips on its own spot at a roughly steady rate (the gaps fit the loop exactly)
+function wDrips(len,o){const sr=ctx.sampleRate,n=Math.round(sr*len),D=[new Float64Array(n),new Float64Array(n)];
+ o.src.forEach(d=>{const N=Math.max(1,Math.round(len/wr(d.per))),off=rnd()*len/N,s=Object.assign({},WS[d.on]),fc=wr(d.f);
+  if(d.on=='puddle')s.bub=[1,[fc*.95,fc*1.05],d.bt||[.015,.04],[.5,1.1],1.4];if(d.on=='tin'){s.tn=.0004;s.f=[fc*.98,fc*1.02];s.q=25;s.res=1;s.mix=.1;s.body=[[fc*1.47,fc*1.5],18,.5]}
+  for(let k=0;k<N;k++){const t=(off+(k+d.jit*(rnd()-.5))*len/N+len)%len,i0=Math.floor(t*sr),m=wdrop(s,false);wput(D[0],D[1],i0,m,d.pan+wr([-.04,.04]),d.a*(.7+.3*rnd()));
+   if(rnd()<(d.dbl||0)){const i1=(i0+Math.round(sr*wr([.05,.2])))%n,m2=wdrop(s,false);wput(D[0],D[1],i1,m2,d.pan,d.a*.35)}}});
+ // a breeze shakes a tree: a short shower of drops on leaves and paving
+ (o.shakes||[]).forEach(([t0,pan])=>{for(let k=0;k<26;k++){const t=t0+Math.abs(rnd()+rnd()-1)*1.2,i0=Math.floor(((t%len)+len)%len*sr),sf=rnd()<.6?WS.leaf:WS.pave,m=wdrop(sf,false),u=rnd();wput(D[0],D[1],i0,m,pan+wr([-.25,.25]),.15+.5*u*u)}});
+ const hush=wst(n,x=>vf(vf(vf(x,'hp',90,.7),'lp',1400,.7),'lp',1800,.7),.4);
+ const far=wst(n,x=>vf(vf(x,'hp',1500,.7),'lp',4500,.7),.2,false);
+ const gut=wGutter(n,len,o.gutter),gF=[vf(gut[0],'lp',2400,.7),vf(gut[1],'lp',2400,.7)];
+ return wverb(wmix(n,[[D,0],[hush,o.hush],[far,o.far],[gF,o.gutter.dB]]),.8,.35,o.wet)}
+// snowfall: hardly anything. A dull hush, the wind muffled to a breath, the faint tick of flakes on a coat,
+// and once in the loop a soft slump of snow off a branch.
+function wSnow(len){const sr=ctx.sampleRate,n=Math.round(sr*len),hush=wst(n,x=>vf(vf(vf(x,'hp',35,.7),'lp',320,.7),'lp',420,.7),.5);
+ const wind=wWind(n,len,{gk:.35,f0:180,fs:1.2,q:.9,base:.25,air:-26,airLp:2500,buff:-8});const wl=[vf(wind[0],'lp',900,.7),vf(wind[1],'lp',900,.7)];
+ const fl=[new Float64Array(n),new Float64Array(n)],s={tn:[.0003,.0008],f:[5000,9000],q:1,mix:.3,lp:11000,pan:[-1,1],amp:1};let t=rnd()/9;
+ while(t<len){const m=wdrop(s,false),u=rnd();wput(fl[0],fl[1],Math.floor(t*sr),m,wr(s.pan),.2+.8*u*u);t+=-Math.log(1-rnd()*.999999)/9}
+ const sl=[new Float64Array(n),new Float64Array(n)],t0=len*.58,[gl,gr]=wpan(.45),sx=vf(vf(vwhite(n),'lp',260,.7),'lp',380,.7);
+ for(let i=0;i<n;i++){const tt=(i/sr-t0+len)%len,e=tt<.03?tt/.03:tt<.6?Math.exp(-(tt-.03)/.18):0;sl[0][i]=sx[i]*e*gl;sl[1][i]=sx[i]*e*gr}
+ for(let k=0;k<14;k++){const tt=t0+.05+rnd()*.9,m=wdrop(WS.leaf,false);wput(sl[0],sl[1],Math.floor(tt*sr)%n,m,.45+wr([-.15,.15]),.012*(.3+rnd()))}
+ return wverb(wmix(n,[[hush,0],[wl,-3],[fl,-30],[sl,-14]]),.7,.7,.15)}
+// thunder. The bolt is a long crooked channel: each stretch of it sends its own pressure pulse (an N-wave),
+// the nearest arriving first, the far ones later, longer and duller, so the rumble rolls in swells. Near:
+// the channel overhead tears (a dense run of sharp pulses), a heavy boom, then the houses throw the crack back.
+// Far: only the low end survives the miles; it grows out of nothing and rolls.
+function wNwave(x,i0,w,a){for(let j=0;j<w&&i0+j<x.length;j++)x[i0+j]+=a*(1-2*j/w)}
+function wThunder(o){const sr=ctx.sampleRate,len=o.len,n=Math.round(sr*len),T=i=>i/sr;
+ // swells: rolling stretches of the channel, each at its own place across the sky
+ const sw=[];let ts=o.first;for(let k=0;k<o.swells;k++){sw.push({t:ts,a:(k?.35+.65*rnd():1)*Math.exp(-ts/o.decay),w:wr(o.sw),p:wr(o.pan)});ts+=wr(o.gap)}
+ const EL=new Float64Array(n),ER=new Float64Array(n);for(let i=0;i<n;i++){const t=T(i);let l=0,r=0;sw.forEach(s=>{const d=t-s.t;if(d<-s.w)return;const e=d<0?Math.pow(1+d/s.w,2):Math.exp(-d/(s.w*1.8));const[gl,gr]=wpan(s.p);l+=s.a*e*gl;r+=s.a*e*gr});
+  const f=(t>len-.6?Math.max(0,(len-t)/.6):1)*(o.near?clamp((t-.02)/.04):1);EL[i]=l*f;ER[i]=r*f} // near: nothing before the crack
+ // rumble: N-waves arriving at a rate that follows the swells, widening (duller) with distance and time
+ const rumble=[EL,ER].map(E=>{const x=new Float64Array(n);let mx=0;for(let i=0;i<n;i++)mx=Math.max(mx,E[i]);let t=0;
+  while(t<len){const i0=Math.floor(t*sr),e=E[i0]/mx;if(rnd()<e){const w=Math.round(sr*(o.w0+o.w1*t)*(.5+rnd())),u=rnd();wNwave(x,i0,w,e*(.2+.8*u*u)*(rnd()<.5?1:-1))}t+=-Math.log(1-rnd()*.999999)/o.rate}
+  const fc=new Float64Array(n);for(let i=0;i<n;i++)fc[i]=o.lpEnd+(o.lpStart-o.lpEnd)*Math.exp(-T(i)/o.lpT);
+  return vf(wsvf(wsvf(x,'lp',fc,.6,false),'lp',fc,.6,false),'hp',30,.7,false)});
+ const sub=[EL,ER].map(E=>{const y=vf(vf(vwhite(n),'lp',55,.7,false),'lp',70,.7,false);for(let i=0;i<n;i++)y[i]*=E[i];return y});
+ const L=[[rumble,0],[sub,o.sub]];
+ if(o.near){const c=new Float64Array(n),bm=new Float64Array(n),t0=.02,i0=Math.round(t0*sr);
+  // the tear: a first snap, then a crackling run of sharp pulses dying away over ~0.3 s
+  wNwave(c,i0,Math.round(sr*.0012),1);let t=.0015;while(t<o.tear){const e=Math.exp(-t/(o.tear*.3)),u=rnd();if(rnd()<.35+.65*e)wNwave(c,i0+Math.round(t*sr),Math.max(2,Math.round(sr*wr([.00008,.0006]))),e*(.15+.85*u*u)*(rnd()<.5?1:-1));t+=-Math.log(1-rnd()*.999999)/(4000*e+300)}
+  // the boom: a few long, heavy pulses right behind it
+  for(let k=0;k<5;k++)wNwave(bm,i0+Math.round(sr*(.004+k*wr([.012,.03]))),Math.round(sr*wr([.008,.03])),(k?.65:1)*Math.pow(.7,k)*(rnd()<.3?-1:1));
+  const crack=vf(vf(c,'hp',180,.7,false),'lp',11000,.7,false),boom=vf(vf(bm,'lp',260,.7,false),'hp',25,.7,false);
+  const hit=[new Float64Array(n),new Float64Array(n)],[cl,cr]=wpan(o.cp),bG=Math.pow(10,o.boom/20)*vrms(crack)/vrms(boom);
+  for(let i=0;i<n;i++){const v=crack[i]+bG*boom[i];hit[0][i]=v*cl;hit[1][i]=v*cr}
+  // the crack thrown back by the houses and the hill: later, duller, from elsewhere
+  o.echo.forEach(([d,g,p,lp])=>{const k=Math.round(d*sr),[el,er]=wpan(p),ex=vf(vf(c.map((v,i)=>v+bG*bm[i]*.5),'lp',lp,.7,false),'hp',150,.7,false);
+   for(let i=0;i+k<n;i++){hit[0][i+k]+=ex[i]*g*el;hit[1][i+k]+=ex[i]*g*er}});
+  L.push([hit,o.crack])}
+ return wverb(wmix(n,L),o.room,.5,o.wet,false)}
+// play a stereo weather buffer at t into d (as vPlay: loops repeat a few seconds past the seam in the page)
+function wPlay([L,R],t,d,loopLen){const n=L.length,b=ctx.createBuffer(2,n,ctx.sampleRate),cl=b.getChannelData(0),cr=b.getChannelData(1);let pk=1e-9;
+ for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(L[i]),Math.abs(R[i]));const g=loopLen?Math.min(.08/wrms2([L,R]),.6/pk):.5/pk;for(let i=0;i<n;i++){cl[i]=L[i]*g;cr[i]=R[i]*g}
+ const s=ctx.createBufferSource();s.buffer=b;s.connect(d);
+ if(loopLen&&!(ctx instanceof OfflineAudioContext)){s.loop=true;s.start(t);s.stop(t+loopLen+4)}else s.start(t);return s}
+const WLOOP=(len,make)=>[len,(t,d)=>wPlay(make(len),t,d,len)];
+Object.assign(GAME,{
+ // drizzle on a quiet street: fine ticks on paving, the odd tap on a hedge and plink in a puddle, a gutter trickling
+ WX_Rain_Light:WLOOP(16,l=>wRain(l,{sway:.25,near:[ws('pave',{rate:55,amp:.55}),ws('leaf',{rate:14,amp:.5,pan:[-1,-.2]}),ws('puddle',{rate:3,amp:.45,pan:[-.3,.8]})],
+  far:[ws('pave',{rate:160,amp:.4}),ws('tile',{rate:40,amp:.5})],farLp:3200,farDb:-4,bodyHp:250,bodyLp:2600,bodyDb:-3,fizzDb:-16,
+  gutters:[{rate:45,f:[1100,2600],bt:[.003,.01],rise:[.3,.9],pan:.62,w:.05,hf:1500,hiss:-10,dB:-9}],room:.78,wet:.9})),
+ // downpour: a roof drumming overhead, paving and leaves hammered, puddles boiling, a downpipe gurgling, an overflowing gutter splashing
+ WX_Rain_Heavy:WLOOP(16,l=>wRain(l,{sway:.18,near:[ws('pave',{rate:700,amp:.7}),ws('leaf',{rate:220,amp:.6,pan:[-1,0]}),ws('puddle',{rate:90,amp:.5}),ws('splash',{rate:14,amp:.7}),ws('tile',{rate:260,amp:.65,pan:[-.6,.6]})],
+  far:[ws('pave',{rate:1400,amp:.5}),ws('tile',{rate:500,amp:.5})],farLp:2600,farDb:-2,bodyHp:150,bodyLp:3800,bodyDb:-1,fizzDb:-9,low:-8,
+  gutters:[{rate:70,f:[220,700],bt:[.01,.035],rise:[.2,.6],pan:-.65,w:.06,hf:600,hiss:-6,dB:-6},{rate:260,f:[1200,3200],bt:[.002,.008],rise:[.3,.8],pan:.5,w:.12,hf:2600,hiss:-3,dB:-8}],
+  extra:[(n,len)=>{const x=[new Float64Array(n),new Float64Array(n)];wrainOn(x[0],x[1],len,ws('splash',{rate:40,amp:1,pan:[.4,.6]}),vcurve(n,4),.3);return[x,-7]}],room:.8,wet:1.1})),
+ // open air on a gusty day: no rain, gusts that rise and fall, leaves stirring, a thin whistle at the strongest
+ WX_Wind:WLOOP(16,l=>{const n=Math.round(ctx.sampleRate*l);return wverb(wWind(n,l,{gk:.45,f0:320,fs:2.2,q:1.4,base:.12,air:-9,buff:-4,rustle:-14,wh:[[1180,.62,-.5,-21],[1730,.72,.4,-25]]}),.7,.6,.25)}),
+ // after the rain: drips from the eaves on puddle, sill, a tin bucket and paving, a gutter still running down the street, a wet hush
+ WX_Drips:WLOOP(18,l=>wDrips(l,{src:[{on:'puddle',per:[1.1,1.5],jit:.35,f:[1100,1500],pan:-.45,a:.9,dbl:.12},{on:'puddle',per:[2.2,2.8],jit:.3,f:[1700,2200],pan:.3,a:.6,bt:[.01,.025]},
+  {on:'tin',per:[2.8,3.6],jit:.4,f:[2400,2900],pan:.7,a:.35},{on:'pave',per:[.8,1],jit:.5,f:0,pan:-.15,a:.45,dbl:.2},{on:'puddle',per:[4,5],jit:.3,f:[700,900],pan:-.8,a:.5,bt:[.03,.05]},{on:'leaf',per:[1.6,2],jit:.6,f:0,pan:.15,a:.25}],
+  shakes:[[6.5,-.35]],gutter:{rate:30,f:[700,1800],bt:[.004,.014],rise:[.3,.8],pan:-.75,w:.06,hf:1100,hiss:-8,dB:-15},hush:-12,far:-30,wet:1.2})),
+ WX_Snow:WLOOP(18,wSnow),
+ WX_Thunder_Near_01:[7,(t,d)=>wPlay(wThunder({near:true,len:6.5,first:.1,swells:7,decay:2.6,sw:[.2,.55],gap:[.45,.95],pan:[-.7,.7],rate:900,w0:.003,w1:.005,lpStart:2400,lpEnd:180,lpT:1.2,sub:-6,
+  tear:.32,cp:-.25,boom:-2,crack:-9,echo:[[.14,.45,.6,3500],[.31,.3,-.6,2600],[.55,.22,.3,1800],[1.1,.14,-.2,1100]],room:.84,wet:.6}),t,d)],
+ WX_Thunder_Near_02:[7,(t,d)=>wPlay(wThunder({near:true,len:6,first:.07,swells:6,decay:2.2,sw:[.15,.5],gap:[.4,.9],pan:[-.6,.8],rate:1100,w0:.0025,w1:.005,lpStart:3000,lpEnd:200,lpT:1,sub:-7,
+  tear:.22,cp:.3,boom:0,crack:-7,echo:[[.09,.5,-.5,4000],[.22,.35,.6,2800],[.48,.2,-.2,1600],[.9,.12,.4,1000]],room:.82,wet:.5}),t,d)],
+ WX_Thunder_Far_01:[9,(t,d)=>wPlay(wThunder({len:8.5,first:.7,swells:7,decay:4,sw:[.35,.9],gap:[.5,1.1],pan:[-.8,.3],rate:500,w0:.005,w1:.002,lpStart:800,lpEnd:190,lpT:3,sub:-11,room:.86,wet:.7}),t,d)],
+ WX_Thunder_Far_02:[9,(t,d)=>wPlay(wThunder({len:7.5,first:.5,swells:6,decay:3.2,sw:[.3,.8],gap:[.45,1],pan:[-.2,.8],rate:600,w0:.0045,w1:.002,lpStart:900,lpEnd:200,lpT:2.5,sub:-12,room:.85,wet:.6}),t,d)],
+});
+
 // ---------- offline renderer used by SourceArt/Audio/Tools/render.mjs ----------
 function wav16(chs,sr){const n=chs[0].length,c=chs.length,buf=new ArrayBuffer(44+n*c*2),v=new DataView(buf);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
  w(0,'RIFF');v.setUint32(4,36+n*c*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,c,true);v.setUint32(24,sr,true);v.setUint32(28,sr*c*2,true);v.setUint16(32,c*2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*c*2,true);
@@ -824,11 +1005,12 @@ function wav16(chs,sr){const n=chs[0].length,c=chs.length,buf=new ArrayBuffer(44
  let bin='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(bin)}
 function stats(chs){let pk=0,ss=0,n=0;chs.forEach(c=>{for(const x of c){const a=Math.abs(x);if(a>pk)pk=a;ss+=x*x;n++}});return{peak:pk,rms:Math.sqrt(ss/Math.max(1,n))}}
 const db=x=>20*Math.log10(Math.max(x,1e-9));
-// job: {id, kind:'oneshot'|'music'|'amb'|'vehicle', seconds, seed, mono, loop, ...kind options, peakDb, rmsDb}
-// vehicle: dry (straight to the output), length from GAME; loop:true is an exactly periodic loop, else a one-shot
+// job: {id, kind:'oneshot'|'music'|'amb'|'vehicle'|'weather', seconds, seed, mono, loop, ...kind options, peakDb, rmsDb}
+// vehicle, weather: dry (straight to the output), length from GAME; loop:true is an exactly periodic loop, else a one-shot.
+// Both play their own buffer (mono for vehicles, stereo for weather), so they share one path.
 window.IHRender=async function(job){
  const sr=44100,chN=job.mono?1:2;
- const veh=job.kind=='vehicle',shot=job.kind=='oneshot'||veh&&!job.loop;
+ const veh=job.kind=='vehicle'||job.kind=='weather',shot=job.kind=='oneshot'||veh&&!job.loop;
  if(veh&&!GAME[job.id])throw new Error(`no GAME entry for ${job.id}`);
  if(veh&&job.seconds!=null&&Math.abs(job.seconds-GAME[job.id][0])>1e-6)throw new Error(`${job.id}: manifest seconds ${job.seconds} != GAME ${GAME[job.id][0]}`);
  const prep=job.kind=='oneshot'&&GAME[job.id]&&GAME[job.id][2],pre=prep?await prep(sr,(job.state&&job.state.life)||0):undefined;
@@ -954,14 +1136,15 @@ const PRE={pThrive:{pop:260,wear:92,fear:.1,hour:10},pFade:{pop:120,wear:55,fear
 Object.entries(PRE).forEach(([id,p])=>{$('#'+id).onclick=()=>{Object.assign(S,p);$('#pop').value=S.pop;$('#popO').textContent=S.pop;$('#wear').value=S.wear;$('#wearO').textContent=S.wear;$('#fear').value=S.fear*100;$('#fearO').textContent=Math.round(S.fear*100)+'%';$('#hour').value=S.hour;$('#hourO').textContent=S.hour+':00';drawTown();updateMeters()}});
 $('#uiGrid').innerHTML=UIS.map(([m,n,d],i)=>`<button class="${m}" data-u="${i}">${n}<small>${d}</small></button>`).join('');
 $('#uiGrid').onclick=e=>{const b=e.target.closest('button');if(!b)return;init();wake();UIS[+b.dataset.u][3]()};
-const GLABEL=id=>id.replace(/^(UI|VERB|FACT|MS|SKIP|FS|VEH)_/,'').replace(/_0(\d)$/,' $1').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ').replace(/([a-z])(\d)/g,'$1 $2');
-const GKIND=id=>id.startsWith('VEH_')?(/(Idle|Drive|Freewheel|Rattle)$/.test(id)?'pencil':'ink'):id.startsWith('FS_')?'wood':id.startsWith('MS_')||id.startsWith('SKIP_')?'amber':id.startsWith('FACT_')?'pencil':'ink';
-const gBtn=id=>`<button class="${GKIND(id)}" data-g="${id}">${GLABEL(id)}${/^VEH_.*(Idle|Drive|Freewheel|Rattle)$/.test(id)?' (loop)':''}<small>${id}</small></button>`;
-$('#gameGrid').innerHTML=Object.keys(GAME).filter(id=>!id.startsWith('VEH_')).map(gBtn).join('');
+const GLABEL=id=>id.replace(/^(UI|VERB|FACT|MS|SKIP|FS|VEH|WX)_/,'').replace(/_0(\d)$/,' $1').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ').replace(/([a-z])(\d)/g,'$1 $2');
+const GKIND=id=>id.startsWith('WX_')?(/Thunder/.test(id)?'ink':'pencil'):id.startsWith('VEH_')?(/(Idle|Drive|Freewheel|Rattle)$/.test(id)?'pencil':'ink'):id.startsWith('FS_')?'wood':id.startsWith('MS_')||id.startsWith('SKIP_')?'amber':id.startsWith('FACT_')?'pencil':'ink';
+const gBtn=id=>`<button class="${GKIND(id)}" data-g="${id}">${GLABEL(id)}${/^VEH_.*(Idle|Drive|Freewheel|Rattle)$/.test(id)||/^WX_(?!Thunder)/.test(id)?' (loop)':''}<small>${id}</small></button>`;
+$('#gameGrid').innerHTML=Object.keys(GAME).filter(id=>!id.startsWith('VEH_')&&!id.startsWith('WX_')).map(gBtn).join('');
 $('#vehGrid').innerHTML=Object.keys(GAME).filter(id=>id.startsWith('VEH_')).map(gBtn).join('');
-// vehicles play dry (no stage reverb): in the game they are 3D sources
-const gClick=async e=>{const b=e.target.closest('button');if(!b)return;init();wake();const id=b.dataset.g,G=GAME[id],pre=G[2]?await G[2](ctx.sampleRate,S.life):undefined;G[1](T()+.03,id.startsWith('VEH_')?B.master:B.stg,pre)};
-$('#gameGrid').onclick=gClick;$('#vehGrid').onclick=gClick;
+$('#wxGrid').innerHTML=Object.keys(GAME).filter(id=>id.startsWith('WX_')).map(gBtn).join('');
+// vehicles and weather play dry (no stage reverb): vehicles are 3D sources in the game, weather carries its own outdoor space
+const gClick=async e=>{const b=e.target.closest('button');if(!b)return;init();wake();const id=b.dataset.g,G=GAME[id],pre=G[2]?await G[2](ctx.sampleRate,S.life):undefined;G[1](T()+.03,id.startsWith('VEH_')||id.startsWith('WX_')?B.master:B.stg,pre)};
+$('#gameGrid').onclick=gClick;$('#vehGrid').onclick=gClick;$('#wxGrid').onclick=gClick;
 renderMoods();renderStages();renderRoll();renderLives();drawTown();updateMeters();applyTape();
 }
 </script>

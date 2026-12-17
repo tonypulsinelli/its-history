@@ -14,6 +14,11 @@ namespace iha {
 // Mirrors EIHPhase (Game/Source/ItsHistorySim/Public/IHTypes.h).
 enum class Phase : uint8_t { Boot, Living, Dying, TimeSkip, Reborn, Ended };
 
+// Weather (AUD-06), from the Lighting studio's FIHLightState (all 0..1).
+struct WeatherInput {
+  double rain = 0, snow = 0, wind = 0, wet = 0, lightning = 0;
+};
+
 struct DirectorInput {
   Phase phase = Phase::Boot;
   LifeStage stage = LifeStage::Adult;
@@ -21,6 +26,7 @@ struct DirectorInput {
   double townUpkeep = 1;     // 0 ruin .. 1 kept (UIHSimSubsystem::GetTownUpkeep)
   int population = 150;      // living townsfolk
   bool paused = false;       // clock paused by the player
+  WeatherInput weather;      // all zero = fair weather
 };
 
 // Target gains, 0..1. Each bed is one looping sound.
@@ -29,6 +35,9 @@ struct BedMix {
   double timeSkipMusic = 0;  // UIHAudioSet::TimeSkipMusic (optional)
   double thrivingDay = 0, thrivingNight = 0;  // AmbienceDay / AmbienceNight
   double decayedDay = 0, decayedNight = 0;    // Events "Amb.Decayed.Day" / ".Night"
+  // Weather beds (Events WX_Rain_Light, WX_Rain_Heavy, WX_Wind, WX_Drips, WX_Snow).
+  // The street beds above already include weatherMix's streetDuck.
+  double rainLight = 0, rainHeavy = 0, wind = 0, drips = 0, snow = 0;
 };
 
 // 0 = day, 1 = night. Dusk 19:00-21:00 and dawn 5:00-7:00 ramp smoothly.
@@ -76,6 +85,27 @@ private:
   uint32_t state_ = 1;
   std::array<int, size_t(Surface::Count)> last_{};
 };
+
+// --- Weather (AUD-06) ------------------------------------------------------
+// Target gains, 0..1, for the weather beds, plus how much the street beds
+// (walla, traffic, birds: the thriving/decayed ambience) are pulled down
+// because people and birds go quiet in bad weather.
+struct WeatherMix {
+  double rainLight = 0, rainHeavy = 0, wind = 0, drips = 0, snow = 0;
+  double streetDuck = 1; // multiply the street beds by this
+};
+WeatherMix weatherMix(const WeatherInput& in);
+
+// Thunder follows a flash after the time sound takes to arrive. Each flash
+// gets a deterministic distance from a strike counter (no sim RNG): near
+// strikes crack, far ones roll. delaySeconds = distance / 343 m/s.
+struct Thunder {
+  bool isNear = false;
+  int variation = 1;       // 1..2
+  double delaySeconds = 0;
+  double gain = 1;         // far thunder is softer
+};
+Thunder thunderForStrike(uint32_t seed, int strike, double lightning);
 
 // What the director does on each cue of the time-skip cinematic
 // (UIHCinematicsSubsystem::OnSkipCue). Events keys in brackets.
