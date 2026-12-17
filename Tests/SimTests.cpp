@@ -4596,10 +4596,14 @@ TEST_CASE(town_hall_burns_in_hard_times_and_a_recovered_town_rebuilds_it) {
   CHECK(sys::stageOf(w, w.building(w.townHall)) != BuildingStage::EmptyLot);
   // Hard times: the town has fallen well below its peak.
   const RecordId kept = w.addRecord(RecordKind::Deed, me, kNone, w.townHall, "Deed: test.", {});
+  const RecordId letter = w.addRecord(RecordKind::DeadLetter, me, me, w.townHall, "To whoever I am next.", {});
+  w.records[size_t(letter)].deliverOn = w.today + 5000; // waiting for its day (Return to Sender)
   w.peakPopulation = w.population() * 3;
   sys::yearlyTown(w);
   CHECK(sys::stageOf(w, w.building(w.townHall)) == BuildingStage::EmptyLot);
   CHECK(w.records[size_t(kept)].destroyed); // the archive goes with it
+  CHECK(!w.records[size_t(letter)].destroyed); // a dead letter waiting for its day survives
+  CHECK(!w.building(w.townHall).open);
   bool burned = false;
   for (const Fact& fact : w.facts) burned = burned || fact.ref.templateId == "Narrative_SimFallbacks/fact.town_hall_burned";
   CHECK(burned);
@@ -4620,6 +4624,8 @@ TEST_CASE(town_hall_burns_in_hard_times_and_a_recovered_town_rebuilds_it) {
   sys::yearlyTown(w);
   CHECK(sys::stageOf(w, w.building(w.townHall)) != BuildingStage::EmptyLot);
   CHECK(w.townHallFellOn == kNone);
+  CHECK(w.building(w.townHall).open);
+  CHECK(!w.records[size_t(letter)].destroyed);
   // Or as soon as times recover and the treasury can pay.
   w.building(w.townHall).condition = 0;
   w.peakPopulation = w.population();
