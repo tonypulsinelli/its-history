@@ -45,6 +45,7 @@ struct ChapterCard {
   std::string stage;
   std::string title;
   std::string subtitle;
+  std::string name; // optional: the chapter's own name, without "Chapter N: "
 };
 
 struct DarePlace {
@@ -127,6 +128,13 @@ std::string factEventName(const std::string& kind, const std::string& text);
 // variants whose placeholders can't be filled. Empty names = not known.
 std::string milestoneText(const BeatBook& book, const std::string& milestoneId, uint64_t personSeed, int64_t simDay,
                           const std::string& first, const std::string& otherFirst, const std::string& child);
+
+// Chapter cards as format patterns (LOC): the chapter's number (1 = infant ..
+// 5 = elder) and its own name. `name` when set, else `title` without a leading
+// "Chapter <digits>: " (the shipped data's English form), else "" (the caller
+// then shows the title as it is).
+int chapterNumber(Stage s);
+std::string chapterName(const std::string& name, const std::string& title);
 
 // The dare's label after the place's labelOverride (Marrow Falls has no railway).
 std::string dareLabel(const BeatBook& book, const std::string& place, const std::string& configLabel);

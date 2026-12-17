@@ -750,6 +750,144 @@ static void signBandsAndReadings() {
   CHECK(!validate(bad).empty());
 }
 
+// GPL-10: the yes/no omens get partial progress from sim steps, so their Faint
+// and Strong hints can play; "met" stays the sim's.
+static void partialSigns() {
+  const SignsConfig s = C().signs;
+  // Each band's floor reads as that band.
+  CHECK(signBand(s, signIntensity(s, bandFloorProgress(s, SignBand::Faint))) == SignBand::Faint);
+  CHECK(signBand(s, signIntensity(s, bandFloorProgress(s, SignBand::Strong))) == SignBand::Strong);
+  CHECK(signBand(s, signIntensity(s, bandFloorProgress(s, SignBand::Strong) - 1e-9)) == SignBand::Faint);
+  CHECK(bandFloorProgress(s, SignBand::None) == 0.0 && bandFloorProgress(s, SignBand::Peak) == 1.0);
+
+  // vows: courting Faint, a partner Strong, married (before the weekly check) Strong, met Peak.
+  OmenCounts c;
+  CHECK(readSign(s, "married", 0, c, false).band == SignBand::None);
+  c.courting = true;
+  CHECK(readSign(s, "married", 0, c, false).band == SignBand::Faint);
+  c.coupled = true;
+  CHECK(readSign(s, "married", 0, c, false).band == SignBand::Strong);
+  c.married = true;
+  CHECK(readSign(s, "married", 0, c, false).band == SignBand::Strong);
+  CHECK(readSign(s, "married", 0, c, true).band == SignBand::Peak);
+  {
+    const double tunes[2][2] = {{0.9, 0.35}, {0.7, 0.65}};
+    for (const auto& tune : tunes) {
+      SignsConfig t = s;
+      t.signsFrom = tune[0];
+      t.strongFrom = tune[1];
+      OmenCounts cc;
+      cc.courting = true;
+      cc.coupled = true;
+      CHECK(readSign(t, "married", 0, cc, false).band == SignBand::Strong);
+    }
+  }
+
+  // sworn_enemy: the mutual dislike heading to the threshold.
+  c = OmenCounts();
+  c.enemyNear = 0.5;
+  CHECK(readSign(s, "enemy", 0, c, false).band == SignBand::None);
+  c.enemyNear = 0.8;
+  CHECK(readSign(s, "enemy", 0, c, false).band == SignBand::Faint);
+  c.enemyNear = 0.97;
+  CHECK(readSign(s, "enemy", 0, c, false).band == SignBand::Strong);
+  c.enemyNear = 1.0;
+  CHECK(readSign(s, "enemy", 0, c, false).band == SignBand::Strong); // only the sim makes it Peak
+  c.hasEnemy = true;
+  CHECK(omenProgress("enemy", 0, c) == 1.0);
+
+  // heir: one child short is Faint (2 of 3 is 0.667, under signsFrom).
+  c = OmenCounts();
+  c.children = 1;
+  CHECK(readSign(s, "child", 3, c, false).band == SignBand::None);
+  c.children = 2;
+  CHECK(readSign(s, "child", 3, c, false).band == SignBand::Faint);
+  c.children = 0;
+  CHECK(readSign(s, "child", 1, c, false).band == SignBand::None);
+
+  // Past lives.
+  c = OmenCounts();
+  c.knowsPastHeadstone = true;
+  CHECK(readSign(s, "past_headstone", 0, c, false).band == SignBand::Faint);
+  c.knowsPastRecord = true;
+  CHECK(readSign(s, "past_record", 0, c, false).band == SignBand::Faint);
+  c.pastRecordAtHome = true;
+  CHECK(readSign(s, "past_record", 0, c, false).band == SignBand::Strong);
+  c.pastStoryNearby = true;
+  CHECK(readSign(s, "past_story", 0, c, false).band == SignBand::Faint);
+  c.pastStoryAtHome = true;
+  CHECK(readSign(s, "past_story", 0, c, false).band == SignBand::Strong);
+  // home_again has no step the sim keeps.
+  CHECK(omenNearBand("home_again", 0, c) == SignBand::None);
+  CHECK(readSign(s, "home_again", 0, c, false).band == SignBand::None);
+  // Steps never change the raw counts the simrun checks against "met".
+  CHECK(omenProgress("past_record", 0, c) == 0.0 && omenProgress("married", 0, c) == 0.0);
+  for (const char* k : kOmenKinds) CHECK(omenNearBand(k, 3, c) != SignBand::Peak);
+}
+
+static const char* kHintFixture = R"({
+  "schema": "its-history/narrative/rare_events@1",
+  "almanacOmens": {
+    "status": "proposal",
+    "omens": [
+      {"id": "beloved", "hints": {
+        "faint": [{"channel": "radio", "text": "F1"}, {"channel": "stranger", "text": "F2"}, {"channel": "tv", "text": "F3"}],
+        "strong": [{"channel": "headline", "text": "S1"}]}},
+      {"id": "ink", "almanac": "no hints yet"},
+      {"id": "", "hints": {"faint": [{"channel": "radio", "text": "nobody"}]}}
+    ],
+    "vows": {"hints": {"faint": [{"channel": "graffiti", "text": "V1"}, {"text": ""}], "strong": []}}
+  }
+})";
+
+static void signHintLines() {
+  const SignsConfig s = C().signs;
+  SignHintBank bank;
+  std::string err;
+  CHECK(parseSignHints(kHintFixture, bank, err));
+  CHECK(bank.omens.size() == 2);
+  CHECK(bank.find("ink") == nullptr && bank.find("vows") != nullptr);
+  CHECK(bank.find("vows")->faint.size() == 1 && bank.find("vows")->faint[0].channel == "graffiti");
+  // Deterministic per seed, omen index and band; never at None or Peak, or before hintsFromAge.
+  const SignHintLine* a = pickSignHint(bank, s, "beloved", SignBand::Faint, 12, 42, 0);
+  CHECK(a != nullptr && pickSignHint(bank, s, "beloved", SignBand::Faint, 30, 42, 0) == a);
+  CHECK(a->text == "F1" || a->text == "F2" || a->text == "F3");
+  bool differs = false;
+  for (uint64_t seed = 1; seed < 40; ++seed) differs = differs || pickSignHint(bank, s, "beloved", SignBand::Faint, 12, seed, 0) != a;
+  CHECK(differs);
+  const SignHintLine* st = pickSignHint(bank, s, "beloved", SignBand::Strong, 12, 42, 0);
+  CHECK(st && st->text == "S1" && st->channel == "headline");
+  CHECK(pickSignHint(bank, s, "beloved", SignBand::Faint, s.hintsFromAge - 0.01, 42, 0) == nullptr);
+  CHECK(pickSignHint(bank, s, "beloved", SignBand::Faint, s.hintsFromAge, 42, 0) != nullptr);
+  CHECK(pickSignHint(bank, s, "beloved", SignBand::None, 12, 42, 0) == nullptr);
+  CHECK(pickSignHint(bank, s, "beloved", SignBand::Peak, 12, 42, 0) == nullptr);
+  CHECK(pickSignHint(bank, s, "vows", SignBand::Strong, 12, 42, 0) == nullptr); // empty band
+  CHECK(pickSignHint(bank, s, "old_roof", SignBand::Faint, 12, 42, 0) == nullptr); // no key: empty HintText
+  // Files without the bank parse to an empty bank; other schemas and bad JSON fail.
+  CHECK(parseSignHints(R"({"schema": "its-history/narrative/rare_events@1", "events": []})", bank, err) && bank.omens.empty());
+  CHECK(!parseSignHints(R"({"schema": "its-history/narrative/beats@1"})", bank, err));
+  CHECK(!parseSignHints("{", bank, err));
+}
+
+#ifdef IHG_DATA_DIR
+// Narrative's shipped bank, when present: parses, and every omen id is one the sim deals.
+static void shippedSignHints() {
+  std::ifstream f(std::string(IHG_DATA_DIR) + "/../Narrative/rare_events.json", std::ios::binary);
+  if (!f) { std::printf("  (Data/Narrative/rare_events.json not in this tree: skipped)\n"); return; }
+  std::stringstream ss;
+  ss << f.rdbuf();
+  SignHintBank bank;
+  std::string err;
+  CHECK(parseSignHints(ss.str(), bank, err));
+  const char* ids[] = {"beloved", "sworn_enemy", "vows", "heir", "old_bones", "ink", "own_grave", "own_hand", "own_name", "old_roof"};
+  for (const SignHints& h : bank.omens) {
+    bool known = false;
+    for (const char* id : ids) known = known || h.omen == id;
+    CHECK(known);
+  }
+}
+#endif
+
 static void rollsAreStable() {
   // Pinned values: any change to Rng.h breaks replays of gameplay-only rolls.
   CHECK(mix64(0) == 0xE220A8397B1DCDAFull);
@@ -863,6 +1001,17 @@ static void beatCards() {
   // Chapters, dare places.
   CHECK(book.chapter(Stage::Child) && book.chapter(Stage::Child)->subtitle == "Skinned knees.");
   CHECK(book.chapter(Stage::Elder) == nullptr);
+  // Chapter titles as patterns (LOC): the name, from the data or the title's "Chapter N: " form.
+  CHECK(chapterNumber(Stage::Infant) == 1 && chapterNumber(Stage::Elder) == 5);
+  CHECK(chapterName("", book.chapter(Stage::Child)->title) == "Small Hands");
+  CHECK(chapterName("Own", "Chapter 2: Small Hands") == "Own");
+  CHECK(chapterName("", "Small Hands").empty() && chapterName("", "Chapter : X").empty() && chapterName("", "Chapter 2: ").empty());
+  const GameplayConfig cc = C();
+  for (const ChapterDef& ch : cc.chapters) {
+    Stage st = Stage::Infant;
+    CHECK(stageFromString(ch.stage, st));
+    CHECK(!ch.name.empty() && ch.title == "Chapter " + std::to_string(chapterNumber(st)) + ": " + ch.name);
+  }
   CHECK(dareLabel(book, "trestle", "old") == "Walk the Iron Bridge girders at night");
   CHECK(dareLabel(book, "creek", "Jump the creek") == "Jump the creek");
   CHECK(dareLabel(book, "nowhere", "x") == "x");
@@ -1159,6 +1308,8 @@ int main(int argc, char** argv) {
       {"omensAndSigns", omensAndSigns},
       {"everyOmenKindHasACase", everyOmenKindHasACase},
       {"signBandsAndReadings", signBandsAndReadings},
+      {"partialSigns", partialSigns},
+      {"signHintLines", signHintLines},
       {"rollsAreStable", rollsAreStable},
       {"beatCards", beatCards},
       {"factMilestones", factMilestones},
@@ -1169,6 +1320,7 @@ int main(int argc, char** argv) {
       {"fuzzPickSkipIgnoresNan", fuzzPickSkipIgnoresNan},
 #ifdef IHG_DATA_DIR
       {"shippedBeatsMatchConfig", shippedBeatsMatchConfig},
+      {"shippedSignHints", shippedSignHints},
 #endif
   };
   const char* filter = argc > 1 ? argv[1] : nullptr;

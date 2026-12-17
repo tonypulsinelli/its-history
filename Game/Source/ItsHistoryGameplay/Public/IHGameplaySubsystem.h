@@ -100,10 +100,25 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void ReturnToDirector();
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") bool SkipAhead();
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void LiveOutTheYears();
+	// --- demo hooks (GPL-06: Slice's M1 tour; console ih.gpl.autopilot, ih.gpl.nextmilestone) ---
+	// Autopilot on or off now, whatever the UI last asked (a later SetAutopilot still wins).
+	// On: an idle character picks at once instead of waiting out the current half hour.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void SetAutopilotForced(bool bOn);
+	// Runs the clock at Ultra, through the same speed request Skip ahead uses, until the
+	// next milestone moment fires; that moment then takes the clock as usual and the
+	// director has it back after EndMoment. While skipping, stance pickers and beat cards
+	// are skipped (last stance kept) and a loop day doesn't slow it. The player picking a
+	// speed (SetPlayerSpeed or any outside SetSpeed) cancels it. Gameplay never steps the
+	// sim: Slice's subsystem still runs the clock. False when no life is being lived.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") bool SkipToNextMilestone();
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") bool IsSkippingToMilestone() const { return bSkipToMilestone; }
 	// A milestone or other moment: drops to Normal (pauses if bPause) and ends a manual speed.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void BeginMoment(FName Id, bool bPause);
 	// The player dismissed the moment's card: the director takes the clock back.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void EndMoment();
+	// True between BeginMoment and EndMoment; OpenMomentId is that moment's id (NAME_None when closed).
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") bool IsMomentOpen() const { return bMoment; }
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") FName GetOpenMomentId() const { return bMoment ? OpenMomentId : NAME_None; }
 
 	// --- events ------------------------------------------------------------------
 	// School or work is starting and no stance is set this season. If nothing is
@@ -152,6 +167,7 @@ private:
 	// Every sim fact, by id (bound to the sim's native fact event).
 	void HandleFactId(int32 FactId);
 	void LoadBeats();
+	void LoadSignHints();
 	void DealBeat();
 	int32 CareerLevel() const;
 	// A milestone moment: Narrative's scene text when there is one, else the label.
@@ -179,15 +195,18 @@ private:
 	int32 LifePerson = -1;
 	double LastSimTime = -1.0; // sim day + alpha we last advanced to
 	int32 LastPlayedDay = -1;
+	int32 BirthPlayedDay = -1; // the played day the life was first seen on (no dawn card closes it)
 	float LastAge = 0.f;
 	bool bAutopilot = true;
 	bool bPlayerOverride = false;
 	bool bSettingSpeed = false;   // our own SetSpeed calls aren't the player's
 	bool bMoment = false;
 	bool bMomentPauses = false;
+	FName OpenMomentId;
 	bool bStancePending = false;
 	bool bBeatAsked = false;
 	bool bSkipping = false;
+	bool bSkipToMilestone = false; // SkipToNextMilestone: Ultra until the next milestone moment
 	bool bMilestoneMoment = false; // the moment is a milestone card (brief cards end it by themselves)
 	float MomentHeldSeconds = 0.f;
 	double PaceSecondsPerSimDay = -1.0; // the preset pace RefreshPace last saw

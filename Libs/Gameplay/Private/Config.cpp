@@ -265,11 +265,11 @@ GameplayConfig defaultGameplayConfig() {
       {"deathbed", "The last day", "event", 0, "Phase.Dying", true},
   };
   c.chapters = {
-      {"infant", "Chapter 1: First Light"},
-      {"child", "Chapter 2: Small Hands"},
-      {"adolescent", "Chapter 3: The Restless Years"},
-      {"adult", "Chapter 4: Making a Life"},
-      {"elder", "Chapter 5: Long Shadows"},
+      {"infant", "Chapter 1: First Light", "First Light"},
+      {"child", "Chapter 2: Small Hands", "Small Hands"},
+      {"adolescent", "Chapter 3: The Restless Years", "The Restless Years"},
+      {"adult", "Chapter 4: Making a Life", "Making a Life"},
+      {"elder", "Chapter 5: Long Shadows", "Long Shadows"},
   };
   return c;
 }
@@ -517,6 +517,7 @@ std::string validate(const GameplayConfig& c) {
   if (b.referenceLifeYears <= 0) return "pacing.brief.referenceLifeYears must be > 0";
   if (!(c.signs.signsFrom > 0 && c.signs.signsFrom <= 1)) return "signs.signsFrom must be in (0, 1]";
   if (!(c.signs.strongFrom > 0 && c.signs.strongFrom < 1)) return "signs.strongFrom must be in (0, 1)";
+  if (!(c.signs.hintsFromAge >= 0)) return "signs.hintsFromAge must be 0 or more";
   return "";
 }
 
