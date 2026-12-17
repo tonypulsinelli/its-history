@@ -1,11 +1,13 @@
 // Notebook Signs and omen toasts gated by the Almanac (card UI-21).
 #include "ItsHistoryUI/Signs.h"
 
+#include "ItsHistoryUI/UIText.h"
+
 namespace ih {
 namespace ui {
 
-const char* const kSignsUnread = "Your page is in the Almanac at Town Hall.";
-const char* const kSignMetUnread = "One of your signs. What it was is written in the Almanac.";
+std::string signsUnreadText() { return tr("ui.omen.signs_unread"); }
+std::string signMetUnreadText() { return tr("ui.omen.sign_met_unread"); }
 
 std::vector<SignRowVM> buildSignRows(const std::vector<SignInput>& signs) {
   std::vector<SignRowVM> out;
@@ -21,10 +23,10 @@ std::vector<SignRowVM> buildSignRows(const std::vector<SignInput>& signs) {
       r.id = s.id;
       r.kind = s.kind;
       r.text = text;
-      r.hint = kAlmanacReadHint;
+      r.hint = almanacReadHint();
     } else {
-      r.text = kSignsUnread;
-      r.hint = kAlmanacHint;
+      r.text = signsUnreadText();
+      r.hint = almanacHint();
     }
     out.push_back(std::move(r));
   }
@@ -37,8 +39,8 @@ OmenToastVM gateOmenToast(const OmenToastVM& toast, const std::vector<SignInput>
     if (s.read && !s.almanacText.empty() && safeText(s.almanacText) == toast.text) return toast;
   }
   OmenToastVM t = toast;
-  t.text = toast.news == OmenNews::Dealt ? kSignsUnread : kSignMetUnread;
-  t.hint = kAlmanacHint;
+  t.text = toast.news == OmenNews::Dealt ? signsUnreadText() : signMetUnreadText();
+  t.hint = almanacHint();
   return t;
 }
 

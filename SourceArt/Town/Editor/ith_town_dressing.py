@@ -1,22 +1,26 @@
-"""ith_town_dressing -- street furniture, yards and wild land beyond Wren Street (TWN-10/11/12).
+"""ith_town_dressing -- yards and wild land beyond Wren Street (TWN-10/11/12, TWN-16).
 
 A game by Apoth/TP. Not yet proven on the PC: the first runner pass is the proof.
 
 What it does (safe to re-run; it only replaces its own assets and actors):
   1. Writes the grey-box meshes into SourceArt/Town/Generated/ with streetdress.py, yards.py
-     and wild.py (in that order: yards keep off the street pieces, trees off both):
-       SM_ITH_Town_Street_<District>  lamps, power poles and wires, hydrants, signs, parked cars
-       SM_ITH_Town_Yard_<District>    fences, front walks, driveways, mailboxes, back-yard props
-       SM_ITH_Town_Wild_<Zone>        woods, riverbank, fields, orchard, Founders' Green, street trees
+     and wild.py (in that order: yards keep off the street pieces, trees off both). Since
+     TWN-16 only what no other studio places is baked:
+       SM_ITH_Town_Yard_<District>    front walks and driveways, fences, house mailboxes, back-yard props
+       SM_ITH_Town_Wild_<Zone>        woods, riverbank, fields, orchard, Founders' Green
+     Not baked (their rows stay in the JSON as measured position hints): signs, poles and wires,
+     hydrants, bus stops (World's runtime dressing, AIHStreetDressing), lamps and street trees
+     (Slice's town director), cars (Vehicles). So no
+     SM_ITH_Town_Street_<District> is made, and an earlier run's Street actors are removed.
   2. Imports them under /Game/ItsHistory/Town/Meshes (Interchange layout,
      Meshes/<Name>/StaticMeshes/<Name>) and saves everything there.
-  3. Places each district's Street and Yard meshes in that district's level from
-     Data/Town/levels.json (LI_Town_<District>, made by ith_town_districts), and the Wild meshes
-     in L_Town_Terrain, all at the world origin, labelled ITH_Town_Street_<District>,
-     ITH_Town_Yard_<District> and ITH_Town_Wild_<Zone>; then saves the levels.
+  3. Places each district's Yard mesh in that district's level from Data/Town/levels.json
+     (LI_Town_<District>, made by ith_town_districts), and the Wild meshes in L_Town_Terrain, all
+     at the world origin, labelled ITH_Town_Yard_<District> and ITH_Town_Wild_<Zone>; then saves
+     the levels.
 
 The instance lists (Data/Town/street_dressing.json, yard_dressing.json, wild.json) are the
-contract for the PCG/HISM pass that swaps these grey boxes for kit meshes.
+contract other studios read for positions (heights measured on the built street mesh).
 
 Needs L_Town_Terrain built from the current plan (ith_town_terrain) and the district levels
 (ith_town_districts; a missing district level is created empty).

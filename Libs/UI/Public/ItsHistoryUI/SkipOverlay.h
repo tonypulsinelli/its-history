@@ -53,8 +53,10 @@ std::string yearsLaterTitle(int gapYears);
 std::string groupedNumber(int n);
 
 // loopTitle: the causal rule's name as the rebirth card shows it ("Own Father").
+// yearPrefix: empty = the UI table's "Year {year}" (ui.skip.year); otherwise
+// prefix + number, for a caller that has the sim's own label.
 SkipOverlayVM buildSkipOverlay(const SkipFrameIn& frame, const std::vector<SkipHeadline>& headlines,
-                               const std::string& loopTitle, const std::string& yearPrefix = "Year ");
+                               const std::string& loopTitle, const std::string& yearPrefix = std::string());
 
 } // namespace ui
 } // namespace ih

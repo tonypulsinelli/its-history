@@ -148,6 +148,25 @@ struct SmokeDef {
   double puffStartScale = 0.35;        // quad scale at birth (1 = 1 m)
   double puffEndScale = 2.8;           // and at death
   double puffAlpha = 0.45;             // peak opacity
+  double awayUse = 0.2;                // share of burning left when nobody is home (banked fire)
+};
+
+// Dust kicked up by feet on dry ground: summer roads, no rain, no snow.
+struct FootDustDef {
+  double summerPeak = 1.5;            // season of the driest ground (mid-summer)
+  double seasonWidth = 1.3;
+  double offSeason = 0.25;            // dryness outside summer, before weather
+  double minSpeedCmPerSec = 40.0;     // standing still kicks up nothing
+  double fullSpeedCmPerSec = 320.0;   // a run kicks up the most
+  double stepPeriodSec = 0.55;        // steady cadence (walk and run alike)
+  double puffLifeSec = 1.3;
+  double riseCmPerSec = 14.0;
+  double sideCm = 11.0;               // left/right foot offset
+  double startScale = 0.08, endScale = 0.45;
+  double alpha = 0.22;
+  double windCarryCmPerSec = 70.0;    // world-space drift at wind 1 (caller applies it with Puff::age)
+  double maxDistanceCm = 3000.0;
+  std::string colour = "#B8A88A";     // dry road dust
 };
 
 // Particle layer during the time-skip. Cinematics owns the sequence and hands
@@ -193,6 +212,33 @@ struct FallsDef {
   std::string colour = "#F3F1EC";        // ground.snow: pale, not white
 };
 
+// Wet weather at ground level: splashes and puddle ripples where rain lands,
+// soft puffs where snow settles, drips off eaves during and after rain.
+// Driven by Lighting's state (Rain, Snow, SnowCover, Wet, Puddles).
+struct WetDef {
+  // Per impact kind: rain splash, puddle ripple, snow settle.
+  int maxImpacts[3] = {260, 90, 90};     // at Epic and level 1, in the box around the camera
+  double lifeSec[3] = {0.22, 0.9, 0.9};
+  double startScale[3] = {0.05, 0.04, 0.05};
+  double endScale[3] = {0.18, 0.42, 0.16};
+  double alpha[3] = {0.5, 0.5, 0.3};
+  double rise[3] = {6.0, 0.0, 4.0};      // cm/s the puff lifts off the ground
+  double boxCm = 2400.0;                 // side of the square around the camera
+  double edgeFadeCm = 300.0;             // fade at the box edge (slots wrap there)
+  double snowCoverShare = 0.6;           // settle puffs need some lying snow to show
+  double dripPerMetrePerSec = 0.7;       // eave drips at level 1
+  double dripLifeSec = 0.6;
+  double dripGravityCmPerSec2 = 980.0;
+  double dripScale = 0.03;
+  double dripStretch = 4.0;              // drawn this many times taller than wide
+  double dripAlpha = 0.65;
+  double dripAfterRain = 0.5;            // drip level from Wet alone once the rain stops
+  double eaveHeightShare = 1.0;          // eave height as a share of the wall body's height (1 = wall top)
+  double dripMaxDistanceCm = 2500.0;
+  std::string colourWater = "#C9D2D6";   // grey-blue water catching the sky
+  std::string colourSnow = "#F3F1EC";    // ground.snow
+};
+
 struct Config {
   Quality quality;
   std::vector<FieldDef> fields;  // kKindCount entries, in Kind order
@@ -202,6 +248,8 @@ struct Config {
   TimeSkipDef timeSkip;
   BreathDef breath;
   FallsDef falls;
+  FootDustDef footDust;
+  WetDef wet;
 };
 
 const Config& defaultConfig();

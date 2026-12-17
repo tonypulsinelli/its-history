@@ -61,6 +61,11 @@ struct ITSHISTORYNPC_API FIHNpcJourney
 	// Clock hours (0..24) the walk would start and end.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float DepartHour = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float ArriveHour = 0.f;
+	// Drive: when the driver gets in (the car leaves). Later than DepartHour when they set off from outdoors.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float BoardHour = 0.f;
+	// Drive: where the car waits and pulls out from (building or landmark id, and its address).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 CarAt = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FString CarAtName;
 	// Walk, Bike or Drive.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FName Mode;
 	// What they do on arrival (Work, School, AtHome, Socialise...).
@@ -83,6 +88,20 @@ struct ITSHISTORYNPC_API FIHNpcWalker
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FName Mode;
 	// Off the pavement, crossing a carriageway (Data/Town/roads.json width).
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") bool bOnRoad = false;
+};
+
+// One home's state now, for lit windows (Lighting's EvaluateHouseWindows(HouseId, bOccupied, bAsleep, ...)).
+USTRUCT(BlueprintType)
+struct ITSHISTORYNPC_API FIHNpcHouseState
+{
+	GENERATED_BODY()
+	// Sim building id of the home (the same id as FIHWhereabouts.Place and Lighting's HouseId).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 HouseId = INDEX_NONE;
+	// Townsfolk in now (the player left out: OR in the player's own home yourself).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 Occupants = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") bool bOccupied = false;
+	// Everyone in is asleep (false when empty).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") bool bAsleep = false;
 };
 
 // A townsperson started saying something (for speech bubbles and voices).
@@ -149,6 +168,22 @@ public:
 	// they travel, for the player, or for anyone not in today's plan.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	int32 GetPlaceOf(int32 PersonId);
+
+	// Every home's occupied/asleep state now by the plan (director's clock), sorted by
+	// HouseId; empty homes included. For Lighting's lit windows. One pass over the town.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
+	void GetHouseStates(TArray<FIHNpcHouseState>& Out);
+
+	// One home's state now (false if HouseId isn't a home in today's plan). Builds the whole
+	// list each call: for many houses per tick call GetHouseStates once instead.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
+	bool GetHouseState(int32 HouseId, bool& bOccupied, bool& bAsleep);
+
+	// What PersonId holds right now: "umbrella" outdoors in the rain, else None.
+	// Characters/Animation attach the prop; the walk anim (FIHWhereabouts.AnimId) already
+	// switches to a hurry when it pours and they have none.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
+	FName GetPropOf(int32 PersonId);
 
 	// Fires when someone starts a line. UI binds speech bubbles here; Audio may voice it.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")

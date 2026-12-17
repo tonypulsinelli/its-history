@@ -225,3 +225,20 @@ Budgets are in `Runner/package_budget.json`. Each is a maximum, except `*_min`:
 `package_report.py --budget` checks them, and anything over shows as "PASSED, over budget". Cook minutes come from
 UAT's "Took Ns to run ..." lines inside the cook phase.
 The first values are generous. Pipeline tightens them after the first passing nightly runs.
+
+## Why did the PC restart? (PIP-13)
+
+`Runner/whyreboot.ps1` reads the Windows System event log, which needs no admin, and writes the last 48 h of
+restart evidence to `logs\reboots.txt`, newest first. Its first line is a one-line `VERDICT`. The events it reads:
+
+| Event | Meaning |
+|---|---|
+| 1074 | Restart requested by a process or person, e.g. Windows Update's TrustedInstaller/MoUsoCoreWorker, or the user |
+| 6008 | The previous shutdown was unexpected |
+| 41 | Kernel-Power: no clean shutdown (power or crash) |
+| 1001 | Blue screen, with its stop code |
+| 19 / 20 / 43 | Windows Update installed, failed, started |
+| 12 / 13 | Boot and shutdown times |
+
+The loop (v3.3+) runs it once at startup and logs `restart check: VERDICT ...` in `runner.txt`, so every restart
+leaves its reason. Step `whyreboot` (light) runs it on demand. Install `whyreboot.ps1` and `steps/whyreboot.bat` into `tools\`.
