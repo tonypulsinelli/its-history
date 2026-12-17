@@ -134,6 +134,7 @@ protected:
 	bool GroundZ(double X, double Y, double CamZ, double& OutZ);
 	TMap<FIntPoint, float> GroundCache;
 	int32 GroundTracesThisFrame = 0;
+	double GroundCacheAt = 0.0;
 	void ReadFallsLandmark();
 	int32 UpdateEchoes(const FMoment& M, double Time); // returns motes drawn
 	void WriteInstances(UInstancedStaticMeshComponent* Ism, const TArray<FTransform>& Xf, const TArray<FLinearColor>& Colour, const TArray<float>& Emissive);

@@ -433,7 +433,7 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	Count += UpdateBreath(M, Time, (bSkipping || bDying) ? 0.0 : Breath);
 	Count += UpdateFalls(M, Time);
 	Count += UpdateFootDust(M, Time, bSkipping || bDying);
-	Count += UpdateWet(M, Time, bSkipping);
+	Count += UpdateWet(M, Time, bSkipping || bDying);
 	Count += UpdateEchoes(M, Time);
 	LastParticleCount = Count;
 }
@@ -581,25 +581,40 @@ void AIHVfxDirector::Scan(const FMoment& M)
 		}
 		if (Ch.bHasChimney) Chimneys.Add(Ch);
 
-		// Eaves: the front and back top edges of the building's own box, at the
-		// share of its height where kit roofs overhang (lots: frontage along local X).
-		if (V.Stage != EIHBuildingStage::EmptyLot && FVector::DistSquared(B->GetActorLocation(), M.Camera) < EaveRange2)
+		// Eaves: where the roof meets the top of the walls, front and back (lots:
+		// frontage along local X). Only houses with a body and a roof standing;
+		// art kits without parts named Body/Roof get no drips.
+		const bool bRoofed = V.Stage != EIHBuildingStage::EmptyLot && V.Stage != EIHBuildingStage::Ruin;
+		if (bRoofed && FVector::DistSquared(B->GetActorLocation(), M.Camera) < EaveRange2)
 		{
-			const FBox Local = B->CalculateComponentsBoundingBoxInLocalSpace(true, false);
-			if (Local.IsValid && Local.GetSize().X > 100.0)
+			UStaticMeshComponent* BodyPart = nullptr;
+			UStaticMeshComponent* RoofPart = nullptr;
+			TArray<UStaticMeshComponent*> Parts;
+			B->GetComponents<UStaticMeshComponent>(Parts);
+			for (UStaticMeshComponent* P : Parts)
 			{
+				if (!P->GetStaticMesh() || !P->IsVisible()) continue;
+				if (P->GetFName() == TEXT("Body")) BodyPart = P;
+				else if (P->GetFName() == TEXT("Roof")) RoofPart = P;
+			}
+			if (BodyPart && RoofPart)
+			{
+				// Parts hang off the actor root: their relative transforms are actor-local.
+				const FBox BodyBox = BodyPart->GetStaticMesh()->GetBoundingBox().TransformBy(BodyPart->GetRelativeTransform());
+				const FBox RoofBox = RoofPart->GetStaticMesh()->GetBoundingBox().TransformBy(RoofPart->GetRelativeTransform());
 				const FTransform T = B->GetActorTransform();
-				const double Z = Local.Min.Z + (Local.Max.Z - Local.Min.Z) * ihv::defaultConfig().wet.eaveHeightShare;
+				const double Z = BodyBox.Min.Z + (BodyBox.Max.Z - BodyBox.Min.Z) * ihv::defaultConfig().wet.eaveHeightShare;
 				for (int32 Side = 0; Side < 2; ++Side)
 				{
-					const double Y = Side == 0 ? Local.Min.Y - 8.0 : Local.Max.Y + 8.0;
+					// Drip line: the roof's overhang edge, at least a hand's width out from the wall.
+					const double Y = Side == 0 ? FMath::Min(RoofBox.Min.Y, BodyBox.Min.Y - 8.0) : FMath::Max(RoofBox.Max.Y, BodyBox.Max.Y + 8.0);
 					FEave E;
-					E.Start = T.TransformPosition(FVector(Local.Min.X, Y, Z));
-					const FVector End = T.TransformPosition(FVector(Local.Max.X, Y, Z));
+					E.Start = T.TransformPosition(FVector(BodyBox.Min.X, Y, Z));
+					const FVector End = T.TransformPosition(FVector(BodyBox.Max.X, Y, Z));
 					E.Length = float(FVector::Dist(E.Start, End));
 					E.Dir = (End - E.Start).GetSafeNormal();
 					E.Id = (uint64(V.Id) + 1) * 2 + uint64(Side);
-					Eaves.Add(E);
+					if (E.Length > 100.f) Eaves.Add(E);
 				}
 			}
 		}
@@ -807,8 +822,10 @@ bool AIHVfxDirector::GroundZ(double X, double Y, double CamZ, double& OutZ)
 	const FVector C((double(Cell.X) + 0.5) * 200.0, (double(Cell.Y) + 0.5) * 200.0, 0.0);
 	FHitResult Hit;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(IHVfxGround), false, this);
+	// World geometry only: a person standing in the cell must never become the ground.
+	const FCollisionObjectQueryParams Objects(ECC_TO_BITFIELD(ECC_WorldStatic));
 	float Z = float(CamZ) - 100000.f; // miss: never drawn (cached so it isn't re-traced every frame)
-	if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(C.X, C.Y, CamZ + 3000.0), FVector(C.X, C.Y, CamZ - 5000.0), ECC_Visibility, Params))
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, FVector(C.X, C.Y, CamZ + 3000.0), FVector(C.X, C.Y, CamZ - 5000.0), Objects, Params))
 	{
 		Z = float(Hit.ImpactPoint.Z);
 	}
@@ -821,6 +838,12 @@ bool AIHVfxDirector::GroundZ(double X, double Y, double CamZ, double& OutZ)
 int32 AIHVfxDirector::UpdateWet(const FMoment& M, double Time, bool bHide)
 {
 	GroundTracesThisFrame = 0;
+	// Re-trace now and then: buildings go up and come down between visits.
+	if (Time - GroundCacheAt > 30.0)
+	{
+		GroundCacheAt = Time;
+		GroundCache.Reset();
+	}
 	if (WetFields.Num() != 3 || !DripField) return 0;
 	const ihv::Config& C = ihv::defaultConfig();
 	ihv::Weather W;

@@ -148,5 +148,5 @@ How they are drawn:
 
 - `ihv::wetImpacts` places impacts on a fixed world lattice inside a 24 m square around the camera. Slots fade and wrap at the square's edge, so nothing slides with the camera.
 - Ground height comes from line traces, cached per 2 m cell, with at most 48 new traces a frame.
-- `ihv::eaveDrips` hangs drops along each building's front and back top edge, at `eaveHeightShare` of its local box height. A drop swells, then falls, stretched like a rain streak.
+- `ihv::eaveDrips` hangs drops along each building's front and back top edge, at the top of its wall body (`eaveHeightShare` 1.0), out at the roof overhang; houses with Body and Roof parts only. A drop swells, then falls, stretched like a rain streak.
 - Console: `ih.vfx.Wet` and `ih.vfx.Puddles` override Lighting's values.

@@ -233,7 +233,7 @@ struct WetDef {
   double dripStretch = 4.0;              // drawn this many times taller than wide
   double dripAlpha = 0.65;
   double dripAfterRain = 0.5;            // drip level from Wet alone once the rain stops
-  double eaveHeightShare = 0.55;         // eave height as a share of the building's box height
+  double eaveHeightShare = 1.0;          // eave height as a share of the wall body's height (1 = wall top)
   double dripMaxDistanceCm = 2500.0;
   std::string colourWater = "#C9D2D6";   // grey-blue water catching the sky
   std::string colourSnow = "#F3F1EC";    // ground.snow

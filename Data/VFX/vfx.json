@@ -513,7 +513,7 @@
     "drip_stretch": 4,
     "drip_alpha": 0.65,
     "drip_after_rain": 0.5,
-    "eave_height_share": 0.55,
+    "eave_height_share": 1,
     "drip_max_distance_cm": 2500,
     "colour_water": "#C9D2D6",
     "colour_snow": "#F3F1EC"
