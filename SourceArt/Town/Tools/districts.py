@@ -12,6 +12,10 @@ the art kit lands. It holds only what the sim does not build:
   * Non-sim landmarks: St. Agnes (nave and steeple), the Undertow on its pilings, the water
     tower, the Rivoli's screen and booth, the Falls Mall, and the Iron Bridge's truss.
 
+Since TWN-17 the shopfronts, reserve-parcel dressing and St. Agnes are built from World's kit
+by kitdress.py (Districts(kit=True), the default: here they only leave a frame); the grey boxes
+for them remain behind kit=False.
+
 Sim buildings (houses, workplaces, school, town hall, cemetery lodge) are placed at runtime by
 Slice from World's kit (FindLot); Wren Street is Slice's. Nothing here goes inside Wren's box.
 
@@ -105,8 +109,13 @@ def cone(mesh, slot, c, ring, z0, z1):
 
 
 class Districts:
-    def __init__(self, gen):
+    def __init__(self, gen, kit=True):
+        """kit=True (TWN-17): shopfronts, reserve gardens/garages/sheds and St. Agnes are built
+        from World's kit by kitdress.py; here they only leave a frame in self.kit_frames (and
+        their row in self.placed). kit=False keeps the old grey boxes (the TWN-07 blockout)."""
         self.gen = gen
+        self.kit = kit
+        self.kit_frames = []  # dicts: kind, key, district, centre (m), yaw, size (m), base (m) ...
         self.t = gen.terrain
         self.levels = {d["id"]: d for d in gen.outputs()[2]["districts"]}
         self.meshes = {d: tm.Mesh(self.mesh_name(d)) for d in self.levels}
@@ -133,6 +142,11 @@ class Districts:
         lo, hi = self.footing(c, yaw, hx, hy)
         z0 = loc[2] / CM
         storeys = 2 + (pick(lot["address"], 4) == 0)
+        if self.kit:
+            self.kit_frames.append({"kind": "shop", "key": lot["address"], "district": lot["district"], "centre": c,
+                                    "yaw": yaw, "lot": (fx, fy), "storeys": storeys, "street_z": z0})
+            self.placed.append((lot["district"], "shop", lot["address"], c, (hx + 0.1, hy + 0.4), yaw, lo - 0.3))
+            return
         top = max(z0, hi) + 3.6 * storeys + 0.4
         wall = WALLS[pick(lot["address"] + "w", 3)]
         box(m, wall, c, (2 * hx, 2 * hy), lo - 0.3, top, yaw=yaw)
@@ -150,6 +164,11 @@ class Districts:
         loc, yaw = lot["transform"]["location"], lot["transform"]["yaw"]
         c = (loc[0] / CM, loc[1] / CM)
         fx, fy = lot["footprint"][0] / 100.0, lot["footprint"][1] / 100.0
+        if kind == "garden" and self.kit:
+            self.kit_frames.append({"kind": "garden", "key": lot["address"], "district": lot["district"], "centre": c,
+                                    "yaw": yaw, "lot": (fx, fy)})
+            self.placed.append((lot["district"], "garden", lot["address"], c, (fx / 2, fy / 2), yaw, None))
+            return
         if kind == "garden":
             # a hedge along the front and both sides of the building footprint
             for lx, ly, sx, sy in ((0, -fy / 2 + 0.4, fx - 0.4, 0.8), (-fx / 2 + 0.4, 0, 0.8, fy - 0.4),
@@ -166,6 +185,11 @@ class Districts:
         side = -1 if pick(lot["address"] + "s", 2) else 1
         p = local(c, yaw, side * (fx / 2 - sx / 2 - 0.3), fy / 2 - sy / 2 - 0.3)
         lo, hi = self.footing(p, yaw, sx / 2, sy / 2)
+        if self.kit:
+            self.kit_frames.append({"kind": kind, "key": lot["address"], "district": lot["district"], "centre": p,
+                                    "yaw": yaw, "lot": (fx, fy)})
+            self.placed.append((lot["district"], kind, lot["address"], p, (sx / 2 + 0.6, sy / 2 + 0.6), yaw, lo - 0.2))
+            return
         wall = WALLS[pick(lot["address"] + "w", 3)]
         box(m, wall, p, (sx, sy), lo - 0.2, hi + h, yaw=yaw)
         gable(m, "Roof", p, (sx, sy), hi + h, 1.4 if kind == "garage" else 0.8, yaw=yaw, ridge_along_x=False)
@@ -200,12 +224,21 @@ class Districts:
         m = self.meshes[self.site("st_agnes")["district"]]
         nx, ny = min(2 * hu - 6, 12.0), min(2 * hv - 6, 30.0)
         lo, hi = self.footing(c, yaw, nx / 2, ny / 2)
-        box(m, "WallB", c, (nx, ny), lo - 0.4, hi + 9.0, yaw=yaw)
-        gable(m, "Roof", c, (nx, ny), hi + 9.0, 6.0, yaw=yaw, ridge_along_x=False)
         # the door and the tower face Church Lane
         street = self.nearest_street_point(c, "church_lane")
         side = 1.0 if ((street[0] - c[0]) * -math.sin(math.radians(yaw)) + (street[1] - c[1]) * math.cos(math.radians(yaw))) > 0 else -1.0
         tower = local(c, yaw, 0, side * (ny / 2 + 2.2))
+        if self.kit:
+            # kit frame: the door (local -Y) faces Church Lane, so turn round when the lane is at +y
+            self.kit_frames.append({"kind": "church", "key": "st_agnes", "district": self.site("st_agnes")["district"],
+                                    "centre": c, "yaw": yaw + (180.0 if side > 0 else 0.0), "nave": (nx, ny)})
+            self.st_agnes_front = (tower, street)
+            tlo = self.footing(tower, yaw, 2.5, 2.5)[0]
+            self.placed.append(("bluff", "st_agnes", "st_agnes", c, (nx / 2, ny / 2), yaw, lo - 0.4))
+            self.placed.append(("bluff", "st_agnes_tower", "st_agnes", tower, (2.5, 2.5), yaw, tlo - 0.4))
+            return
+        box(m, "WallB", c, (nx, ny), lo - 0.4, hi + 9.0, yaw=yaw)
+        gable(m, "Roof", c, (nx, ny), hi + 9.0, 6.0, yaw=yaw, ridge_along_x=False)
         tlo, thi = self.footing(tower, yaw, 2.5, 2.5)
         box(m, "WallB", tower, (5.0, 5.0), tlo - 0.4, thi + 19.0, yaw=yaw)
         ring = prism(m, "Roof", tower, 3.0, 8, thi + 19.0, thi + 19.2)
@@ -334,6 +367,12 @@ def main(argv=None):
     d = build()
     for did, mesh in d.meshes.items():
         path = os.path.join(args.out, mesh.name + ".glb")
+        if not mesh.triangle_count():
+            # all of this district's buildings come from the kit now (TWN-17): no blockout mesh
+            if os.path.exists(path):
+                os.remove(path)
+            print("%s: nothing left in the blockout, not written" % path)
+            continue
         tm.write_glb(mesh, path, {"planHash": tg.plan_hash(), "district": did, "level": d.levels[did]["level"]})
         print("%s: %d triangles" % (path, mesh.triangle_count()))
     return 0
