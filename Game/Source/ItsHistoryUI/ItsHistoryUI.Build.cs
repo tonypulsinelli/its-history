@@ -39,7 +39,7 @@ public class ItsHistoryUI : ModuleRules
 	// free functions (LifeLength: ih::realSecondsPerSimDay). Checked with nm on
 	// the standalone build. Always compiled.
 	static readonly string[] SimFreeLibSources = {
-		"AchievementCatalog", "BuildPanels", "ContentSafety", "DayPlan", "GameplayCards", "HouseKit", "LifeLength", "Settings", "SettingsMenu", "Signs", "Finds", "SkipOverlay", "SpeechBubbles", "Theme"
+		"AchievementCatalog", "BuildPanels", "ContentSafety", "DayPlan", "GameplayCards", "HouseKit", "LifeLength", "Settings", "SettingsMenu", "Signs", "Finds", "SkipOverlay", "SpeechBubbles", "Theme", "UIText"
 	};
 
 	const bool bUseRawSim = false;
@@ -83,6 +83,30 @@ public class ItsHistoryUI : ModuleRules
 		// the same headers. Monolithic: only ItsHistoryBuild's copy is compiled.
 		PrivateDependencyModuleNames.Add("ItsHistoryBuild");
 		WriteMissingBuildLibWrappers(BuildLibDir);
+
+		// The Localization studio's formatter and string-table reader (UI-28): the
+		// UI's text lives in Libs/UI/Strings/UI_<Area>.csv and renders through
+		// ih::loc::format. Only the four files Libs/UI needs are compiled, through
+		// LocLib_<Name>.cpp wrappers under Private/Lib/ (committed). No other
+		// module compiles Libs/Localization yet; if one does, the monolithic
+		// duplicate-symbol rule of Libs/Build above applies here too.
+		string LocLibDir = Path.Combine(RepoRoot, "Libs", "Localization");
+		if (!Directory.Exists(LocLibDir))
+		{
+			throw new BuildException("ItsHistoryUI: localization library not found at " + LocLibDir);
+		}
+		PublicIncludePaths.Add(Path.Combine(LocLibDir, "Public"));
+		// (Its Private/ headers are found next to the .cpp files; not on the path.)
+		// The English tables: UIhUISubsystem reads Content/ItsHistory/Core/Data/UI/
+		// (packaged, NonUFS like the studios' Data/) or else the repo's Libs/UI/Strings.
+		string StringsDir = Path.Combine(LibDir, "Strings");
+		if (Directory.Exists(StringsDir))
+		{
+			foreach (string Csv in Directory.GetFiles(StringsDir, "*.csv"))
+			{
+				RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/UI/" + Path.GetFileName(Csv), Csv, StagedFileType.NonUFS);
+			}
+		}
 
 		bool bRaw = bUseRawSim || System.Environment.GetEnvironmentVariable("IH_UI_USE_RAW_SIM") == "1";
 		PublicDefinitions.Add("IH_UI_USE_RAW_SIM=" + (bRaw ? "1" : "0"));

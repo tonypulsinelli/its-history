@@ -978,3 +978,41 @@ stood near and felt. Words: `Libs/UI` `Finds` (tested, sim-free).
 Subsystem: `GetFinds()` (BlueprintPure, `FIhFindsVM`). Screen: `FindsTabButton`,
 `FindsPage`, `FindsList`, `FindsEmptyText`, `FindsHomesHeaderText`,
 `FoundHomesList` (all optional for a designer tree), `OnFindsUpdated`.
+
+## 24. The UI's words live in string tables (UI-28, Localization LOC-07)
+
+Agreed with Localization (Docs/Studios/localization.md, asks UI-LOC-2 and UI-LOC-3).
+
+- **Where the English lives:** `Libs/UI/Strings/UI_<Area>.csv`, Unreal string-table
+  CSV (`Key,SourceString,Comment,MaxChars`, sorted by key, LF, minimal quoting).
+  Keys are `ui.<area>.<id>`, table id `ItsHistory.UI_<Area>`. Every row has a
+  translator comment. Localization copies the files byte for byte into
+  `Data/Localization/StringTables/` (gather, pseudo, budgets, translations) and
+  Slice registers them in Unreal with the other tables; ItsHistoryUI never
+  registers them itself.
+- **Patterns:** the FText::Format subset of `Libs/Localization`: `{name}` args,
+  `{n}|plural(one=...,other=...)`, `|gender` with three forms (neuter = they).
+  Names and numbers are always args. Never glue English pieces in code, and never
+  put "Apoth/TP" in a row (pass `{credit}`).
+- **Code:** `ih::ui::tr("ui.day.title")`, `tr("ui.day.dare_cooldown", {{"seasons", n}})`
+  (`ItsHistoryUI/UIText.h`). A key with no row renders as the key itself.
+  Libs/UI links four files of Libs/Localization (Plural, Parse, Format,
+  StringTable); Unreal compiles them through `Private/Lib/LocLib_<Name>.cpp`.
+- **Loading:** standalone builds (ctest; QA's LibFuzz2 from its PR #270) define `IH_UI_STRINGS_DIR`
+  and load on first use. Unreal: `IhUI::LoadUiText()` at `UIhUISubsystem::Initialize`
+  reads `Content/ItsHistory/Core/Data/UI/` (staged by ItsHistoryUI.Build.cs) or the
+  repo's `Libs/UI/Strings`, then overlays
+  `Data/Localization/Translations/<culture or language>/UI_<Area>.csv` when present,
+  and picks plurals for that culture.
+- **Tests** (`UITextTests.cpp`): every table is canonical, valid and listed in
+  `uiTextTables()`; every `"ui.*"` key in Libs/UI code has a row and every row is
+  used; plural, overlay and missing-key behaviour.
+- **Adding a line:** add the row to the area's CSV (or a new `UI_<Area>.csv` plus its
+  stem in `uiTextTables()`), use `tr()`, run the UI tests, and tell Localization
+  the file list so `loc.py lint-code --update-baseline` shrinks the ratchet.
+- **Done so far (batch 1):** DayPlan, HouseKit, SettingsMenu, SkipOverlay,
+  LifeLength, DeathRebirth, Notebook (109 rows; the plural asks of UI-LOC-3 for
+  these files, the cooldown "Not again for N seasons", and the house stage that
+  used the sim's enum text). Still to move: BuildPanels, GameplayCards,
+  AchievementCatalog, TimeSkip, Wheel, UICommon, ContentSafety's display lines,
+  Signs, HudPeople's clock.

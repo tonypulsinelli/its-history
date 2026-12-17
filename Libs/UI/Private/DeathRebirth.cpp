@@ -1,6 +1,8 @@
 // Death screen and rebirth title card.
 #include "UICommon.h"
 
+#include "ItsHistoryUI/UIText.h"
+
 namespace ih {
 namespace ui {
 
@@ -21,6 +23,19 @@ std::string deathEpitaph(const Record& r) {
   lines.push_back(cur);
   if (lines.size() < 3 || lines[2].empty() || lines[2][0] == '(') return std::string();
   return lines[2];
+}
+
+// The last home's state in the UI's words (never the sim's enum text).
+std::string deathHouseStage(BuildingStage st) {
+  switch (st) {
+    case BuildingStage::Pristine: return tr("ui.death.house_stage_pristine");
+    case BuildingStage::Worn: return tr("ui.death.house_stage_worn");
+    case BuildingStage::Shabby: return tr("ui.death.house_stage_shabby");
+    case BuildingStage::Derelict: return tr("ui.death.house_stage_derelict");
+    case BuildingStage::Ruin: return tr("ui.death.house_stage_ruin");
+    case BuildingStage::EmptyLot: return tr("ui.death.house_stage_empty_lot");
+  }
+  return tr("ui.death.house_stage_worn");
 }
 
 } // namespace
@@ -69,7 +84,7 @@ DeathVM buildDeath(const World& w, SoulId soul) {
     L.houseName = safeText(b.name);
     const BuildingStage st = detail::buildingStage(w, b);
     L.houseStanding = b.generation == h.generation && st < BuildingStage::Ruin;
-    L.houseStage = b.generation == h.generation ? toString(st) : "gone, rebuilt by someone else";
+    L.houseStage = b.generation == h.generation ? deathHouseStage(st) : tr("ui.death.house_gone");
   }
   for (PersonId c : p.children) {
     ++L.childrenTotal;
@@ -98,21 +113,21 @@ DeathVM buildDeath(const World& w, SoulId soul) {
   vm.runEnd = w.runEnd;
   vm.bRunEnded = w.runState == RunState::Ended;
   vm.bEpilogue = !vm.bRunEnded && w.rebirth.active && w.rebirth.soul == soul && w.rebirth.epilogue;
-  if (vm.bEpilogue) vm.epilogueText = "Nobody is left for you to be born as. The town lives out its last years without you.";
+  if (vm.bEpilogue) vm.epilogueText = tr("ui.death.epilogue");
   if (vm.bRunEnded) {
     switch (w.runEnd) {
       case RunEnd::Extinction:
-        vm.runEndTitle = "Extinction";
-        vm.runEndText = "The last resident is gone. There is nobody left to be born as.";
+        vm.runEndTitle = tr("ui.death.run_end_extinction_title");
+        vm.runEndText = tr("ui.death.run_end_extinction");
         break;
       case RunEnd::NoBirths:
-        vm.runEndTitle = "The End";
-        vm.runEndText = "Eighty years passed and no child was born. Your soul had nowhere to go.";
+        vm.runEndTitle = tr("ui.death.run_end_title");
+        vm.runEndText = tr("ui.death.run_end_no_births");
         break;
       case RunEnd::Retired:
       case RunEnd::None:
-        vm.runEndTitle = "The End";
-        vm.runEndText = "The run is over.";
+        vm.runEndTitle = tr("ui.death.run_end_title");
+        vm.runEndText = tr("ui.death.run_end_over");
         break;
     }
   }
@@ -146,7 +161,7 @@ BirthCandidateVM buildBirthCandidate(const World& w, SoulId soul, PersonId mothe
   c.familyName = safeText(m.household != kNone ? w.households[size_t(m.household)].familyName : m.lastName);
   if (m.household != kNone) {
     const BuildingId home = w.households[size_t(m.household)].home;
-    c.home = home != kNone ? safeText(w.building(home).name) : std::string("No home of their own");
+    c.home = home != kNone ? safeText(w.building(home).name) : tr("ui.death.no_home");
   }
   bool tiedM = false, tiedF = false;
   std::string note = detail::pastLifeTie(w, soul, mother, &tiedM);
