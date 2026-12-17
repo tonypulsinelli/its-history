@@ -101,6 +101,11 @@ void AIHPlayerController::SetupInputComponent()
 	Button(TEXT("IA_Notebook"), EKeys::N, &AIHPlayerController::OnNotebook);
 	Button(TEXT("IA_Cancel"), EKeys::Escape, &AIHPlayerController::OnCancel);
 	Button(TEXT("IA_Confirm"), EKeys::Enter, &AIHPlayerController::OnConfirm);
+#if !UE_BUILD_SHIPPING
+	// Test keys for the first playable (not in Shipping): F8 skips a season (13 weeks), F9 ends the life now.
+	Button(TEXT("IA_DebugSkipSeason"), EKeys::F8, &AIHPlayerController::OnDebugSkipSeason);
+	Button(TEXT("IA_DebugDie"), EKeys::F9, &AIHPlayerController::OnDebugDie);
+#endif
 }
 
 void AIHPlayerController::BeginPlay()
@@ -223,6 +228,24 @@ static UIHGameplaySubsystem* GameplayOf(const APlayerController* PC)
 void AIHPlayerController::OnAutopilot(const FInputActionValue&)
 {
 	if (UIHGameplaySubsystem* G = GameplayOf(this)) G->SetAutopilot(!G->IsAutopilot());
+}
+
+void AIHPlayerController::OnDebugSkipSeason(const FInputActionValue&)
+{
+	if (UIHSimSubsystem* S = UIHSimSubsystem::Get(this))
+	{
+		UE_LOG(LogTemp, Display, TEXT("IH_DEBUG skip season (F8)"));
+		S->AdvanceWeeks(13);
+	}
+}
+
+void AIHPlayerController::OnDebugDie(const FInputActionValue&)
+{
+	if (UIHSimSubsystem* S = UIHSimSubsystem::Get(this))
+	{
+		UE_LOG(LogTemp, Display, TEXT("IH_DEBUG die now (F9)"));
+		S->DebugDie(TEXT("Heart failure"));
+	}
 }
 
 void AIHPlayerController::SetPlayerSpeed(EIHSpeed Speed)

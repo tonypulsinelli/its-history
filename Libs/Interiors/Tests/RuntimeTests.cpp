@@ -163,11 +163,11 @@ void testBuildingRecipes() {
   CHECK(ihi::recipeFor(d, "Workplace", "Clinic") == "storefront");
   CHECK(ihi::recipeFor(d, "Workplace", "Newspaper") == "storefront");
   CHECK(ihi::recipeFor(d, "Workplace", "Diner") == "diner");
-  CHECK(ihi::recipeFor(d, "Workplace", "Lumber Mill").empty()); // kit: workshop, no interior yet
-  CHECK(ihi::recipeFor(d, "Workplace", "Auto Shop").empty());
-  CHECK(ihi::recipeFor(d, "Workplace", "Hollow Creek Farms").empty());
+  CHECK(ihi::recipeFor(d, "Workplace", "Lumber Mill") == "workshop"); // INT-09: kit workshop
+  CHECK(ihi::recipeFor(d, "Workplace", "Auto Shop") == "workshop");
+  CHECK(ihi::recipeFor(d, "Workplace", "Hollow Creek Farms") == "farmhouse"); // our proposal to World art
   CHECK(ihi::recipeFor(d, "Workplace", "Hat Shop") == "storefront"); // the kit's fallback
-  CHECK(ihi::recipeFor(d, "TownHall", "Town Hall").empty());
+  CHECK(ihi::recipeFor(d, "TownHall", "Town Hall") == "town_hall");
   CHECK(ihi::recipeFor(d, "Cemetery", "Cemetery").empty());
   CHECK(ihi::recipeFor(d, "Shop", "101 Main Street").empty()); // a Town lot kind, not a sim kind
   CHECK(ihi::recipeRow(d, "Workplace", "Diner") != nullptr && ihi::recipeRow(d, "Workplace", "Diner")->workplace == "Diner");
@@ -192,7 +192,7 @@ void testBuildingRecipes() {
   CHECK(config.empty() || named == simWorkplaces);
 
   // Agrees with World art's kit (Data/World/kit.json assembly.sim_kind_to_recipe): the same
-  // recipe where we have its rooms, none where we don't (the workshop).
+  // recipe where we have its rooms, none where we don't.
   const std::string kit = readText(std::string(IHI_DATA_DIR) + "/../World/kit.json");
   const size_t map = kit.find("\"sim_kind_to_recipe\"");
   CHECK(kit.empty() || map != std::string::npos);
@@ -200,7 +200,9 @@ void testBuildingRecipes() {
     if (kit.empty() || map == std::string::npos || r.kind != "Workplace" || r.workplace == "*") continue;
     const size_t key = kit.find("\"" + r.workplace + "\":", map);
     if (key == std::string::npos) {
-      CHECK(r.recipe == "-"); // the kit builds no body for it: nothing to dress
+      // The kit names no body for it (it falls back to the storefront): nothing to dress, or a
+      // recipe of ours the kit doesn't have yet (INT-09's farmhouse, asked of World art).
+      CHECK(r.recipe == "-" || (ihi::hasRecipe(d, r.recipe) && kit.find("\"" + r.recipe + "\": {") == std::string::npos));
       continue;
     }
     const size_t q0 = kit.find('"', kit.find(':', key) + 1);
@@ -263,6 +265,10 @@ void testOpeningHours() {
   CHECK(ihi::openAt(always, 3));
   const ihi::RecipeRow* store = ihi::recipeRow(d, "Workplace", "Corner Store");
   CHECK(store != nullptr && ihi::workFloor(*store, 0) && !ihi::workFloor(*store, 1)); // the flat keeps its lamps
+  const ihi::RecipeRow* farm = ihi::recipeRow(d, "Workplace", "Hollow Creek Farms"); // INT-09
+  CHECK(farm != nullptr && farm->hasHours && ihi::workFloor(*farm, 0) && !ihi::workFloor(*farm, 1)); // the hands sleep upstairs
+  const ihi::RecipeRow* hall = ihi::recipeRow(d, "TownHall", "Town Hall");
+  CHECK(hall != nullptr && ihi::openAt(*hall, 10) && !ihi::openAt(*hall, 20) && ihi::workFloor(*hall, 1));
   const ihi::RecipeRow* house = ihi::recipeRow(d, "House", "");
   CHECK(house != nullptr && !house->hasHours && !ihi::workFloor(*house, 0) && ihi::openAt(*house, 3));
   ihi::RecipeRow list;

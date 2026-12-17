@@ -171,8 +171,14 @@ Vehicle ownedVehicle(const Config& c, const Town& town, const Home& home, int sl
   const FleetConfig& f = c.fleet;
   const double wealth = bandWealth(f, home.wealth01);
   const uint64_t base = hash(town.worldSeed, home.household, bike ? kBike : kSlot, uint64_t(slot));
+  // Run-down homes (Shabby or worse) hang on to old cars: longer cycles, older
+  // used cars, driven until they nearly fall apart. By the house's stage, so a
+  // car only changes when the house crosses a stage edge.
+  const double rundown = home.wear >= f.rundownMinHouseWear ? stageFloor(home.wear) / 100.0 : 0.0;
+  const double scrapAt = rundown > 0.0 ? f.rundownScrapWear : f.scrapWear;
   // Ownership cycle: richer homes trade in sooner.
-  const double L = lerp(f.keepYearsMin, f.keepYearsMax, unit(hash(base, kLen)) * (1.0 - 0.5 * wealth));
+  const double L = lerp(f.keepYearsMin, f.keepYearsMax, unit(hash(base, kLen)) * (1.0 - 0.5 * wealth)) *
+                   (1.0 + f.rundownKeepMul * rundown);
   const double offset = unit(hash(base, kOff)) * L;
   const double year = double(town.year);
   const double cycle = std::floor((year - offset) / L);
@@ -186,7 +192,8 @@ Vehicle ownedVehicle(const Config& c, const Town& town, const Home& home, int sl
   const double homeTerm = f.homeWearShare * home.wear;
   const double townTerm = f.townWearShare * town.meanWear;
   for (int k = 0;; ++k) {
-    const double used = unit(hash(h, kUsed)) * lerp(f.usedAgeMaxPoor, f.usedAgeMaxRich, wealth);
+    const double used = unit(hash(h, kUsed)) * lerp(f.usedAgeMaxPoor, f.usedAgeMaxRich, wealth) *
+                        (1.0 + f.rundownUsedMul * rundown);
     const int style = pickStyle(f, used + L * 0.5, h);
     const bool pickup = !bike && outskirts(home.district) && unit(hash(h, kPickup)) < f.pickupChanceOutskirts;
     v.model = pickModel(c, style, wealth, pickup, bike, h);
@@ -197,13 +204,13 @@ Vehicle ownedVehicle(const Config& c, const Town& town, const Home& home, int sl
     v.boughtYear = int(std::floor(start));
     v.ageYears = used + (year - start);
     v.wear = vehicleWear(c, v.ageYears, care, home.wear, town.meanWear);
-    if (v.wear < f.scrapWear || k >= 4) {
-      if (v.wear >= f.scrapWear) v.wear = f.scrapWear * 0.999;
+    if (v.wear < scrapAt || k >= 4) {
+      if (v.wear >= scrapAt) v.wear = scrapAt * 0.999;
       break;
     }
     // Scrapped early: the replacement was bought the year this one hit scrapWear.
     const double rate = f.wearPerYear * care;
-    double scrapAge = rate > 0.0 ? (f.scrapWear - homeTerm - townTerm) / rate : used;
+    double scrapAge = rate > 0.0 ? (scrapAt - homeTerm - townTerm) / rate : used;
     if (scrapAge < used) scrapAge = used;
     start += scrapAge - used;
     if (start > year) start = year;
@@ -282,9 +289,15 @@ Fleet buildFleet(const Config& c, const Town& town) {
         if (unit(hash(town.worldSeed, home.household, kBike, uint64_t(k))) < f.bikePerChild)
           add(ownedVehicle(c, town, home, k, true));
     }
-    if (home.household == 0 && home.wear >= f.abandonedMinHouseWear) {
+    // A dead car on blocks: at an empty run-down house (left behind), or in the
+    // yard of a run-down house people still live in. One roll per building and
+    // generation, with the yard's chance below the empty house's, so a yard wreck
+    // is still there after the family leaves, until the lot is rebuilt.
+    const bool occupied = alive && home.household != 0;
+    const double wreckChance = occupied ? f.yardWreckChance : f.abandonedChance;
+    if (home.wear >= f.abandonedMinHouseWear) {
       const uint64_t h = hash(town.worldSeed, kAbandoned, home.building, uint64_t(int64_t(home.generation)));
-      if (unit(h) < f.abandonedChance) {
+      if (unit(h) < wreckChance) {
         Vehicle v;
         v.role = Role::Abandoned;
         v.home = home.address;

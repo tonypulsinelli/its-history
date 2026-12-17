@@ -49,8 +49,12 @@ or licence plates. Visual only: any crash with an outcome is rolled by the sim.
 
 Per-instance custom data on every vehicle mesh (one HISM per model):
 `[0]` Wear 0..1 (World's slot rule), `[1..3]` paint linear, `[4]` dirt 0..1, `[5]` headlights,
-`[6]` braking, `[7]` on blocks. World art's master material `M_ITH_Vehicle`
-reads these. Meshes: pivot on the ground, nose along +X. Until real meshes land
+`[6]` braking, `[7]` on blocks. Our master material `M_ITH_Vehicle` reads these
+(VEH-04, built by `Game/Scripts/ith_veh_materials.py`). `BuildMeshes` overrides the
+HISM slots with `MI_ITH_Vehicle_*` when they exist (else meshes keep theirs, logged once):
+placeholder box slot 0 -> Body; World's kit cars Trim (the painted body) -> Body,
+Metal -> Trim, Glass -> Glass, Ground -> Tyre, Sign (tail lamps) -> Lights, Wall (wood
+panel) kept; meshes with a Body/Paint slot keep Trim -> Trim. Meshes: pivot on the ground, nose along +X. Until real meshes land
 each model is a box of its real size. Console: `ih.veh.debug`, `ih.veh.stats`,
 `ih.veh.freeze`, `ih.veh.reload`.
 

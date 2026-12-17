@@ -1,5 +1,5 @@
 {
- "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D). Keys Footstep.<Surface>.<n> and Amb.Decayed.<Day|Night> are not fired by the sim: the audio director (AUD-03) looks them up in Events. Kind 'vehicle' (folder Vehicles) is mono and dry, length from the engine's GAME entry; its event keys are the sound ids (VEH_*), which the game's vehicle audio looks up. Keys in eventsNotMapped are removed from DA_ITH_AudioSet by the import, so a sound moved to the director never plays twice. Kind 'weather' (folder Weather) is stereo and dry (2D beds and thunder laid over the town), built like 'vehicle' (length from GAME, loops exactly periodic); its event keys are the sound ids (WX_*).",
+ "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D). Keys Footstep.<Surface>.<n> and Amb.Decayed.<Day|Night> are not fired by the sim: the audio director (AUD-03) looks them up in Events. Kind 'vehicle' (folder Vehicles) is mono and dry, length from the engine's GAME entry; its event keys are the sound ids (VEH_*), which the game's vehicle audio looks up. Keys in eventsNotMapped are removed from DA_ITH_AudioSet by the import, so a sound moved to the director never plays twice. Kind 'weather' (folder Weather) is stereo and dry (2D beds and thunder laid over the town), built like 'vehicle' (length from GAME, loops exactly periodic); its event keys are the sound ids (WX_*). Kind 'oneshot' in folder Scenes (AUD-08) is played by the audio director on the death, birth and milestone scene cues: SCN_Birth_<tail> (event keys = ids) is the new life's motif at life 1's key, pitched per life by the game.",
  "eventsNotMapped": {
   "Fact.Conception": "Never voiced: intimacy stays off-screen",
   "Fact.Sabotage": "Verb.Sabotage already plays",
@@ -9,11 +9,12 @@
   "Phase.Boot": "Silent",
   "Fact.Diary": "Verb.WriteDiary already plays",
   "Fact.Town": "Silent for now: town news needs its own cue (later card)",
-  "Fact.Reincarnation": "Skip.Land / Skip.Loop already play",
+  "Fact.Reincarnation": "The birth motif / Skip.Land / Skip.Loop already play",
   "Fact.Unknown": "Fallback name, silent",
   "Speed.Ultra": "Debug speed, silent",
   "Phase.TimeSkip": "The audio director plays the time-skip on the cinematic's cues (Skip.*); Skip.Fallback when no cinematic runs",
-  "Phase.Reborn": "The audio director plays Skip.Land on the cinematic's skip.land cue, or on Reborn if it never came"
+  "Phase.Reborn": "The audio director lands the rebirth with the birth scene's motif (birth.motif), or Skip.Land on Reborn when no birth scene plays it",
+  "Phase.Dying": "The audio director plays Death.Settle on the cinematic's death.settle cue, or on Dying when no cinematic runs"
  },
  "sounds": [
   {
@@ -326,7 +327,7 @@
    "mono": false,
    "seed": 109,
    "events": [
-    "Phase.Dying"
+    "Death.Settle"
    ],
    "peakDb": -3
   },
@@ -1367,6 +1368,214 @@
    "seed": 413,
    "events": [
     "WX_Thunder_Far_02"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "SCN_Birth_None",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Birth_None",
+   "loop": false,
+   "mono": false,
+   "seed": 414,
+   "events": [
+    "SCN_Birth_None"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SCN_Birth_OldAge",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Birth_OldAge",
+   "loop": false,
+   "mono": false,
+   "seed": 415,
+   "events": [
+    "SCN_Birth_OldAge"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SCN_Birth_Illness",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Birth_Illness",
+   "loop": false,
+   "mono": false,
+   "seed": 416,
+   "events": [
+    "SCN_Birth_Illness"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SCN_Birth_Accident",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Birth_Accident",
+   "loop": false,
+   "mono": false,
+   "seed": 417,
+   "events": [
+    "SCN_Birth_Accident"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SCN_Birth_Violence",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Birth_Violence",
+   "loop": false,
+   "mono": false,
+   "seed": 418,
+   "events": [
+    "SCN_Birth_Violence"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SCN_Birth_Childbirth",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Birth_Childbirth",
+   "loop": false,
+   "mono": false,
+   "seed": 419,
+   "events": [
+    "SCN_Birth_Childbirth"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SCN_Birth_Loop",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Birth_Loop",
+   "loop": false,
+   "mono": false,
+   "seed": 420,
+   "events": [
+    "SCN_Birth_Loop"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SCN_Death_Release",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Death_Release",
+   "loop": false,
+   "mono": false,
+   "seed": 421,
+   "events": [
+    "Death.Release"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SCN_Birth_Breath",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Birth_Breath",
+   "loop": false,
+   "mono": false,
+   "seed": 422,
+   "events": [
+    "Birth.Breath"
+   ],
+   "peakDb": -9
+  },
+  {
+   "id": "SCN_Birth_Face",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Birth_Face",
+   "loop": false,
+   "mono": false,
+   "seed": 423,
+   "events": [
+    "Birth.Face"
+   ],
+   "peakDb": -9
+  },
+  {
+   "id": "SCN_Birth_Echo",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Birth_Echo",
+   "loop": false,
+   "mono": false,
+   "seed": 424,
+   "events": [
+    "Birth.Echo"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "SCN_Mile_Tender",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Mile_Tender",
+   "loop": false,
+   "mono": false,
+   "seed": 425,
+   "events": [
+    "Milestone.Tender"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "SCN_Mile_Proud",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Mile_Proud",
+   "loop": false,
+   "mono": false,
+   "seed": 426,
+   "events": [
+    "Milestone.Proud"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "SCN_Mile_Sorrow",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Mile_Sorrow",
+   "loop": false,
+   "mono": false,
+   "seed": 427,
+   "events": [
+    "Milestone.Sorrow"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "SCN_Mile_Echo",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Mile_Echo",
+   "loop": false,
+   "mono": false,
+   "seed": 428,
+   "events": [
+    "Milestone.Echo"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "SCN_Mile_SchoolBell",
+   "kind": "oneshot",
+   "folder": "Scenes",
+   "asset": "SW_ITH_SCN_Mile_SchoolBell",
+   "loop": false,
+   "mono": false,
+   "seed": 429,
+   "events": [
+    "Milestone.SchoolBell"
    ],
    "peakDb": -6
   }

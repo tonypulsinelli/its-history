@@ -55,6 +55,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory")
 	void SetHighlighted(bool bOn);
 
+	// Window glow (World #245 per-instance custom data: 3 = driven, 4 = glow, 5..7 = RGB).
+	// Finds the window instance nearest LocalPos (actor space, within MaxDistCm) in this actor's
+	// instanced mesh components whose mesh name contains "Window", and writes its custom data.
+	// Returns false if no window instance is that close. Interiors calls it on OnRoomLightChanged.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory")
+	bool SetWindowGlow(FVector LocalPos, float Glow, FLinearColor Color, float MaxDistCm = 100.f);
+
 	UFUNCTION(BlueprintImplementableEvent, Category = "ItsHistory")
 	void OnBuildingViewChanged(const FIHBuildingView& NewView, bool bStageChanged);
 

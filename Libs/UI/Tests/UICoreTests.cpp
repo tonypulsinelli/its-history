@@ -1195,7 +1195,8 @@ TEST_CASE(ui_achievement_catalog_covers_every_sim_achievement) {
                          "Legend", "Ghost Town", "Ordinary Life", "Your Own Mother"})
     CHECK_MSG(findAchievement(id) != nullptr, id);
   for (const AchievementDef& d : achievementCatalog()) {
-    CHECK(!containsIntimateWording(d.description));
+    CHECK(!containsIntimateWording(achievementDescription(d)));
+    CHECK_MSG(!achievementDescription(d).empty() && achievementName(d) == d.id, d.id); // Narrative's row exists
     if (d.category == AchievementCategory::CausalLoop) CHECK(d.bHiddenUntilEarned);
   }
   // Merged with a soul: unearned loops are hidden, earned ones are shown.

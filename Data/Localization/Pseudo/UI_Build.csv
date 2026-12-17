@@ -1,0 +1,92 @@
+Key,SourceString,Comment,MaxChars
+ui.build.also_removes,[Áļšö ŕémövéš: {list}~~~~~~],"{list} = piece names joined with "", "".",220
+ui.build.article,[á {name}~],"English article before a piece name starting with a consonant sound. {name} = piece name, lower case. Translate to the natural form; it may need no article.",220
+ui.build.article_vowel,[áñ {name}~~],English article before a vowel sound. Translate like ui.build.article.,220
+ui.build.avail_cant_afford,[Ýöü çáñ'ŧ áƒƒöŕð íŧ ({price}).~~~~~~~],"{price} = e.g. ""$1200"".",220
+ui.build.avail_no_support,[Ñééðš á ĥöüšé ŧö ĝö öñ.~~~~~~~],Why a catalog item is greyed out.,220
+ui.build.avail_teen,[Ĝŕöŵñ-üþš öñļý. Ŧééñš çáñ ŵöŕķ öñ ŧĥé íñšíðé öƒ ŧĥé ĥöüšé.~~~~~~~~~~~~~~~~~~],Why a catalog item is greyed out.,220
+ui.build.avail_tenant,[Ýöü ŕéñŧ ĥéŕé. Öñļý ŧĥíñĝš ƒöŕ ýöüŕ öŵñ ŕööm.~~~~~~~~~~~~~~],Why a catalog item is greyed out.,220
+ui.build.built_by,[Büíļŧ bý {name}~~~~],{name} = someone the character knows.,220
+ui.build.built_by_stranger,[Büíļŧ bý šöméöñé ýöü ðöñ'ŧ ķñöŵ~~~~~~~~~~],Who built a piece of the house.,220
+ui.build.built_by_town,[Büíļŧ bý ŧĥé ŧöŵñ~~~~~~~],Who built a piece of the house.,220
+ui.build.built_by_you,[Büíļŧ bý ýöü~~~~~],Who built a piece of the house.,220
+ui.build.days,"[{days}|plural(one=1 ðáý,other={days} ðáýš)~~]",Build or permit time.,220
+ui.build.echo_built,[Ýöü büíļŧ ŧĥíš.~~~~~~],A strong feeling of a past-life build.,220
+ui.build.echo_built_kept,[Ýöü büíļŧ ŧĥíš. Šöméöñé ĥáš ļööķéð áƒŧéŕ íŧ.~~~~~~~~~~~~~~],"As above, restored by someone else.",220
+ui.build.echo_built_marked,[Ýöü büíļŧ ŧĥíš. Ýöüŕ máŕķ íš šŧíļļ öñ íŧ.~~~~~~~~~~~~~],"As above, with initials or a carving still there.",220
+ui.build.echo_familiar,[Ŧĥíš ƒééļš ƒámíļíáŕ.~~~~~~~~],A faint feeling of a past-life build.,220
+ui.build.echo_gone,[Ýöü büíļŧ {thing} ĥéŕé öñçé. Íŧ'š ĝöñé.~~~~~~~~~~],"{thing} = ""a pool"", ""an upstairs room"" (from ui.build.article). Never name reincarnation.",220
+ui.build.echo_missing,[Šöméŧĥíñĝ íš míššíñĝ ĥéŕé.~~~~~~~~],A faint feeling of a lost past-life build.,220
+ui.build.echo_note,[Öñļý ýöü ƒééļ ŧĥíš.~~~~~~~~],"A feeling only the player gets, from something a past life built.",220
+ui.build.floor_basement,[Bášéméñŧ~~~~],"Where a piece is, in the inspect list.",220
+ui.build.floor_ground,[Ĝŕöüñð ƒļööŕ~~~~~],"Where a piece is, in the inspect list.",220
+ui.build.floor_n,[Fļööŕ {floor}~~~],Where a piece is. {floor} = 3 or more (the ground floor is 1).,220
+ui.build.floor_roof,[Ŕööƒ~~],"Where a piece is, in the inspect list.",220
+ui.build.floor_upstairs,[Üþšŧáíŕš~~~~],"Where a piece is, in the inspect list.",220
+ui.build.floor_yard,[Ýáŕð~~],"Where a piece is, in the inspect list.",220
+ui.build.free,[Fŕéé~~],Price of nothing.,220
+ui.build.heading,[Büíļð~~],Build panel title.,220
+ui.build.heading_teen,[Fíx üþ ŧĥé ĥöüšé~~~~~~~],Build panel title for a teenager.,220
+ui.build.heading_tenant,[Ðéçöŕáŧé ýöüŕ ŕööm~~~~~~~~],Build panel title for a tenant.,220
+ui.build.heritage_listed,[Ĥéŕíŧáĝé ļíšŧéð. Ļáŧéŕ öŵñéŕš ŵíļļ möšŧļý ķééþ ŵĥáŧ'š ĥéŕé.~~~~~~~~~~~~~~~~~~],The house is protected.,220
+ui.build.hint_grows,[Ĝŕöŵš íñšŧéáð öƒ ŵéáŕíñĝ.~~~~~~~~],"Hint on a catalog item. ""Once a life"" = once per character.",220
+ui.build.hint_kept,[Ļáŧéŕ öŵñéŕš ŧéñð ŧö ķééþ íŧ.~~~~~~~~~],"Hint on a catalog item. ""Once a life"" = once per character.",220
+ui.build.hint_replaced,[Ļáŧéŕ öŵñéŕš öƒŧéñ ŕéþļáçé íŧ.~~~~~~~~~],"Hint on a catalog item. ""Once a life"" = once per character.",220
+ui.build.hint_signature,"[Ļéávéš ýöüŕ máŕķ. Fŕéé, öñçé á ļíƒé.~~~~~~~~~~~]","Hint on a catalog item. ""Once a life"" = once per character.",220
+ui.build.hint_survivor,[Çáñ öüŧļášŧ ŧĥé ĥöüšé.~~~~~~~],"Hint on a catalog item. ""Once a life"" = once per character.",220
+ui.build.hint_teen,[Ŧééñš çáñ ðö ŧĥíš ŧöö.~~~~~~~],"Hint on a catalog item. ""Once a life"" = once per character.",220
+ui.build.hint_wears_fast,[Ŵéáŕš qüíçķļý.~~~~~~],"Hint on a catalog item. ""Once a life"" = once per character.",220
+ui.build.hint_wears_slow,[Ŵéáŕš šļöŵļý.~~~~~~],"Hint on a catalog item. ""Once a life"" = once per character.",220
+ui.build.hint_yard,[Ĝöéš íñ ŧĥé ýáŕð.~~~~~~~],"Hint on a catalog item. ""Once a life"" = once per character.",220
+ui.build.instant,[Íñšŧáñŧ~~~],Build time of zero days.,220
+ui.build.it,[íŧ~],"Stands in for an unnamed piece, lower case.",220
+ui.build.name_count,[{name} ({count})~~],"A piece name with how many, e.g. ""Window (3)"".",220
+ui.build.permit_granted,[Þéŕmíŧ ĝŕáñŧéð~~~~~~],Tag.,220
+ui.build.piece_height_chart,[Ĥéíĝĥŧ máŕķš~~~~~],Name of a build catalog piece.,220
+ui.build.piece_initials_step,[Íñíŧíáļš íñ ŧĥé šŧéþ~~~~~~~~],Name of a build catalog piece.,220
+ui.build.piece_pool_large,[Ļáŕĝé þööļ~~~~],Name of a build catalog piece.,220
+ui.build.piece_room_upper,[Üþšŧáíŕš ŕööm~~~~~~],Name of a build catalog piece.,220
+ui.build.piece_treehouse,[Ŧŕééĥöüšé~~~~],Name of a build catalog piece.,220
+ui.build.piece_tv_crt,[Ŧéļévíšíöñ~~~~],Name of a build catalog piece.,220
+ui.build.ready_in,[Ŕéáðý íñ {days}~~~~],"{days} = e.g. ""3 days"".",220
+ui.build.reason_cant_afford,"[Ýöü çáñ'ŧ áƒƒöŕð íŧ: {total}, áñð ýöü ĥávé {money}.~~~~~~~~~~~~]","{total} and {money} are prices, e.g. ""$950"".",220
+ui.build.reason_debt,[Ýöü'ŕé {debt} íñ ðébŧ. Þáý ŧĥáŧ öƒƒ ƒíŕšŧ.~~~~~~~~~~~],"{debt} = e.g. ""$300"".",220
+ui.build.reason_permit,"[Fíļé á þéŕmíŧ áŧ ŧĥé ŧöŵñ ĥáļļ ƒíŕšŧ: {fee}, ŧĥéñ {days} ŧö ŵáíŧ.~~~~~~~~~~~~~~~~~]","{fee} = e.g. ""$120"", {days} = e.g. ""3 days"".",220
+ui.build.reason_with_blocker,[{reason} ({blocker})~~],"{reason} = why it can't be placed, {blocker} = the piece in the way.",220
+ui.build.refuse_holds_up,[Šöméŧĥíñĝ éļšé ŕéšŧš öñ íŧ. Ŧáķé ŧĥáŧ áŵáý ƒíŕšŧ.~~~~~~~~~~~~~~~],Build mode: why this can't be placed or changed.,220
+ui.build.refuse_needs_permit,[Fíļé á þéŕmíŧ áŧ ŧĥé ŧöŵñ ĥáļļ ƒíŕšŧ.~~~~~~~~~~~~],Build mode: why this can't be placed or changed.,220
+ui.build.refuse_no_support,[Ŧĥéŕé'š ñöŧĥíñĝ ĥéŕé ŧö ĥöļð íŧ üþ.~~~~~~~~~~~],Build mode: why this can't be placed or changed.,220
+ui.build.refuse_occupied,[Šöméŧĥíñĝ íš áļŕéáðý ŧĥéŕé.~~~~~~~~~],Build mode: why this can't be placed or changed.,220
+ui.build.refuse_other,[Ýöü çáñ'ŧ ðö ŧĥáŧ ĥéŕé.~~~~~~~],Build mode: why this can't be placed or changed.,220
+ui.build.refuse_teen_interior,"[Ŧééñš çáñ ŵöŕķ öñ ŧĥé íñšíðé öƒ ŧĥé ĥöüšé, ñöŧ áðð ŧö íŧ.~~~~~~~~~~~~~~~~~~]",Build mode: why this can't be placed or changed.,220
+ui.build.refuse_tenant,"[Ýöü ŕéñŧ ĥéŕé, šö öñļý ýöüŕ öŵñ ŕööm íš ýöüŕš ŧö çĥáñĝé.~~~~~~~~~~~~~~~~~]",Build mode: why this can't be placed or changed.,220
+ui.build.refuse_too_steep,[Ŧĥé ĝŕöüñð šļöþéš ŧöö müçĥ ĥéŕé ƒöŕ á þööļ.~~~~~~~~~~~~~],Build mode: why this can't be placed or changed.,220
+ui.build.refuse_too_young,[Çĥíļðŕéñ çáñ'ŧ büíļð öŕ büý. Ŧĥáŧ çöméš ļáŧéŕ.~~~~~~~~~~~~~~],Build mode: why this can't be placed or changed.,220
+ui.build.refuse_unknown_piece,[Ŧĥáŧ íšñ'ŧ íñ ŧĥé çáŧáļöĝ.~~~~~~~~],Build mode: why this can't be placed or changed.,220
+ui.build.remnant,[Ŵĥáŧ'š ļéƒŧ öƒ íŧ~~~~~~~],Condition of a ruined piece.,220
+ui.build.remove,[Ŕémövé {name}~~~],Hover title when removing a piece.,220
+ui.build.restored_by,[Ŕéšŧöŕéð bý {name}~~~~~],{name} = someone the character knows.,220
+ui.build.restored_by_stranger,[Ŕéšŧöŕéð bý šöméöñé ýöü ðöñ'ŧ ķñöŵ~~~~~~~~~~~],Who restored a piece of the house.,220
+ui.build.restored_by_town,[Ŕéšŧöŕéð bý ŧĥé ŧöŵñ~~~~~~~~],Who restored a piece of the house.,220
+ui.build.restored_by_you,[Ŕéšŧöŕéð bý ýöü~~~~~~],Who restored a piece of the house.,220
+ui.build.sell,[Šéļļ {name}~~],Hover title when removing furniture.,220
+ui.build.something,[šöméŧĥíñĝ~~~~],"Stands in for an unnamed piece, lower case.",220
+ui.build.sub_owner,[Ýöü ĥávé {money}.~~~~],"{money} = e.g. ""$400"".",220
+ui.build.sub_teen,"[Ŧééñš çáñ çĥáñĝé áñýŧĥíñĝ íñšíðé, büŧ çáñ'ŧ büíļð öñ. Ýöü ĥávé {money}.~~~~~~~~~~~~~~~~~~~~]","{money} = e.g. ""$40"".",220
+ui.build.sub_tenant,[Ýöü ŕéñŧ ĥéŕé. Ýöü ĥávé {money}.~~~~~~~~],"{money} = e.g. ""$40"".",220
+ui.build.tab_furniture,[Füŕñíŧüŕé~~~~],Buy catalog tab.,220
+ui.build.tab_openings,[Ðööŕš & ŵíñðöŵš~~~~~~],Buy catalog tab.,220
+ui.build.tab_other,[Öŧĥéŕ~~],Buy catalog tab.,220
+ui.build.tab_stairs_roofs,[Šŧáíŕš & ŕööƒš~~~~~~],Buy catalog tab.,220
+ui.build.tab_structure,[Ŕöömš & šŧŕüçŧüŕé~~~~~~~],Buy catalog tab.,220
+ui.build.tab_surfaces,[Þáíñŧ & ƒļööŕš~~~~~~],Buy catalog tab.,220
+ui.build.tab_yard,[Ýáŕð & ĝáŕðéñ~~~~~~],Buy catalog tab.,220
+ui.build.total_with_permit,[{total} ŵíŧĥ ŧĥé þéŕmíŧ~~~~~~~],"{total} = e.g. ""$950"".",220
+ui.build.wear_derelict,[Fáļļíñĝ áþáŕŧ~~~~~~],Condition of a piece of the house.,220
+ui.build.wear_empty_lot,[Báŕéļý ŧĥéŕé~~~~~],Condition of a piece of the house.,220
+ui.build.wear_kept,[Ŵéļļ ķéþŧ~~~~],Condition of a piece of the house.,220
+ui.build.wear_new,[Ñéŵ~~],Condition of a piece of the house.,220
+ui.build.wear_ruin,[Á ŕüíñ~~~],Condition of a piece of the house.,220
+ui.build.wear_shabby,[Šĥábbý~~~],Condition of a piece of the house.,220
+ui.build.wear_unknown,[Üñķñöŵñ~~~],Condition of a piece of the house.,220
+ui.build.wear_worn,[Ŵöŕñ~~],Condition of a piece of the house.,220

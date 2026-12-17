@@ -434,8 +434,8 @@ void testRecipeLayouts() {
   g_test = "recipe layouts";
   const ihi::Data& d = data();
   std::vector<std::string> rs = recipes();
-  CHECK(rs.size() >= 4);
-  for (const char* want : {"house_a", "storefront", "diner", "school"}) {
+  CHECK(rs.size() >= 7);
+  for (const char* want : {"house_a", "storefront", "diner", "school", "workshop", "town_hall", "farmhouse"}) {
     bool found = false;
     for (const std::string& r : rs) found = found || r == want;
     CHECK_MSG(found, std::string(want));
@@ -464,6 +464,8 @@ void testRecipeLayouts() {
   CHECK(d.ceilingHeight("house_a", 0) == 300 && d.ceilingHeight("house_a", 1) == 280);
   CHECK(d.floorZ("storefront", 1) == 460); // over a 400 cm shop storey
   CHECK(d.floorZ("no_such_recipe", 1) == 360); // unlisted recipes fall back to House A's
+  CHECK(d.floorZ("town_hall", 1) == 360 && d.floorZ("farmhouse", 1) == 360);
+  CHECK(d.ceilingHeight("workshop", 0) == 300);
 }
 
 // Every recipe dresses in every look, nothing leaves its room's floor, and floor-standing
@@ -563,7 +565,109 @@ void testSchool() {
   CHECK(count(ihi::dress(data(), shut), "echo_carving") == 1);
 }
 
-// The INT-04 proof cases tell their stories.
+// --- INT-09: more recipes -----------------------------------------------------------
+
+int coveredOrGone(const ihi::Result& r, const std::string& group) {
+  int n = 0;
+  for (const ihi::Placement& p : r.placements) n += (p.group == group && (p.covered || p.tilt != 0)) ? 1 : 0;
+  return n;
+}
+
+// One workshop recipe, two workplaces: the Lumber Mill by default, the Auto Shop by its job_ tag.
+void testWorkshop() {
+  g_test = "workshop";
+  ihi::Result mill = ihi::dress(data(), staffed("workshop", "lumber_mill", "Lumber Mill", 3));
+  ihi::Result garage = ihi::dress(data(), staffed("workshop", "auto_shop", "Auto Shop", 2));
+  CHECK(count(mill, "saw_table") == 1 && count(mill, "log_pile") == 1 && count(mill, "lathe") == 1);
+  CHECK(count(mill, "sawhorse") == 2 && count(mill, "car_lift") == 0 && count(mill, "tyre_stack") == 0);
+  CHECK(count(mill, "workbench") == 2 && bySlot(mill, "wb_bench_1")->prop == "workbench_wood");
+  CHECK(bySlot(mill, "wb_tools_1")->prop == "tool_wall_saws" && bySlot(mill, "wb_rack")->prop == "rack_lumber");
+  CHECK(count(mill, "sawdust") > 0 && count(mill, "offcuts") > 0 && count(mill, "oil_stain") == 0);
+  CHECK(count(garage, "car_lift") == 1 && count(garage, "engine_hoist") == 1 && count(garage, "tyre_stack") == 3);
+  CHECK(count(garage, "oil_drums") == 1 && count(garage, "saw_table") == 0 && count(garage, "log_pile") == 0);
+  CHECK(bySlot(garage, "wb_bench_1")->prop == "workbench_steel" && bySlot(garage, "wb_rack")->prop == "rack_auto");
+  CHECK(bySlot(garage, "wb_tools_2")->prop == "tool_wall_spanners");
+  CHECK(count(garage, "oil_stain") > 0 && count(garage, "sawdust") == 0);
+  for (const ihi::Placement& p : mill.placements) CHECK(p.floor == 0); // one storey
+  // Oil and rags pile up with the years.
+  ihi::House tired = staffed("workshop", "auto_shop", "Auto Shop", 2);
+  tired.wear = 50;
+  ihi::Result t = ihi::dress(data(), tired);
+  CHECK(count(t, "oil_stain") > count(garage, "oil_stain") && count(t, "rags") >= count(garage, "rags"));
+  // Shut for years: the tools are off the boards, the good timber is gone, no mugs, dark.
+  ihi::House shut = ihi::proof::workplace("workshop", "lumber_mill", 70, 72);
+  shut.lastTags = ihi::tagsFor(ihi::House(), data().tuning);
+  ihi::Result c = ihi::dress(data(), shut);
+  CHECK(c.look == "derelict" && c.taken > 0 && param(c, "Lights") == 0);
+  CHECK(bySlot(c, "wb_tools_1") != nullptr && bySlot(c, "wb_tools_1")->prop == "tool_wall_bare");
+  CHECK(count(c, "mug") == 0 && count(c, "hand_tools") == 0 && count(c, "sawdust") > 0);
+  CHECK(count(c, "car_lift") == 0); // still the mill: its job_ tag stays when it shuts
+  CHECK(count(ihi::dress(data(), staffed("workshop", "auto_shop", "Auto Shop", 1)), "echo_photo") == 0);
+  ihi::House echo = staffed("workshop", "auto_shop", "Auto Shop", 1);
+  echo.pastSelf = true;
+  CHECK(count(ihi::dress(data(), echo), "echo_photo") == 1);
+}
+
+// The town hall: registers on the shelves, the council table laid, the mayor upstairs.
+void testTownHall() {
+  g_test = "town hall";
+  ihi::House open = ihi::proof::workplace("town_hall", "", 72, 10);
+  for (int i = 0; i < 3; ++i) open.occupants.push_back(ihi::proof::worker(30 + 12 * i, "Town Hall", 0.7));
+  open.records = {ihi::RecordIn{1, "BirthRecord", false, false}, ihi::RecordIn{2, "MarriageRecord", false, false},
+                  ihi::RecordIn{3, "Will", false, false}, ihi::RecordIn{4, "Almanac", false, false}};
+  ihi::Result o = ihi::dress(data(), open);
+  CHECK(count(o, "council_table") == 1 && count(o, "council_chair") == 14 && count(o, "mayor_chair") == 2);
+  CHECK(count(o, "mayor_desk") == 1 && count(o, "ballot_box") == 2 && count(o, "archive_shelf") == 5);
+  CHECK(count(o, "clerk_counter") == 1 && count(o, "town_model") == 1 && count(o, "notice_rack") == 2);
+  CHECK(count(o, "water_jug") > 0 && count(o, "gavel") == 1 && count(o, "notices") > 0 && count(o, "photo") == 0);
+  // The registers go on the archive shelves (records.csv 'archive' first), z = shelf height.
+  int registers = 0;
+  for (const ihi::Placement& p : o.placements) {
+    if (p.kind != ihi::Kind::Record) continue;
+    ++registers;
+    const ihi::Room* room = data().room("town_hall", p.room);
+    CHECK_MSG(room != nullptr && (room->kind == "records_room" || room->kind == "archive_store"), p.prop + " in " + p.room);
+    CHECK(p.z == data().floorZ("town_hall", p.floor) + 150);
+  }
+  CHECK(registers == 4);
+  const ihi::Placement* mayor = bySlot(o, "my_desk");
+  CHECK(mayor != nullptr && mayor->floor == 1 && mayor->z == 360);
+  // Forty years of notices; shut, they fall to the floor and the dust settles.
+  ihi::House worn = open;
+  worn.wear = 50;
+  CHECK(count(ihi::dress(data(), worn), "notices") > count(o, "notices"));
+  ihi::House shut = ihi::proof::workplace("town_hall", "", 72, 72);
+  shut.lastTags = ihi::tagsFor(open, data().tuning);
+  ihi::Result c = ihi::dress(data(), shut);
+  CHECK(c.look == "derelict" && c.taken > 0 && param(c, "Lights") == 0);
+  CHECK(count(c, "notices_floor") > 0 && count(c, "dust") > count(o, "dust") && count(c, "files") > 0);
+  CHECK(count(c, "water_jug") == 0 && count(c, "mug") == 0);
+  CHECK(coveredOrGone(c, "council_chair") + (14 - count(c, "council_chair")) > 0);
+  shut.pastSelf = true;
+  CHECK(count(ihi::dress(data(), shut), "echo_register") == 1);
+}
+
+// Hollow Creek Farms: a farm kitchen and the co-op's office, the hands asleep upstairs.
+void testFarmhouse() {
+  g_test = "farmhouse";
+  ihi::Result o = ihi::dress(data(), staffed("farmhouse", "hollow_creek_farms", "Hollow Creek Farms", 3));
+  CHECK(count(o, "farm_range") == 1 && count(o, "farm_table") == 1 && count(o, "farm_bench") == 2);
+  CHECK(count(o, "farm_dresser") == 1 && count(o, "boot_rack") == 1 && count(o, "feed_sacks") == 2);
+  CHECK(count(o, "milk_churns") == 1 && count(o, "sack_scale") == 1 && count(o, "bed_single") == 4);
+  CHECK(count(o, "eggs") == 1 && count(o, "mud") > 0 && count(o, "boots") > 0 && count(o, "pans") > 0);
+  CHECK(count(o, "photo") == 0); // the hands are not a family: no family photos
+  const ihi::Placement* bed = bySlot(o, "fr_bed");
+  CHECK(bed != nullptr && bed->floor == 1 && bed->z == 360);
+  ihi::House shut = ihi::proof::workplace("farmhouse", "hollow_creek_farms", 70, 70);
+  shut.lastTags = ihi::tagsFor(ihi::House(), data().tuning);
+  ihi::Result c = ihi::dress(data(), shut);
+  CHECK(c.look == "derelict" && c.taken > 0 && count(c, "eggs") == 0 && count(c, "mud") == 0);
+  CHECK(count(c, "straw") > count(o, "straw"));
+  shut.pastSelf = true;
+  CHECK(count(ihi::dress(data(), shut), "echo_carving") == 1);
+}
+
+// The INT-04 and INT-09 proof cases tell their stories.
 void testWorkplaceProofs() {
   g_test = "workplace proofs";
   std::vector<ihi::proof::Case> cases = ihi::proof::cases();
@@ -580,7 +684,7 @@ void testWorkplaceProofs() {
       CHECK_MSG(echo >= 1, c.house.recipe + " " + c.name + " has no Echo");
     }
   }
-  CHECK(seen == 9);
+  CHECK(seen == 18);
 }
 
 // Windows (for Lighting): on their room's outer edge, facing out, curtains match.
@@ -685,6 +789,7 @@ int main(int argc, char** argv) {
       {"layouts", testRecipeLayouts},     {"recipes", testRecipesDress},    {"storefront", testStorefrontVariants},
       {"diner", testDinerClosed},         {"school", testSchool},           {"workplace_proofs", testWorkplaceProofs},
       {"robust", testRobustInput},       {"windows", testWindows},
+      {"workshop", testWorkshop},         {"town_hall", testTownHall},     {"farmhouse", testFarmhouse},
   };
   int ran = 0;
   for (const T& t : tests) {

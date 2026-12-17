@@ -5,24 +5,26 @@
 #   one it is is its Building::name, the TownConfig::workplaces name (Config/defaults.json town.workplaces).
 # workplace = that Building::name; '*' = any other building of this kind. The named row wins.
 # recipe = rooms.csv recipe; '-' = no interior yet. Mirrors World art's Data/World/kit.json
-#   assembly.sim_kind_to_recipe (storefront / diner / school); its workshop, town_hall and cemetery
-#   have no interior recipe yet.
+#   assembly.sim_kind_to_recipe (storefront / diner / school / workshop / town_hall); the cemetery has
+#   no interior. Hollow Creek Farms has no kit recipe yet (the kit falls back to the storefront body):
+#   farmhouse is our proposal to World art (INT-09; Interiors.md "More recipes").
 # job_tag = the job_ tag the shop floor is chosen by when nobody works there (closed); '-' = from the
 #   name in snake case. Staff on the books give it themselves (Occupant::job = the workplace name).
 # opens,closes = hours (0..24) the work floors are lit; '-' = no hours (lamps follow day/night only).
 #   opens > closes runs past midnight. A workplace the sim has shut (Building::open false) is dark anyway.
 # work_floors = floors the hours apply to: '*' all, '0|1' a list, '-' none. The storefront's flat
-#   upstairs (floor 1) is the grocer's home: its lamps don't go off at closing time.
+#   upstairs (floor 1) is the grocer's home: its lamps don't go off at closing time; so is the
+#   farmhouse's upstairs (the farm manager and the hands sleep there).
 building_kind,workplace,recipe,job_tag,opens,closes,work_floors,note
 House,*,house_a,-,-,-,-,every sim house: one house type until World art has more
 School,*,school,-,8,16,*,the Schoolhouse (the sim's one school)
-TownHall,*,-,-,-,-,-,no interior recipe yet (kit: town_hall)
+TownHall,*,town_hall,-,9,17,*,the Town Hall: clerks downstairs and the council chamber; the mayor and the rates office upstairs
 Cemetery,*,-,-,-,-,-,no interior (kit: cemetery)
 Workplace,Corner Store,storefront,job_corner_store,7,21,0,storefront default shop floor; the grocer's flat upstairs
 Workplace,Clinic,storefront,job_clinic,8,18,0,storefront as the Clinic (waiting room and examination couch)
 Workplace,Newspaper,storefront,job_newspaper,7,19,0,storefront as the Newspaper office (typewriters and paste-up)
 Workplace,Diner,diner,job_diner,6,22,*,one storey; dark outside opening hours
-Workplace,Lumber Mill,-,job_lumber_mill,-,-,-,kit: workshop; no interior recipe yet
-Workplace,Auto Shop,-,job_auto_shop,-,-,-,kit: workshop; no interior recipe yet
-Workplace,Hollow Creek Farms,-,job_hollow_creek_farms,-,-,-,the farm co-op; kit.json has no recipe for it
+Workplace,Lumber Mill,workshop,job_lumber_mill,7,17,*,workshop as the Lumber Mill (saw bench and logs and lathe)
+Workplace,Auto Shop,workshop,job_auto_shop,8,18,*,workshop as the Auto Shop (car lift and tyres and oil drums)
+Workplace,Hollow Creek Farms,farmhouse,job_hollow_creek_farms,5,19,0,the farm co-op's farmhouse: farm kitchen and office; the hands sleep upstairs
 Workplace,*,storefront,-,8,18,0,any other workplace: the kit falls back to the storefront (reads as the corner store)

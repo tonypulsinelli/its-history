@@ -1054,9 +1054,10 @@ TEST_CASE(the_new_neighbor_is_a_recent_arrival_next_door) {
     }
   CHECK(home != kNone && them != kNone);
   if (home == kNone || them == kNone) return;
-  w.building(home).name = "10 Elm Street";
-  w.building(w.household(them).home).name = "40 Elm Street"; // same street, too far along
+  w.building(home).name = "10 Testing Lane";
+  w.building(w.household(them).home).name = "40 Testing Lane"; // same street, too far along
   w.addFact(FactKind::MovedIn, 0.3, "They moved in", w.household(them).members);
+  const BuildingId nextHome = w.household(them).home;
   std::vector<PersonId> others;
   int nextDoor = 0;
   w.onLifeEvent = [&](const LifeEventReport& r) {
@@ -1066,12 +1067,13 @@ TEST_CASE(the_new_neighbor_is_a_recent_arrival_next_door) {
   for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
   CHECK(others.empty());
   CHECK(nextDoor == 0);
-  w.building(w.household(them).home).name = "12 Elm Street";
+  w.building(w.household(them).home).name = "12 Testing Lane";
   for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
   CHECK(!others.empty());
   CHECK(nextDoor > 0);
   for (PersonId o : others) {
-    CHECK(o != kNone && w.person(o).household == them);
+    // Someone living at the house next door (a made-up street: no real house is near).
+    CHECK(o != kNone && w.person(o).household != kNone && w.household(w.person(o).household).home == nextHome);
     CHECK(w.person(o).ageYears(w.today) >= 18);
   }
   // Past the window nobody is new any more.
@@ -3311,17 +3313,23 @@ TEST_CASE(unmarked_needs_no_stone_and_nobody_who_really_knew_you) {
     cfg.legacy.headstoneBaseChance = 0.0;
     cfg.legacy.headstonePerMourner = 0.0;
     cfg.legacy.headstoneWealthBonus = 0.0;
-    Fixture f(14, cfg); // a living partner knew them: not Unmarked
-    aloneInTheWorld(f);
-    const PersonId me = f.me().id;
-    const PersonId wife = f.findSingle(Sex::Female, 30, 90);
-    CHECK(wife != kNone);
-    if (wife == kNone) return;
-    f.w().person(me).partner = wife;
-    f.w().person(wife).partner = me;
-    f.sim.player().die("Old age", false);
-    CHECK(f.w().person(me).headstone == kNone);
-    CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+    // A living partner knew them: not Unmarked. Kin still raise the odds of a stone
+    // (+0.25), so try towns until one leaves them without one.
+    bool tried = false;
+    for (uint64_t seed = 14; seed < 40 && !tried; ++seed) {
+      Fixture f(seed, cfg);
+      aloneInTheWorld(f);
+      const PersonId me = f.me().id;
+      const PersonId wife = f.findSingle(Sex::Female, 30, 90);
+      if (wife == kNone) continue;
+      f.w().person(me).partner = wife;
+      f.w().person(wife).partner = me;
+      f.sim.player().die("Old age", false);
+      if (f.w().person(me).headstone != kNone) continue;
+      tried = true;
+      CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+    }
+    CHECK(tried);
   }
 }
 
@@ -3599,6 +3607,9 @@ TEST_CASE(return_to_sender_comes_back_when_your_letter_is_delivered) {
   }
   const Soul& s = f.w().soul(f.sim.playerSoul());
   CHECK(s.lastCausalRule == "return_to_sender" && s.hasAchievement("Return to Sender"));
+  // The new self has to live to school age to read it: no illness or accidents from here.
+  f.w().cfg.population.infantMortality = f.w().cfg.population.mortalityBase = f.w().cfg.population.gompertzA = 0.0;
+  f.w().cfg.health.accidentPerYear = 0.0;
   f.sim.step();
   CHECK(!f.w().record(letter).delivered); // it waits until the new self is school age (NAR-11)
   for (int i = 0; i < 6 * 52 && !f.w().record(letter).delivered; ++i) f.sim.step();
@@ -4933,20 +4944,29 @@ TEST_CASE(a_man_and_a_woman_adopt_only_after_years_without_a_child) {
   sys::yearlyAdoptions(w);
   CHECK(w.stats.adoptions == 0);
   // After adoptAfterYearsTogetherNoChildren years, a childless couple who want one may.
-  PersonId wife = kNone;
+  // (Built by hand, so the test doesn't depend on which couples a seed founds.)
+  PersonId wife = kNone, husband = kNone;
   for (PersonId id : w.living) {
     const Person& p = w.person(id);
-    if (p.sex != Sex::Female || p.partner == kNone || p.soul != kNone || !p.children.empty() ||
-        p.pregnancyDue != kNone || p.ageYears(w.today) > 45 || w.person(p.partner).ageYears(w.today) > 45 ||
-        !w.person(p.partner).children.empty() || p.household != w.person(p.partner).household ||
-        p.household == kNone || w.household(p.household).home == kNone)
+    if (p.partner != kNone || p.soul != kNone || !p.children.empty() || p.pregnancyDue != kNone ||
+        p.ageYears(w.today) < 22 || p.ageYears(w.today) > 45)
       continue;
-    wife = id;
-    break;
+    if (p.sex == Sex::Female && wife == kNone) wife = id;
+    if (p.sex == Sex::Male && husband == kNone) husband = id;
   }
-  CHECK(wife != kNone);
-  if (wife == kNone) return;
-  const PersonId husband = w.person(wife).partner;
+  CHECK(wife != kNone && husband != kNone);
+  if (wife == kNone || husband == kNone) return;
+  const HouseholdId home = sys::newHouseholdFor(w, wife, w.person(husband).lastName);
+  sys::joinHousehold(w, husband, home);
+  const BuildingId house = sys::findFreeHouse(w);
+  CHECK(house != kNone);
+  if (house == kNone) return;
+  sys::moveHousehold(w, home, house);
+  w.person(wife).partner = husband;
+  w.person(husband).partner = wife;
+  w.person(wife).partneredOn = w.person(husband).partneredOn = w.today;
+  sys::yearlyAdoptions(w); // together less than the wait: not yet
+  CHECK(w.person(wife).adoptedChildren.empty());
   for (PersonId id : {wife, husband}) w.person(id).traits.familyDesire = 1.0;
   w.household(w.person(wife).household).wealth = 1000;
   w.person(wife).partneredOn = w.person(husband).partneredOn =
