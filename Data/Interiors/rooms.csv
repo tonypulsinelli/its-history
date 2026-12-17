@@ -1,10 +1,28 @@
-# Rooms of a house interior for It's History (a game by Apoth/TP). Owner: Interiors (INT).
-# Read by Libs/Interiors (ihi::Layout). One file per house recipe; this is World art's
-# BP_ITH_House_A (Game/Scripts/ith_world_house.py): body 600 x 600 cm, two storeys.
-# Actor space, cm: pivot = ground centre of the 900 x 900 lot, +X east along the street,
-# front door faces -Y. Interior faces of the outer walls: x -280..280, y -180..380.
-# floor 0 top is z 40 (on the plinth), floor 1 top is z 360. Rooms are axis-aligned boxes.
+# Rooms of the building interiors for It's History (a game by Apoth/TP). Owner: Interiors (INT).
+# Read by Libs/Interiors (ihi::Layout). Rows per building recipe ('house'), all in actor space, cm:
+# pivot = ground centre of the lot, +X east along the street, front door faces -Y. Rooms are
+# axis-aligned boxes; partitions between rooms are 10 cm. Floor heights: storeys.csv.
 # kind drives which clutter rules apply (clutter.csv 'rooms').
+#
+# How each interior box comes from World art's kit (Data/World/kit.json): grid cell 300, walls 20,
+# plinth 40. A recipe footprint [deep, wide] in cells gives a body wide*300 along X and deep*300
+# along Y. The body plus its deepest front extra (porch 200, portico 240, awning or steps 120) is
+# centred in the lot depth (assembly.lot_footprints_cm), the body centred across it. The interior
+# is the body inset by the 20 cm outer walls. House A is the check: 600 + porch 200 = 800 centred in
+# the 900 lot puts the body at y -200..400, as World art's BP_ITH_House_A (ith_world_house.py).
+#   house_a    House lot 900 x 900, [2,2] = 600 x 600, porch 200:  body x -300..300, y -200..400;
+#              interior x -280..280, y -180..380.
+#   storefront Workplace lot 1300 x 1100, [2,4] = 1200 x 600, awning 120: body x -600..600,
+#              y -240..360; interior x -580..580, y -220..340. Corner Store, Clinic and Newspaper
+#              all use it (kit.json sim_kind_to_recipe); the shop floor's slots differ by job_ tag.
+#              Upstairs is the owner's flat and a storeroom. Stairs: a U flight in the back hall.
+#   diner      Workplace lot 1300 x 1100, [2,4] = 1200 x 600, steps 120: body x -600..600,
+#              y -240..360; interior x -580..580, y -220..340. One storey. The two front corners
+#              are SM_Corner_Round (150 x 150): kept clear in keepout.csv.
+#   school     School lot 1800 x 1300, [3,5] = 1500 x 900, portico 240: body x -750..750,
+#              y -330..570; interior x -730..730, y -310..550. The portico's door is at x -150.
+# Until World art builds BP_ITH_Storefront, _Diner and _School, these placements are our reading
+# of kit.json; if World art seats a body differently, shift that recipe's rows by the same offset.
 house,id,floor,x0,y0,x1,y1,kind,label
 house_a,living,0,5,-180,280,290,living,Front room
 house_a,dining,0,-280,-180,-5,95,dining,Dining room
@@ -14,3 +32,23 @@ house_a,bed_main,1,5,-180,280,55,bedroom,Main bedroom
 house_a,bath,1,100,65,280,285,bath,Bathroom
 house_a,bed_front,1,-280,-180,-5,95,bedroom,Front bedroom
 house_a,bed_back,1,-280,105,-5,380,back_room,Back room
+storefront,shop,0,-580,-220,580,130,shop,Shop floor
+storefront,stockroom,0,-580,140,120,340,storeroom,Stockroom
+storefront,back_hall,0,130,140,580,340,back_hall,Back hall and stairs
+storefront,up_living,1,130,-220,580,130,living,Flat front room
+storefront,up_kitchen,1,-230,-220,120,130,kitchen,Flat kitchen
+storefront,up_bed,1,-580,-220,-240,130,bedroom,Flat bedroom
+storefront,up_bath,1,-580,140,-340,340,bath,Flat bathroom
+storefront,up_store,1,-330,140,120,340,storeroom,Storeroom over the shop
+storefront,up_landing,1,130,140,580,340,landing,Top of the stairs
+diner,diner,0,-580,-220,280,340,diner,Diner
+diner,kitchen,0,290,0,580,340,diner_kitchen,Kitchen
+diner,washroom,0,290,-220,430,-10,washroom,Washroom
+diner,dry_store,0,440,-220,580,-10,storeroom,Dry store
+school,front_hall,0,-300,-310,0,550,corridor,Front hall
+school,class_1,0,-730,-310,-310,550,classroom,Infants' classroom
+school,hall,0,10,-310,730,550,hall,School hall
+school,corridor_up,1,-300,-310,0,550,corridor,Upstairs corridor
+school,class_2,1,-730,-310,-310,550,classroom,Seniors' classroom
+school,staff_room,1,10,-310,730,-10,staff_room,Staff room
+school,class_3,1,10,0,730,550,classroom,Juniors' classroom

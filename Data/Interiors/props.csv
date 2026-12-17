@@ -41,6 +41,7 @@ house_plant_fern,house_plant,45,45,90,-,0,0,-,0,0,0,-,plan: Megascans plant,Fern
 house_plant_rubber,house_plant,45,45,130,-,0,0,-,0,0,0,tidy,plan: Megascans plant,Rubber plant
 ceiling_light_shade,ceiling_light,45,45,30,-,0,0,-,0,0,0,-,plan: Poly Haven CC0,Fabric pendant shade
 ceiling_light_glass,ceiling_light,35,35,20,-,0,0,-,0,0,0,!poor,plan: own model,Frosted glass ceiling light
+pendant_chrome,ceiling_light,40,40,35,-,0,0,-,45,0,0,workplace+job_diner,plan: own model on Megascans metal,Chrome dome pendant
 playpen_wood,playpen,110,110,70,-,0,0,-,0,0,0,-,plan: own model,Wooden playpen
 dining_table_oak,dining_table,90,150,75,table,75,0,table_dining,0,0,30,-,plan: Poly Haven CC0,Oak dining table
 dining_table_formica,dining_table,90,150,75,table,75,0,table_dining,0,0,30,young_home|poor,plan: own model,Formica table with chrome legs
@@ -96,6 +97,7 @@ back_stereo,back_room_side,60,40,95,table,95,0,record_player,40,0,0,teen,plan: o
 back_filing,back_room_side,45,60,105,table,105,0,-,0,0,0,reader|ambitious,plan: own model,Filing cabinet
 back_armchair_old,back_room_side,80,80,95,-,0,0,armchair,0,65,25,-,plan: Poly Haven CC0,Old armchair
 boxes_cardboard,boxes,60,50,70,table,70,0,-,0,50,0,-,plan: Megascans cardboard,Stacked moving boxes
+boxes_stock,boxes,60,50,70,table,70,0,-,0,50,0,workplace,plan: Megascans cardboard (made-up labels),Stacked cartons
 mug_enamel,mug,9,9,10,-,0,0,-,0,30,0,-,plan: Megascans or own,Mug
 mug_tea_cup,mug,10,10,8,-,0,0,-,0,30,0,elder,plan: own,Teacup on a saucer
 plates_stack,plates,25,25,8,-,0,0,-,0,0,0,-,plan: own,Stack of plates
@@ -150,3 +152,119 @@ record_dead_letter,record_dead_letter,16,11,1,-,0,0,-,0,0,0,-,plan: own,A sealed
 record_deed,record_deed,24,32,2,-,0,0,-,0,0,0,-,plan: own,The house deed in a folder (readable record)
 record_newspaper,record_newspaper,30,40,2,-,0,0,-,0,0,0,-,plan: own,A kept newspaper (readable record)
 record_will,record_will,23,11,1,-,0,0,-,0,0,0,-,plan: own,A will in an envelope (readable record)
+mug_coffee_diner,coffee_cup,9,9,9,-,0,0,-,0,30,0,-,plan: own model (plain white china),Coffee in a heavy diner cup
+fluorescent_tube,ceiling_tube,125,30,10,-,0,0,-,0,0,0,-,plan: own model,Fluorescent tube fitting
+counter_shop_glass,shop_counter,180,70,100,shop_counter,100,0,-,0,0,30,-,plan: own model on Megascans wood,Shop counter with a glass front
+counter_clinic_desk,shop_counter,180,70,100,shop_counter,100,0,-,0,0,30,job_clinic,plan: own model,Reception desk with a sliding glass hatch
+counter_news_front,shop_counter,180,70,100,shop_counter,100,0,-,0,0,30,job_newspaper,plan: own model,Front counter where people place their ads
+register_shop,register,45,40,30,-,0,0,-,25,40,0,-,plan: own model (no brands),Cash register with a bell drawer
+register_clinic,register,40,30,12,-,0,0,-,25,40,0,job_clinic,plan: own model,Appointment book and a desk phone
+register_news,register,45,40,20,-,0,0,-,25,40,0,job_newspaper,plan: own model (no brands),Typewriter for taking ads
+back_shelf_shop,back_shelf,150,35,200,shop_shelf,180,0,-,0,75,0,-,plan: own model,Shelves of sundries behind the counter
+back_shelf_clinic,back_shelf,150,35,200,shelf,180,0,-,0,75,0,job_clinic,plan: own model,Shelves of patient files in coloured folders
+back_shelf_news,back_shelf,150,35,200,shelf,180,0,-,0,75,0,job_newspaper,plan: own model,Pigeonholes for copy and post
+gondola_stocked,shop_gondola,140,90,150,shop_shelf,150,0,-,0,75,0,!vacant,plan: own model on Megascans metal,Double-sided shelf unit full of stock
+gondola_bare,shop_gondola,140,90,150,shop_shelf,150,0,-,0,68,0,vacant,plan: own model on Megascans metal,Double-sided shelf unit picked half bare
+wall_shelf_stocked,wall_shelf,180,40,200,shop_shelf,160,0,-,0,0,0,!vacant,plan: own model,Wall shelving full of stock
+wall_shelf_bare,wall_shelf,180,40,200,shop_shelf,160,0,-,0,0,0,vacant,plan: own model,Wall shelving with gaps where the stock was
+cooler_glass_door,cooler,150,75,200,-,0,0,-,55,0,0,-,plan: own model (no brands),Glass-door drinks cooler
+chest_freezer,chest_freezer,130,70,85,-,0,0,-,0,0,0,-,plan: own model (no brands),Ice-cream chest freezer
+bread_rack,bread_rack,90,45,160,-,0,0,-,45,60,0,-,plan: own model,Wire bread rack
+magazine_rack,magazine_rack,90,35,120,-,0,0,-,0,58,0,-,plan: own model,Spinner rack of magazines and comics (made-up covers)
+candy_rack,candy_rack,60,40,130,-,0,0,-,40,55,0,-,plan: own model (made-up wrappers),Sweets rack
+gumball_machine,gumball,30,30,110,-,0,0,-,40,50,0,-,plan: own model (plain red),Gumball machine
+display_shop,window_display,240,40,35,display,35,0,-,0,0,0,-,plan: own model,Window display platform
+display_clinic,window_display,240,40,35,display,35,0,-,0,0,0,job_clinic,plan: own model,Window ledge with leaflets and a fern
+display_news,window_display,240,40,35,display,35,0,-,0,0,0,job_newspaper,plan: own model,Window ledge of this week's front pages (the town paper; no real titles)
+waiting_chairs,waiting_chairs,200,55,80,-,0,0,-,72,0,0,-,plan: own model,Row of four linked waiting chairs
+low_table_waiting,low_table,90,50,40,table,40,0,-,50,60,0,-,plan: Poly Haven CC0,Low table in the waiting room
+exam_couch,exam_couch,190,70,75,-,0,0,-,0,0,30,-,plan: own model,Examination couch with a paper roll
+privacy_screen,privacy_screen,180,45,180,-,0,0,-,50,45,0,-,plan: own cloth on a steel frame,Folding screen on castors
+office_desk_steel,office_desk,140,75,76,desk,76,0,-,0,0,35,-,plan: own model on Megascans metal,Steel office desk
+office_desk_oak,office_desk,140,75,76,desk,76,0,-,0,0,35,educated|wealthy,plan: own model,Oak desk with a leather top
+office_chair_swivel,office_chair,55,55,90,-,0,0,-,50,55,0,-,plan: own model,Swivel chair
+filing_cabinet_steel,filing_cabinet,45,60,130,-,0,0,-,0,70,0,-,plan: own model on Megascans metal,Four-drawer filing cabinet
+beam_scale,beam_scale,40,50,150,-,0,0,-,45,50,0,-,plan: own model,Doctor's beam scale
+instrument_trolley,trolley,60,45,90,steel,90,0,-,40,60,0,-,plan: own model,Instrument trolley
+medicine_cabinet,wall_cabinet,60,20,80,-,0,0,-,45,0,0,-,plan: own model,Locked medicine cabinet
+eye_chart,eye_chart,45,1,70,-,0,0,-,0,0,0,-,plan: own (rows of letters; no words),Eye chart
+layout_table,layout_table,180,90,95,table,95,0,-,0,0,35,-,plan: own model,Light table for pasting up pages
+teleprinter,teleprinter,70,60,95,-,0,0,-,45,0,0,-,plan: own model (no brands),Wire teleprinter with paper spooling out
+typewriter,typewriter,45,40,15,-,0,0,-,35,0,0,-,plan: own model (no brands),Typewriter
+cork_board,cork_board,120,3,90,-,0,0,-,0,0,0,-,plan: own (made-up clippings; no real titles),Cork board of clippings and photos
+rack_stock,stock_rack,180,50,200,rack,190,0,-,0,72,0,-,plan: own model on Megascans metal,Steel rack of boxed stock
+rack_clinic,stock_rack,180,50,200,rack,190,0,-,0,72,0,job_clinic,plan: own model on Megascans metal,Steel rack of dressings and supplies
+rack_news,stock_rack,180,50,200,rack,190,0,-,0,72,0,job_newspaper,plan: own model on Megascans metal,Steel rack of newsprint and ink tins
+rack_diner,stock_rack,180,50,200,rack,190,0,-,0,72,0,job_diner,plan: own model on Megascans metal,Steel rack of tins and sacks and paper cups
+sack_truck,sack_truck,50,55,120,-,0,0,-,45,30,0,-,plan: Megascans or own,Sack truck
+mop_bucket,mop,40,30,90,-,0,0,-,0,40,0,-,plan: own model,Mop and bucket
+booth_bench_red,booth_bench,120,55,105,-,0,0,-,0,0,0,-,plan: own model (red vinyl),Vinyl booth bench
+diner_table,diner_table,110,75,76,diner_table,76,0,-,0,0,0,-,plan: own model,Booth table with a chrome edge
+diner_counter,diner_counter,140,65,105,diner_counter,105,0,-,0,0,0,-,plan: own model,Counter with a speckled top and chrome trim
+counter_stool,counter_stool,40,40,75,-,0,0,-,0,52,0,-,plan: own model,Chrome counter stool with a red vinyl seat
+back_bar,back_bar,140,60,95,backbar,95,0,-,0,0,0,-,plan: own model on Megascans metal,Back bar: cupboards under a steel top
+coffee_machine,coffee_machine,50,45,55,-,0,0,-,40,0,0,-,plan: own model (no brands),Coffee machine with two warmers
+pie_case,pie_case,60,45,50,-,0,0,-,50,0,0,-,plan: own model,Glass pie case
+milkshake_mixer,milkshake_mixer,25,25,50,-,0,0,-,35,0,0,-,plan: own model (no brands),Milkshake mixer
+jukebox,jukebox,90,65,150,-,0,0,-,55,0,40,-,plan: our own design (no brands),Jukebox
+menu_board,menu_board,200,5,80,-,0,0,-,0,0,0,-,plan: own (made-up dishes and prices),Letter board of dishes and prices
+griddle,griddle,120,75,90,steel,90,0,-,0,0,0,-,plan: own model on Megascans metal,Flat-top griddle
+fryer,fryer,45,75,90,-,0,0,-,50,0,0,-,plan: own model,Deep fryer
+diner_range,diner_range,90,75,90,steel,90,0,-,0,0,0,-,plan: own model,Six-burner range
+prep_table,prep_table,150,75,90,steel,90,0,-,0,0,0,-,plan: own model on Megascans metal,Steel prep table
+dish_sink,dish_sink,150,65,90,steel,90,0,-,0,0,0,-,plan: own model on Megascans metal,Steel dish sink
+reach_in_fridge,reach_in,75,80,200,-,0,0,-,60,0,0,-,plan: own model (no brands),Reach-in fridge
+ticket_rail,ticket_rail,100,8,10,-,0,0,-,0,0,0,-,plan: own,Ticket rail over the pass
+pupil_desk_lid,pupil_desk,60,45,70,pupil_desk,70,0,-,0,82,0,-,plan: own model,Pupil's desk with a lift-up lid
+pupil_chair,pupil_chair,40,40,80,-,0,0,-,0,50,0,-,plan: own model,Tubular steel school chair
+pupil_chair_up,chair_upturned,40,40,45,-,0,0,-,0,0,0,-,plan: own model (same mesh upside down),School chair put up on the desk
+teacher_desk_oak,teacher_desk,140,75,76,desk,76,0,-,0,0,35,-,plan: own model,Teacher's oak desk with drawers
+teacher_chair,teacher_chair,48,48,95,-,0,0,-,50,55,0,-,plan: Poly Haven CC0,Teacher's wooden chair
+chalkboard_green,chalkboard,300,6,120,-,0,0,-,0,0,0,-,plan: own model,Green chalkboard
+alphabet_frieze,frieze,400,2,30,-,0,0,-,0,0,0,-,plan: original art (letters only),Alphabet frieze
+times_tables,times_tables,120,2,90,-,0,0,-,0,0,0,-,plan: original art,Times-tables chart
+elements_chart,wall_chart,120,2,90,-,0,0,-,0,0,0,-,plan: original art,Chart of the elements
+county_map,wall_map,150,5,120,-,0,0,-,0,0,0,-,plan: original art (made-up county),Pull-down map of the county
+radiator_iron,radiator,100,20,60,-,0,0,-,0,0,0,-,plan: own model on Megascans metal,Cast-iron radiator under the window
+cupboard_stationery,cupboard,100,50,200,shelf,200,0,-,0,70,0,-,plan: own model,Tall stationery cupboard
+stage_platform,stage,500,200,60,-,0,0,-,0,0,0,-,plan: own model,Stage platform with steps
+piano_upright,piano,150,60,125,-,0,0,piano,55,0,30,-,plan: own model,Upright piano
+hall_bench,hall_bench,300,35,45,-,0,0,-,0,0,0,-,plan: own model,Long wooden bench
+wall_bars,wall_bars,100,15,250,-,0,0,-,0,0,0,-,plan: own model,Wall bars
+gym_mats,gym_mats,180,90,20,-,0,0,-,60,0,0,-,plan: Megascans fabric,Stack of gym mats
+vaulting_box,vaulting_box,140,40,110,-,0,0,-,0,0,30,-,plan: own model,Vaulting box
+trophy_cabinet,trophy_cabinet,150,45,190,trophy_shelf,150,0,-,0,0,0,-,plan: own model,Glass-fronted trophy cabinet
+honour_board,honour_board,150,4,120,-,0,0,-,0,0,0,-,plan: own (gilt years only; no names),Honour board of years in gilt
+locker_bank,lockers,180,45,180,-,0,0,-,0,0,0,-,plan: own model on Megascans metal,Bank of steel lockers
+coat_pegs,coat_pegs,150,40,150,-,0,0,-,0,0,0,-,plan: own model,Coat pegs over a low bench
+drinking_fountain,fountain,45,35,100,-,0,0,-,0,0,0,-,plan: own model,Drinking fountain
+notice_board,notice_board,150,3,100,-,0,0,-,0,0,0,-,plan: own (made-up notices),Notice board
+staff_table,staff_table,180,90,75,table,75,0,-,0,0,35,-,plan: own model,Staff room table
+pigeonholes,pigeonholes,120,30,90,-,0,0,-,0,0,0,-,plan: own model,Pigeonholes for staff post
+stock_tins,stock,20,10,15,-,0,0,-,0,0,0,-,plan: own (made-up labels),Tins faced up
+stock_packets,stock,25,8,30,-,0,0,-,0,0,0,-,plan: own (made-up labels),Packets and boxes
+stock_jars,stock,20,10,18,-,0,0,-,0,0,0,-,plan: own (made-up labels),Jars
+stock_display_cans,stock_display,40,30,40,-,0,0,-,0,0,0,-,plan: own (made-up labels),A pyramid of tins
+stock_display_fruit,stock_display,45,35,20,-,0,0,-,0,0,0,-,plan: Megascans food,Crate of fruit
+candy_jar,counter_bits,15,15,25,-,0,0,-,0,0,0,-,plan: own,Jar of penny sweets
+receipt_spike,counter_bits,8,8,15,-,0,0,-,0,0,0,-,plan: own,Receipt spike
+counter_bell,counter_bits,8,8,6,-,0,0,-,0,0,0,-,plan: own,Service bell
+clinic_kit_bp,clinic_kit,25,15,10,-,0,0,-,0,0,0,-,plan: own,Blood pressure cuff
+clinic_kit_jar,clinic_kit,10,10,15,-,0,0,-,0,0,0,-,plan: own,Jar of tongue depressors
+files_scattered,files,40,30,3,-,0,1,-,0,0,0,-,plan: own (no real names),Patient files spilled on the floor
+paper_bundle,paper_bundle,40,30,25,-,0,0,-,0,0,0,-,plan: own (the town paper; no real titles),Bundle of the town paper tied with string
+copy_stack,copy_stack,22,30,6,-,0,0,-,0,0,0,-,plan: own,Typed copy and proofs
+menu_laminated,menu,25,35,1,-,0,0,-,0,0,0,-,plan: own (made-up dishes),Laminated menu
+condiment_caddy,condiments,20,12,20,-,0,0,-,0,0,0,-,plan: own (no labels),Sugar pourer and salt and pepper
+napkin_dispenser,condiments,12,10,15,-,0,0,-,0,0,0,-,plan: own,Napkin dispenser
+pie_dome,pie,30,30,25,-,0,0,-,0,0,0,-,plan: own,Pie under a glass dome
+coffee_pot,coffee_pot,15,15,22,-,0,0,-,0,0,0,-,plan: own,Fresh pot of coffee
+pans_steel,pans,35,35,15,-,0,0,-,0,0,0,-,plan: Megascans metal,Pans and a spatula
+exercise_books,school_books,22,30,3,-,0,0,-,0,0,0,-,plan: own (no real schools),Exercise books
+text_books,school_books,20,26,8,-,0,0,-,0,0,0,-,plan: own (made-up titles),Textbooks
+chalk_box,chalk,12,8,4,-,0,0,-,0,0,0,-,plan: own,Box of chalk and a duster
+teacher_apple,apple,8,8,8,-,0,0,-,0,0,0,-,plan: Megascans food,An apple
+globe_desk,globe,30,30,45,-,0,0,-,30,0,0,-,plan: own (an old made-up map),Globe
+marking_pile,marking,25,32,15,-,0,0,-,0,0,0,-,plan: own,Pile of books to mark
+ball_rubber,ball,22,22,22,-,0,0,-,0,0,0,-,plan: own,Rubber ball
+echo_initials,echo_carving,15,6,1,-,0,1,-,0,0,0,-,plan: own decal,Initials someone you were carved in the lid
