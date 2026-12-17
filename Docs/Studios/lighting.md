@@ -206,6 +206,9 @@ picks the band from the gap instead of `GradeForYear`. A look asset that already
 `GapGrades` is left alone. Missing LUT assets log a warning (run World's
 `ith_import_luts.py`). Build.cs stages grades.json into `Content/ItsHistory/Core/Data/World`.
 
+Proof: `-ihlightproof -ihgapproof` shoots summer noon under the grade for gaps of 10, 30, 50 and
+70 years (`lgt16_gap*.png`) through `PreviewLifeGrade(Gap)` (a negative gap restores the real bands).
+
 ## Cards
 
 LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·

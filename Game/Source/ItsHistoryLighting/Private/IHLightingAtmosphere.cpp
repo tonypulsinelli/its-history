@@ -504,6 +504,7 @@ void AIHLightingAtmosphere::ApplyLifeGrades()
 		return Out;
 	};
 	Copy->GapGrades.Reset();
+	bool bFirstFound = false;
 	for (const ihl::LifeGradeBand& B : G.bands)
 	{
 		FIHGapGrade Band;
@@ -512,7 +513,15 @@ void AIHLightingAtmosphere::ApplyLifeGrades()
 		Band.MaxGapYears = B.maxGapYears;
 		Band.Grade = MakeGrade(B);
 		Copy->GapGrades.Add(Band);
-		if (B.id == G.firstLife) Copy->FirstLifeGrade = Band.Grade;
+		if (B.id == G.firstLife)
+		{
+			Copy->FirstLifeGrade = Band.Grade;
+			bFirstFound = true;
+		}
+	}
+	if (!bFirstFound)
+	{
+		UE_LOG(LogItsHistory, Warning, TEXT("Lighting: first_life '%s' names no grade; life 1 keeps the look's FirstLifeGrade."), UTF8_TO_TCHAR(G.firstLife.c_str()));
 	}
 	Copy->UpkeepDesaturation = float(G.upkeepDesaturation);
 	// The years between lives blend through the Echo memory grade.
@@ -522,5 +531,35 @@ void AIHLightingAtmosphere::ApplyLifeGrades()
 	const FLinearColor Amber = ToLinear(G.echo.highlightTint);
 	Copy->TimeSkipGrade.Tint = FMath::Lerp(FLinearColor::White, Amber, float(G.echo.highlightTintStrength));
 	Look = Copy;
+	LifeBands = Copy->GapGrades;
+	LifeFirstGrade = Copy->FirstLifeGrade;
 	UE_LOG(LogItsHistory, Log, TEXT("Lighting: %d life grades from %s (first life '%s')."), Copy->GapGrades.Num(), *Path, UTF8_TO_TCHAR(G.firstLife.c_str()));
+}
+
+FName AIHLightingAtmosphere::PreviewLifeGrade(int32 GapYears)
+{
+	if (!Look || LifeBands.Num() == 0) return NAME_None;
+	if (GapYears < 0)
+	{
+		Look->GapGrades = LifeBands;
+		Look->FirstLifeGrade = LifeFirstGrade;
+		return NAME_None;
+	}
+	// The same pick as UIHEraLook::GradeForLife for a second-or-later life (nearest band outside them all).
+	int32 Best = 0;
+	int32 BestDist = MAX_int32;
+	for (int32 i = 0; i < LifeBands.Num(); ++i)
+	{
+		const FIHGapGrade& B = LifeBands[i];
+		const int32 D = GapYears < B.MinGapYears ? B.MinGapYears - GapYears : (GapYears > B.MaxGapYears ? GapYears - B.MaxGapYears : 0);
+		if (D < BestDist) { BestDist = D; Best = i; }
+	}
+	// One band over every gap, and as the first-life grade, so any current life shows it.
+	FIHGapGrade All = LifeBands[Best];
+	All.MinGapYears = MIN_int32;
+	All.MaxGapYears = MAX_int32;
+	Look->GapGrades = { All };
+	Look->FirstLifeGrade = All.Grade;
+	UE_LOG(LogItsHistory, Display, TEXT("Lighting: previewing life grade '%s' for a %d-year gap."), *All.Id.ToString(), GapYears);
+	return All.Id;
 }
