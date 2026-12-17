@@ -595,7 +595,9 @@ void UIhNotebookScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 	InkTabButton = Build.Button(LOCTEXT("NotebookTopics", "Topics"), EIhButtonLook::Tab, FText::GetEmpty(), TEXT("InkTabButton"));
 	OmensTabButton = Build.Button(LOCTEXT("NotebookOmens", "Omens"), EIhButtonLook::Tab, FText::GetEmpty(), TEXT("OmensTabButton"));
 	IhSlot::H(Header, InkTabButton, FMargin(0.f, 0.f, 6.f, 0.f));
-	IhSlot::H(Header, OmensTabButton, FMargin(0.f, 0.f, 14.f, 0.f));
+	IhSlot::H(Header, OmensTabButton, FMargin(0.f, 0.f, 6.f, 0.f));
+	FindsTabButton = Build.Button(LOCTEXT("NotebookFinds", "Finds"), EIhButtonLook::Tab, FText::GetEmpty(), TEXT("FindsTabButton"));
+	IhSlot::H(Header, FindsTabButton, FMargin(0.f, 0.f, 14.f, 0.f));
 	UIhButton* Close = Build.Button(LOCTEXT("NotebookClose", "Close"), EIhButtonLook::Pill, LOCTEXT("KeyNEsc", "N / Esc"));
 	Close->OnClicked().AddWeakLambda(this, [this]() { DeactivateWidget(); });
 	IhSlot::H(Header, Close);
@@ -640,6 +642,28 @@ void UIhNotebookScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 	Omens->SetVisibility(ESlateVisibility::Collapsed);
 	OmensPage = Omens;
 	IhSlot::O(Pages, Omens);
+
+	// Finds (UI-26): papers this life has read, in their own words; then the homes
+	// a past self lived in that this life has felt (pencil: only you feel it).
+	UVerticalBox* FindsBox = Build.VBox(TEXT("FindsPage"));
+	IhSlot::V(FindsBox, Build.Para(LOCTEXT("NotebookFindsSub", "Papers you have read in this life. The amber ones feel like yours."),
+		EIhFontRole::UI, 12.f, IhStyle::Regular, EIhTone::PencilOnPaper), FMargin(0.f, 0.f, 0.f, 10.f));
+	UScrollBox* FindsScroll = Build.Scroll();
+	UVerticalBox* FindsColumn = Build.VBox();
+	FindsEmptyText = Build.Para(FText::GetEmpty(), EIhFontRole::Handwriting, 22.f, IhStyle::Regular, EIhTone::PencilOnPaper, 1.f, TEXT("FindsEmptyText"));
+	IhSlot::V(FindsColumn, FindsEmptyText, FMargin(0.f, 0.f, 0.f, 12.f));
+	FindsList = Build.VBox(TEXT("FindsList"));
+	IhSlot::V(FindsColumn, FindsList);
+	FindsHomesHeaderText = Build.Label(FText::GetEmpty(), EIhTone::Echo, TEXT("FindsHomesHeaderText"));
+	FindsHomesHeaderText->SetVisibility(ESlateVisibility::Collapsed);
+	IhSlot::V(FindsColumn, FindsHomesHeaderText, FMargin(0.f, 8.f, 0.f, 8.f));
+	FoundHomesList = Build.VBox(TEXT("FoundHomesList"));
+	IhSlot::V(FindsColumn, FoundHomesList);
+	FindsScroll->AddChild(FindsColumn);
+	IhSlot::V(FindsBox, FindsScroll, FMargin(0.f), HAlign_Fill, 1.f);
+	FindsBox->SetVisibility(ESlateVisibility::Collapsed);
+	FindsPage = FindsBox;
+	IhSlot::O(Pages, FindsBox);
 
 	IhSlot::V(Box, Pages, FMargin(0.f), HAlign_Fill, 1.f);
 	Paper->SetContent(Box);

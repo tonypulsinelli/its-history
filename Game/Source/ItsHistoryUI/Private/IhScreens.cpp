@@ -5,6 +5,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "CommonButtonBase.h"
 #include "Components/Border.h"
+#include "Components/HorizontalBox.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/CheckBox.h"
@@ -1237,6 +1238,7 @@ void UIhNotebookScreen::NativeOnInitialized()
 	if (InkTabButton) { InkTabButton->OnClicked().AddUObject(this, &UIhNotebookScreen::HandleInkTab); }
 	if (PencilTabButton) { PencilTabButton->OnClicked().AddUObject(this, &UIhNotebookScreen::HandlePencilTab); }
 	if (OmensTabButton) { OmensTabButton->OnClicked().AddUObject(this, &UIhNotebookScreen::HandleOmensTab); }
+	if (FindsTabButton) { FindsTabButton->OnClicked().AddUObject(this, &UIhNotebookScreen::HandleFindsTab); }
 }
 
 void UIhNotebookScreen::NativeOnActivated()
@@ -1264,13 +1266,20 @@ void UIhNotebookScreen::NativeOnDeactivated()
 void UIhNotebookScreen::SelectTab(EIhNotebookTab Tab)
 {
 	CurrentTab = Tab;
-	// The code layout has two pages: Topics (ink and pencil side by side) and Omens.
+	// The code layout has three pages: Topics (ink and pencil side by side), Omens and Finds.
 	const bool bOmens = Tab == EIhNotebookTab::Omens;
-	IhScreensImpl::ShowIf(TopicsPage, !bOmens);
+	const bool bFinds = Tab == EIhNotebookTab::Finds;
+	IhScreensImpl::ShowIf(TopicsPage, !bOmens && !bFinds);
 	IhScreensImpl::ShowIf(OmensPage, bOmens);
-	IhScreensImpl::SetActive(InkTabButton, !bOmens);
+	IhScreensImpl::ShowIf(FindsPage, bFinds);
+	IhScreensImpl::SetActive(InkTabButton, !bOmens && !bFinds);
 	IhScreensImpl::SetActive(PencilTabButton, Tab == EIhNotebookTab::Pencil);
 	IhScreensImpl::SetActive(OmensTabButton, bOmens);
+	IhScreensImpl::SetActive(FindsTabButton, bFinds);
+	if (bFinds)
+	{
+		FillFinds();
+	}
 	if (bOmens)
 	{
 		if (UIhUISubsystem* UI = GetUISubsystem())
@@ -1312,6 +1321,105 @@ void UIhNotebookScreen::FillNotes(UVerticalBox* List, TArray<FIhNoteRow>& Pool, 
 	}
 }
 
+void UIhNotebookScreen::FillFinds()
+{
+	UIhUISubsystem* UI = GetUISubsystem();
+	if (!UI || !WidgetTree)
+	{
+		return;
+	}
+	const FIhFindsVM Finds = UI->GetFinds();
+	IhScreensImpl::SetLabel(FindsTabButton, Finds.Header.IsEmpty() ? LOCTEXT("NotebookFinds", "Finds") : Finds.Header);
+	IhScreensImpl::SetTextIf(FindsEmptyText, Finds.bEmpty ? Finds.Empty : FText::GetEmpty());
+	IhScreensImpl::ShowIf(FindsEmptyText.Get(), Finds.bEmpty, ESlateVisibility::HitTestInvisible);
+	FIhLayoutBuilder Build(*this, *WidgetTree);
+	if (FindsList)
+	{
+		while (FindRows.Num() < Finds.Finds.Num())
+		{
+			// [amber bar] heading · meta / title / the words / wear / echo line
+			FIhFindRow Row;
+			UHorizontalBox* Line = Build.HBox();
+			UBorder* EchoBar = Build.Box(EIhTone::Echo, 0.f, FMargin(1.5f, 0.f));
+			IhSlot::H(Line, EchoBar, FMargin(0.f, 0.f, 10.f, 0.f), VAlign_Fill);
+			UVerticalBox* Box = Build.VBox();
+			UTextBlock* Heading = Build.Text(FText::GetEmpty(), EIhFontRole::Record, 11.f, IhStyle::Medium, EIhTone::PencilOnPaper);
+			UTextBlock* Title = Build.Para(FText::GetEmpty(), EIhFontRole::Record, 15.f, IhStyle::Bold, EIhTone::PaperText);
+			UTextBlock* Body = Build.Para(FText::GetEmpty(), EIhFontRole::Record, 14.f, IhStyle::Regular, EIhTone::PaperText);
+			UTextBlock* Hint = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 12.f, IhStyle::Regular, EIhTone::PencilOnPaper);
+			UTextBlock* Echo = Build.Para(FText::GetEmpty(), EIhFontRole::Handwriting, 18.f, IhStyle::Regular, EIhTone::Echo);
+			IhSlot::V(Box, Heading);
+			IhSlot::V(Box, Title, FMargin(0.f, 2.f, 0.f, 0.f));
+			IhSlot::V(Box, Body, FMargin(0.f, 4.f, 0.f, 0.f));
+			IhSlot::V(Box, Hint, FMargin(0.f, 3.f, 0.f, 0.f));
+			IhSlot::V(Box, Echo, FMargin(0.f, 3.f, 0.f, 0.f));
+			IhSlot::H(Line, Box, FMargin(0.f), VAlign_Top, 1.f);
+			IhSlot::V(FindsList, Line, FMargin(0.f, 0.f, 0.f, 18.f));
+			Row.Root = Line;
+			Row.EchoBar = EchoBar;
+			Row.Heading = Heading;
+			Row.Title = Title;
+			Row.Body = Body;
+			Row.Hint = Hint;
+			Row.EchoLine = Echo;
+			FindRows.Add(Row);
+		}
+		for (int32 i = 0; i < FindRows.Num(); ++i)
+		{
+			FIhFindRow& Row = FindRows[i];
+			const bool bShow = Finds.Finds.IsValidIndex(i);
+			IhScreensImpl::ShowIf(Row.Root.Get(), bShow);
+			if (!bShow)
+			{
+				continue;
+			}
+			const FIhFindVM& F = Finds.Finds[i];
+			IhScreensImpl::SetText(Row.Heading, F.Meta.IsEmpty() ? F.Heading
+				: FText::Format(LOCTEXT("FindHeading", "{0} · {1}"), F.Heading, F.Meta));
+			IhScreensImpl::SetText(Row.Title, F.Title);
+			IhScreensImpl::ShowIf(Row.Title.Get(), !F.Title.IsEmpty(), ESlateVisibility::HitTestInvisible);
+			IhScreensImpl::SetText(Row.Body, F.Body);
+			IhScreensImpl::SetText(Row.Hint, F.Wear);
+			IhScreensImpl::ShowIf(Row.Hint.Get(), !F.Wear.IsEmpty(), ESlateVisibility::HitTestInvisible);
+			IhScreensImpl::SetText(Row.EchoLine, F.EchoLine);
+			IhScreensImpl::ShowIf(Row.EchoLine.Get(), F.bEcho && !F.EchoLine.IsEmpty(), ESlateVisibility::HitTestInvisible);
+			// Amber only for a past self's papers; the bar keeps its space so rows line up.
+			if (UBorder* Bar = Row.EchoBar.Get())
+			{
+				Bar->SetRenderOpacity(F.bEcho ? 1.f : 0.f);
+			}
+			SetTextTone(Row.Heading.Get(), F.bEcho ? EIhTone::Echo : EIhTone::PencilOnPaper);
+		}
+	}
+	IhScreensImpl::SetTextIf(FindsHomesHeaderText, Finds.HomesHeader);
+	IhScreensImpl::ShowIf(FindsHomesHeaderText.Get(), Finds.Homes.Num() > 0, ESlateVisibility::HitTestInvisible);
+	if (FoundHomesList)
+	{
+		while (HomeRows.Num() < Finds.Homes.Num())
+		{
+			FIhNoteRow Row = IhRows::MakeNote(Build, false);
+			SetTextTone(Row.Text.Get(), EIhTone::Echo);
+			IhSlot::V(FoundHomesList, Row.Root.Get(), FMargin(0.f, 0.f, 0.f, 12.f));
+			HomeRows.Add(Row);
+		}
+		for (int32 i = 0; i < HomeRows.Num(); ++i)
+		{
+			FIhNoteRow& Row = HomeRows[i];
+			const bool bShow = Finds.Homes.IsValidIndex(i);
+			IhScreensImpl::ShowIf(Row.Root.Get(), bShow);
+			if (!bShow)
+			{
+				continue;
+			}
+			IhScreensImpl::SetText(Row.Stamp, FText::GetEmpty());
+			IhScreensImpl::SetText(Row.Text, Finds.Homes[i].Name);
+			IhScreensImpl::SetText(Row.Hint, Finds.Homes[i].Line);
+			IhScreensImpl::ShowIf(Row.Hint.Get(), true, ESlateVisibility::HitTestInvisible);
+		}
+	}
+	OnFindsUpdated(Finds);
+}
+
 void UIhNotebookScreen::HandleNotebookChanged()
 {
 	UIhUISubsystem* UI = GetUISubsystem();
@@ -1344,6 +1452,10 @@ void UIhNotebookScreen::HandleNotebookChanged()
 
 	FillNotes(InkList, InkRows, VM->GetInk(), true);
 	FillNotes(PencilList, PencilRows, VM->GetPencil(), false);
+	if (CurrentTab == EIhNotebookTab::Finds)
+	{
+		FillFinds(); // a record just read shows at once
+	}
 	if (OmenList && WidgetTree)
 	{
 		const TArray<FIhOmenVM>& Omens = VM->GetOmens();

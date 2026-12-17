@@ -66,6 +66,8 @@ struct RunRow {
   std::string stuckWhy;
   std::map<std::string, int> eventCounts; // life event id -> times it fired for the player
   int saveChecks = 0;                     // save/load round trips done
+  size_t saveBytesMax = 0;                // largest save: at each death (save check on) or at run end
+  size_t saveBytesFinal = 0;              // save size when the run ends
 };
 
 RunRow playRun(const ih::SimConfig& cfg, const std::string& policyName, uint64_t seed, const PlayOptions& opt,

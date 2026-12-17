@@ -332,3 +332,42 @@ Rules:
 - Recognition only plays while Living, with no other scene or time-skip playing. Proximity is checked twice a second.
 - Audio cues are `milestone.recognize_grave`, `milestone.recognize_home`, `milestone.recognize_face` and `milestone.recognize_words`, between `milestone.in` and `milestone.out`.
 - Ask of Narrative (later): one line per recognition kind, written so it never reveals what the character couldn't know.
+
+## Sequencer bake (CIN-05)
+
+Every canonical scene can be opened in Sequencer as a Level Sequence, for look-dev,
+lighting and proof frames. The sequences are a bake of the plans; they are a base for
+hand-authored overrides later. The runtime does not use them: it still plans and samples
+the live scenes (`Libs/Cinematics`) every frame.
+
+Regenerate the baked data after any change to the plans or `Data/Cinematics`:
+
+```
+cmake -S Libs/Cinematics -B build-cine -DCMAKE_BUILD_TYPE=Release && cmake --build build-cine -j
+./build-cine/its_history_cinematics_bake --list                          # names, lengths, frame counts
+./build-cine/its_history_cinematics_bake --out SourceArt/Cinematics/Baked
+```
+
+It writes one JSON per scene with fixed canonical inputs (copies of the test layouts),
+sampled at 30 fps: per frame the camera position, rotation (pitch/yaw/roll in degrees,
+Unreal axes), FOV, f-stop and focus distance, plus fade, letterbox and Echo where the
+scene has them; the cuts and the cues (time, id, arg). Output is byte-identical on GCC
+and Clang. Scenes: `TimeSkip_Gap34`, `TimeSkip_Loop`, `TimeSkip_RunEnd`, `Death_<Kind>`
+(Illness, OldAge, Childbirth with a newborn, Accident, Killed, Suicide with a home door),
+`Birth_Full`, `Birth_Loop`, and `Milestone_<id>` for every recipe in `milestones.json`.
+
+Then in Unreal (runner `run_script Game/Scripts/ith_cine_sequences.py`, or as a commandlet
+`UnrealEditor-Cmd <uproject> -run=pythonscript -script=...`), `ith_cine_sequences.py`
+creates or overwrites `/Game/ItsHistory/Cinematics/Sequences/LS_ITH_<Scene>`:
+
+- a spawnable `CineCameraActor` (filmback 24.89 mm wide, manual focus) with transform keys
+  per frame (every 2nd frame past 400 frames; frames around a cut are always keyed, the
+  key before a cut is constant), `CurrentFocalLength` keys from the FOV
+  (focal = 0.5 x 24.89 / tan(fov / 2)), `CurrentAperture` and `ManualFocusDistance` keys;
+- a Camera Cut track on that camera, a Fade track where the scene fades;
+- one marked frame per cue, labelled with the cue id.
+
+Letterbox and Echo are not keyed (no native Sequencer track); UI and VFX read them from the
+JSON. The script logs `ITH_CINE_SEQ made=<n> failed=<n>` and writes a report to
+`Game/Saved/ITH/Cinematics/` (and `<ITH_RUNNER_OUT>/Cinematics/`). Its pure helpers are
+tested with `python3 -B SourceArt/Cinematics/Editor/test_ith_cine_sequences.py`.

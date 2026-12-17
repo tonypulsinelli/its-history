@@ -126,9 +126,11 @@ def hashn(key, n):
     return int(hashlib.sha256(key.encode("utf-8")).hexdigest()[:8], 16) % n
 
 
-# Rows written as spot hints but never baked: Vehicles (Libs/Vehicles) parks the town's real
-# fleet there at runtime, so baked cars would double up and never move.
-RUNTIME_ONLY = {"parked_car"}
+# Rows written as spot hints but never baked (TWN-16): World's runtime dressing (AIHStreetDressing,
+# WLD-10) owns signs, poles and wires, hydrants, bus stops; Slice's town director places the lamps
+# (Lighting drives them); Vehicles parks the fleet. So nothing here is baked any more: the rows stay
+# as measured position hints, and the grey-box geometry below is kept only for previews.
+RUNTIME_ONLY = set(TYPES)
 
 
 def mesh_name(district):
@@ -615,6 +617,8 @@ class StreetDress:
             self.geometry(m, typ, (x, y), z, yaw)
         for a, b in self.wires:
             ra, rb = self.instances[a], self.instances[b]
+            if ra[0] in RUNTIME_ONLY:
+                continue  # World's runtime dressing hangs the wires with its poles
             m = self.meshes[ra[5]]
             pa = local((ra[1], ra[2]), ra[4], 0, 0)
             pb = local((rb[1], rb[2]), rb[4], 0, 0)
@@ -747,6 +751,8 @@ def main(argv=None):
             f.write(text)
     os.makedirs(args.out, exist_ok=True)
     for did, mesh in sorted(b.meshes.items()):
+        if not mesh.triangle_count():
+            continue  # nothing baked there (TWN-16: World, Slice and Vehicles place these at runtime)
         path = os.path.join(args.out, mesh.name + ".glb")
         tm.write_glb(mesh, path, {"planHash": tg.plan_hash(), "district": did})
         print("%s: %d triangles" % (path, mesh.triangle_count()))

@@ -39,6 +39,7 @@ enum Salt : uint64_t {
   kSaltWake = 11, kSaltBed, kSaltSick, kSaltClinic, kSaltEvent, kSaltShift, kSaltLunch,
   kSaltDevotion, kSaltFamily, kSaltFree, kSaltFriend, kSaltJoin, kSaltMood, kSaltIdle,
   kSaltReact, kSaltPregnant, kSaltAngry, kSaltPlace, kSaltChat, kSaltChatTopic, kSaltJourney,
+  kSaltUmbrella,
 };
 
 } // namespace detail

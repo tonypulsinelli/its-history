@@ -29,7 +29,7 @@ bool isMetaFact(const Fact& f);
 // engine's cause text (which may name a method) is not shown, anywhere.
 
 // "Illness", "Old age", "Childbirth", "Accident", "Killed", "Suicide"; "" for None.
-const char* deathKindLabel(DeathKind k);
+std::string deathKindLabel(DeathKind k);
 // The cause line for a death screen or obituary. otherName is the person who
 // caused it (Person::killedBy), or empty: "Killed by Kyle Bell", "Car accident,
 // caused by Kyle Bell", "Died in childbirth", "Died by suicide", "Influenza".
@@ -51,14 +51,14 @@ std::string withoutSuicideMethodOf(const std::string& text, const std::string& f
 // "<fullName> died (<anything>)"; unchanged if there is none.
 std::string withoutSuicideMethodIfPresent(const std::string& text, const std::string& fullName);
 // The calm support line a death screen shows after a suicide (and nothing else).
-extern const char* const kSuicideCareNote;
+std::string suicideCareNote();
 
 // --- omens --------------------------------------------------------------------
 // Where every life's omens are written: the Almanac, a record kept at the town
 // hall that never decays (Soul::almanac). The UI points players there.
-extern const char* const kAlmanacPlace;   // "the Almanac at the town hall"
-extern const char* const kAlmanacHint;    // how to find them in the world
-extern const char* const kAlmanacReadHint; // once the character has read them
+std::string almanacPlace();    // "the Almanac at the town hall"
+std::string almanacHint();     // how to find them in the world
+std::string almanacReadHint(); // once the character has read them
 
 // The kinds of FactKind::Omen fact the sim writes, recognised from their text,
 // for the UE contract path (which has fact and record text but not Soul::omens).

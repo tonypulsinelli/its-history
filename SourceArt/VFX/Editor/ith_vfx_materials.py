@@ -6,6 +6,8 @@ a game by Apoth/TP). Run through the PC runner: Game/Scripts/ith_vfx_build.py.
                      smoke: translucent, unlit, soft round falloff.
   M_ITH_VfxRainbow   the Falls' rainbow: one translucent unlit quad, a soft
                      spectrum ring, upper half only (parameter RainbowAlpha set by C++).
+  M_ITH_VfxRing      puddle ripples: translucent, unlit, a thin ring that the
+                     director grows by scale (same per-instance data as Soft).
   M_ITH_EchoOverlay  the Echo amber rim on past-life people and houses (overlay
                      material: translucent, unlit, fresnel rim, breathing set by C++).
 
@@ -303,6 +305,34 @@ def build_quad():
     return True
 
 
+def build_ring():
+    mat = fresh_material("M_ITH_VfxRing")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    g = Graph(mat)
+    MP = unreal.MaterialProperty
+    colour = instance_colour(g)
+    glow = g.mul(colour, g.add(0.85, g.custom(4)))
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate)
+    centre = g.node(unreal.MaterialExpressionConstant2Vector, r=0.5, g=0.5)
+    d = g.node(unreal.MaterialExpressionDistance)
+    g.link(uv, d, "A")
+    g.link(centre, d, "B")
+    # A thin soft ring at radius 0.4 of the quad (the quad grows, the ring thins out).
+    off = g.node(unreal.MaterialExpressionAbs)
+    g.link(g.sub(d, 0.4), off, "")
+    ring = g.sat(g.one_minus(g.mul(off, 22.0)))
+    opacity = g.mul(g.mul(ring, ring), g.custom(3))
+    ok = [g.out(glow, MP.MP_EMISSIVE_COLOR), g.out(opacity, MP.MP_OPACITY)]
+    ok.append(wire_substrate(g, glow))
+    unreal.MaterialEditingLibrary.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    log("M_ITH_VfxRing built, links ok=%s" % all(ok))
+    return all(ok)
+
+
 def write_report(ok):
     out = os.environ.get("ITH_RUNNER_OUT")
     if not out:
@@ -318,7 +348,7 @@ def main():
     del REPORT[:]
     unreal.EditorAssetLibrary.make_directory(DEST)
     results = []
-    for step in (build_quad, build_lit, build_soft, build_echo, build_rainbow):
+    for step in (build_quad, build_lit, build_soft, build_echo, build_rainbow, build_ring):
         try:
             results.append(step())
         except Exception as e:  # report every step, keep going

@@ -27,6 +27,18 @@
 // off outside them (the diner is dark at night; the grocer's flat over the shop is not).
 // A business the sim has shut is dressed vacant, so its Lights param is 0 and no lamp works.
 // Floors: GetFloorZ / GetCeilingHeight come from storeys.csv for this recipe, never House A's.
+//
+// Room light from Lighting (INT-07, when the module builds with IHI_LIGHTING and the world has an
+// AIHLightingAtmosphere): every room is evaluated by AIHLightingAtmosphere::EvaluateRoomLight,
+// once per window (its world azimuth and windows.csv size; a room with none: size 0), lit from
+// the brighter. Its lamps then shine at Lighting's LampCandela in LampColor (table and floor
+// lamps at SmallLampShare of it) and only while Lighting has them on; a run-down room's
+// LampFlicker is animated by one timer, running only while a flickering lamp or a TV is lit.
+// Each window gets a rect light facing into the room (its own Daylight, brighter with SunPatch),
+// a room with a TV prop a glow light in TvColor, and each window's GlassEmissive/GlassColor
+// (GetWindows) say how its glass reads from the street. Re-evaluated on the sim step path
+// (UIHInteriorsSubsystem: SetPresence, UpdateRoomLight), never per frame. Without Lighting
+// everything stays as INT-03/06 had it.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -36,6 +48,7 @@
 
 class UInstancedStaticMeshComponent;
 class UPointLightComponent;
+class URectLightComponent;
 class UStaticMesh;
 class UIHInteriorsSubsystem;
 
@@ -56,6 +69,21 @@ struct FIHInteriorLampSettings
 	FLinearColor Color = FLinearColor(FColor(0xFF, 0xC9, 0x8A));
 	bool bCastShadows = false;
 	bool bOn = true;
+
+	// INT-07: room light from Lighting (UIHInteriorsSubsystem config; Interiors.md).
+	bool bRoomLight = true;          // off: INT-03's fixed lamps, no window or TV lights
+	float SmallLampShare = 0.5f;     // table and floor lamps: this share of Lighting's LampCandela (ceiling lights: all)
+	bool bWindowLights = true;       // one rect light per window
+	float WindowCandela = 20000.f;   // rect light candela at Daylight 1
+	float SunPatchBoost = 1.f;       // x (1 + SunPatchBoost * SunPatch)
+	float WindowRadius = 600.f;
+	float WindowDrawDistance = 4000.f; // cm; 0 = always drawn
+	bool bWindowShadows = false;
+	bool bTvLights = true;           // one glow light per room with a TV prop
+	float TvCandela = 60.f;          // at Tv 1
+	float TvRadius = 350.f;
+	float FlickerInterval = 0.08f;   // s between flicker steps (one timer per interior, only while needed)
+	float HourStep = 0.05f;          // re-evaluate once Lighting's clock moved this many hours (or anything else changed)
 };
 
 UCLASS(NotPlaceable)
@@ -86,6 +114,51 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
 	void SetClockHour(float Hour);
+
+	/**
+	 * INT-07: who is in now, from the sim bridge on every step (no re-dress): anyone at all (a home's
+	 * living household, a workplace's staff, the school's pupils; nobody while the sim has it shut),
+	 * their life stages (ihi::SleepStage, for bedtimes) and the building's upkeep 0..1.
+	 */
+	void SetPresence(bool bInPeople, const TArray<uint8>& InSleepStages, float InUpkeep);
+
+	/**
+	 * INT-07: asks Lighting for every room's light and applies it. Without bForce it skips the work
+	 * while Lighting's clock moved less than HourStep and nothing else changed. No-op without Lighting.
+	 */
+	void UpdateRoomLight(bool bForce);
+
+	/** Re-evaluates the room light now (shots: after AIHLightingAtmosphere::SetLightOverride). */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
+	void RefreshRoomLight() { UpdateRoomLight(true); }
+
+	/**
+	 * Test override of who is in, for the room light only (the -ihintproof run, look-dev): -1 none
+	 * (the sim's people), 0 vacant, 1 occupied (asleep stays computed: ihi::forcePresence). Never
+	 * re-dresses. Call RefreshRoomLight after changing it.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Transient, Category = "ItsHistory|Interiors", meta = (ClampMin = "-1", ClampMax = "1"))
+	int32 ForceOccupied = -1;
+
+	/** Lamp point lights drawn now (proof logs). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
+	int32 GetVisibleLampLightCount() const;
+
+	/** INT-07 window rect lights drawn now (0 without Lighting). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
+	int32 GetLitWindowLightCount() const;
+
+	/** INT-07: every room's light as of the last evaluation (empty until Lighting answered). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
+	TArray<FIHInteriorRoomLight> GetRoomLights() const { return bRoomLightLive ? RoomLights : TArray<FIHInteriorRoomLight>(); }
+
+	/** Lighting drives this interior's lamps and windows now (built with it, enabled, and an AIHLightingAtmosphere is in the world). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
+	bool IsRoomLightFromLighting() const { return bRoomLightLive; }
+
+	/** After each room-light evaluation (art hook: push GetWindows' GlassEmissive/GlassColor to the window glass). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "ItsHistory|Interiors")
+	void OnRoomLightChanged();
 
 	/** A workplace or the school (recipes.csv kind other than House). */
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
@@ -145,13 +218,28 @@ public:
 	void OnDressed();
 
 protected:
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 	UInstancedStaticMeshComponent* GroupFor(FName Key, UStaticMesh* Mesh);
 
 	UPROPERTY(VisibleAnywhere, Category = "ItsHistory|Interiors") TObjectPtr<USceneComponent> Root;
 	UPROPERTY(Transient) TMap<FName, TObjectPtr<UInstancedStaticMeshComponent>> Groups;
 	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> LampLights;
 
+	/** INT-07: per window (index = Windows) and per room with a TV. */
+	UPROPERTY(Transient) TArray<TObjectPtr<URectLightComponent>> WindowLights;
+	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> TvLights;
+	/** INT-07: one per rooms.csv room of the recipe, in file order. */
+	UPROPERTY(VisibleInstanceOnly, Transient, Category = "ItsHistory|Interiors") TArray<FIHInteriorRoomLight> RoomLights;
+
 	void UpdateLampVisibility();
+	/** Lamp and TV intensities: steady, or one flicker step (bAnimate). */
+	void ApplyLightIntensities(bool bAnimate);
+	void UpdateFlickerTimer();
+	void TickFlicker();
+	void StopRoomLight();
+	float WorldAzimuthOf(const FIHInteriorWindow& Local, FVector* OutWorldFacing = nullptr) const;
+	float FlickerRand();
 
 	int32 BuildingId = -1;
 	bool bLampsOn = true;
@@ -162,6 +250,27 @@ protected:
 	float OpensHour = 0.f;
 	float ClosesHour = 0.f;
 	TArray<bool> LampOnWorkFloor; // per LampLights entry: the opening hours switch it
+	TArray<int32> LampRoom;       // per LampLights entry: index into RoomLights, -1 = none (not driven)
+	TArray<bool> LampCeiling;     // per LampLights entry: a ceiling light (full LampCandela)
+	TArray<int32> TvRoom;         // per TvLights entry: index into RoomLights
+
+	// INT-07 inputs and state.
+	struct FRoomSetup
+	{
+		TArray<int32> Windows;    // indices into Windows
+		bool bWorkRoom = false;   // on a work floor of a building with opening hours
+	};
+	TArray<FRoomSetup> RoomSetups; // parallel to RoomLights
+	FIHInteriorLampSettings LampSettings;
+	bool bPeople = false;
+	TArray<uint8> SleepStages;
+	float Upkeep = 1.f;
+	bool bRoomLightLive = false;  // Lighting answered the last evaluation
+	float LastLightHour = -100.f;
+	uint32 LastLightKey = 0;
+	FTimerHandle FlickerTimer;
+	uint32 FlickerState = 1;
+	TWeakObjectPtr<AActor> LightingAtmosphere; // AIHLightingAtmosphere (not named here: the module may build without Lighting)
 	TArray<float> FloorZs;        // per floor of the recipe (storeys.csv)
 	TArray<float> CeilingHeights;
 	TArray<FIHInteriorWindow> Windows; // local values; world ones filled on read
