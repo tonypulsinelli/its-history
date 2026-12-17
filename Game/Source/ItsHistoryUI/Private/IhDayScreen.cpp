@@ -127,6 +127,15 @@ void UIhDayScreen::Apply(const FIhDayPlanVM& Plan)
 		const bool bWhy = Plan.Habits.IsValidIndex(i) && !Plan.Habits[i].bEnabled;
 		SetLine(HabitReasons[i].Get(), bWhy ? Plan.Habits[i].Reason : FText::GetEmpty());
 	}
+	// Dares: the heading shows only when there is a dare to show.
+	FillRows(DareRows, Plan.Dares, false);
+	SetLine(DaresHeadingText.Get(), Plan.Dares.Num() > 0 ? Plan.DaresHeading : FText::GetEmpty());
+	SetLine(DaresHintText.Get(), Plan.Dares.Num() > 0 ? Plan.DaresHint : FText::GetEmpty());
+	for (int32 i = 0; i < DareReasons.Num(); ++i)
+	{
+		const bool bWhy = Plan.Dares.IsValidIndex(i) && !Plan.Dares[i].bEnabled;
+		SetLine(DareReasons[i].Get(), bWhy ? Plan.Dares[i].Reason : FText::GetEmpty());
+	}
 	OnPlanShown(Plan);
 }
 
@@ -164,6 +173,19 @@ void UIhDayScreen::HandleHabitRow(int32 Index)
 	{
 		UI->SetHabit(Shown.Habits[Index].Id, !Shown.Habits[Index].bOn);
 		Refresh();
+	}
+}
+
+void UIhDayScreen::HandleDareRow(int32 Index)
+{
+	// Never takes the dare: it opens the dare card (odds, cooldown, "Not today"
+	// focused first), and only its "Do it" asks Gameplay, whose sim rolls.
+	UIhUISubsystem* UI = GetUISubsystem();
+	if (UI && Shown.Dares.IsValidIndex(Index) && Shown.Dares[Index].bEnabled
+		&& UI->OpenDareConfirm(Shown.Dares[Index].Id))
+	{
+		// The card is the answer now: close the plan so it has the player's focus.
+		DeactivateWidget();
 	}
 }
 
@@ -247,6 +269,26 @@ void UIhDayScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		Why->SetVisibility(ESlateVisibility::Collapsed);
 		IhSlot::V(Rows, Why, FMargin(14.f, 2.f, 0.f, 0.f), HAlign_Left);
 		HabitReasons.Add(Why);
+	}
+
+	// Dares (UI-23): each opens the dare card; greyed with Gameplay's reason or the cooldown.
+	UTextBlock* DaresHeading = Build.Label(LOCTEXT("DayDares", "Dares"), EIhTone::InkOnDark);
+	DaresHeading->SetVisibility(ESlateVisibility::Collapsed);
+	IhSlot::V(Rows, DaresHeading, FMargin(0.f, 16.f, 0.f, 2.f));
+	DaresHeadingText = DaresHeading;
+	UTextBlock* DaresHint = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 12.f, IhStyle::Regular, EIhTone::Muted);
+	DaresHint->SetVisibility(ESlateVisibility::Collapsed);
+	IhSlot::V(Rows, DaresHint, FMargin(0.f, 0.f, 0.f, 2.f));
+	DaresHintText = DaresHint;
+	for (int32 i = 0; i < MaxDareRows; ++i)
+	{
+		UIhButton* B = Row(Rows);
+		B->OnClicked().AddUObject(this, &UIhDayScreen::HandleDareRow, i);
+		DareRows.Add(B);
+		UTextBlock* Why = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 12.f, IhStyle::Regular, EIhTone::Muted);
+		Why->SetVisibility(ESlateVisibility::Collapsed);
+		IhSlot::V(Rows, Why, FMargin(14.f, 2.f, 0.f, 0.f), HAlign_Left);
+		DareReasons.Add(Why);
 	}
 	IhSlot::V(Box, Scroll, FMargin(0.f, 6.f, 0.f, 0.f), HAlign_Fill, 1.f);
 

@@ -112,6 +112,7 @@ void UIhGameplayCardScreen::ShowCard(const FIhGameplayCardVM& Card)
 	}
 
 	UWidget* Focus = nullptr;
+	UWidget* RecommendedFocus = nullptr;
 	for (int32 i = 0; i < ChoiceButtons.Num(); ++i)
 	{
 		UIhButton* B = ChoiceButtons[i].Get();
@@ -133,10 +134,20 @@ void UIhGameplayCardScreen::ShowCard(const FIhGameplayCardVM& Card)
 		B->SetActive(C.bRecommended);
 		B->SetDimmed(!C.bEnabled);
 		SetLine(Why, C.bEnabled ? FText::GetEmpty() : C.Reason);
+		// Safety (Gameplay audit): a stray Enter must never take a risk. Focus the
+		// recommended choice (a dare's "Not today") first, else the first enabled one.
+		if (C.bEnabled && C.bRecommended && !RecommendedFocus)
+		{
+			RecommendedFocus = B;
+		}
 		if (!Focus && C.bEnabled)
 		{
 			Focus = B;
 		}
+	}
+	if (RecommendedFocus)
+	{
+		Focus = RecommendedFocus;
 	}
 	// Continue shows when there is nothing to choose, or when the card can be put
 	// off, or when a designer tree has no choice buttons (Continue is then no answer).
@@ -151,7 +162,8 @@ void UIhGameplayCardScreen::ShowCard(const FIhGameplayCardVM& Card)
 			B->SetDimmed(false);
 		}
 	}
-	SetDefaultFocus(Card.Choices.Num() == 0 ? ContinueButton.Get() : Focus);
+	// No enabled choice: the quiet way out takes focus rather than nothing.
+	SetDefaultFocus((Card.Choices.Num() == 0 || (!Focus && bContinue)) ? ContinueButton.Get() : Focus);
 	OnCardShown(Card, ShouldReduceMotion());
 }
 

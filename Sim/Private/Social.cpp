@@ -439,6 +439,17 @@ void holdWeddings(World& w) {
     w.addRecord(RecordKind::MarriageRecord, id, kNone, w.townHall, record, {f});
     w.thisYear.weddings++;
     w.stats.weddings++;
+    if (w.playerSoul != kNone && w.soul(w.playerSoul).current != kNone) {
+      // Cupid, Unlicensed: a couple the player's living self introduced.
+      Soul& s = w.soul(w.playerSoul);
+      const uint64_t key = World::pairKey(id, bId);
+      auto at = std::lower_bound(s.lifeIntroductions.begin(), s.lifeIntroductions.end(), key);
+      if (at != s.lifeIntroductions.end() && *at == key) {
+        s.lifeIntroductions.erase(at);
+        s.life.matchesMade++;
+        s.ledger.matchesMade++;
+      }
+    }
   }
   w.weddings.swap(later);
 }

@@ -100,6 +100,12 @@ public class ItsHistoryUI : ModuleRules
 		PrivateDependencyModuleNames.Add("ItsHistoryGameplay");
 		// UIHNpcLife (NPC life studio): townsfolk speech for the HUD's bubbles (UI-15).
 		PrivateDependencyModuleNames.Add("ItsHistoryNPC");
+		// QA-27: Nearby counts people inside nearby buildings once NPC life answers
+		// "who is in this building" (NPC-13, UIHNpcLife::GetPeopleAt).
+		string NpcHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryNPC", "Public", "IHNpcLife.h");
+		string NpcApi = File.Exists(NpcHeader) ? File.ReadAllText(NpcHeader) : "";
+		ExternalDependencies.Add(NpcHeader);
+		PrivateDefinitions.Add("IH_UI_NPC_PEOPLE_AT=" + (HasDeclaration(NpcApi, "void GetPeopleAt(int32 BuildingId") ? "1" : "0"));
 		// UIHCinematicsSubsystem (Cinematics studio): the time-skip sequence the
 		// time-skip screen dresses (UI-10). Cinematics depends only on ItsHistorySim.
 		PrivateDependencyModuleNames.Add("ItsHistoryCinematics");
@@ -111,6 +117,11 @@ public class ItsHistoryUI : ModuleRules
 		ExternalDependencies.Add(GplHeader);
 		PrivateDefinitions.Add("IH_UI_GPL_RISK_CHANCE=" + (HasDeclaration(GplApi, "float GetRiskChance(float") ? "1" : "0"));
 		PrivateDefinitions.Add("IH_UI_GPL_RISK_COOLDOWN=" + (HasDeclaration(GplApi, "int32 GetRiskCooldownSeasons(") ? "1" : "0"));
+		// QA-28: Gameplay flags the season a life was born (or a save loaded) in (#214).
+		string GplTypesHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplayTypes.h");
+		string GplTypes = File.Exists(GplTypesHeader) ? File.ReadAllText(GplTypesHeader) : "";
+		ExternalDependencies.Add(GplTypesHeader);
+		PrivateDefinitions.Add("IH_UI_GPL_SEASON_PARTIAL=" + (HasDeclaration(GplTypes, "bool bPartial") ? "1" : "0"));
 	}
 
 	// A declaration on a line that is not a comment.

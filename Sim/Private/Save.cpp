@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 15; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 16; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
                                   // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
@@ -30,6 +30,9 @@ constexpr uint32_t kVersion = 15; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   // 14: Household flags and pets, World::townEventsHeld, stormUntil, floodUntil,
                                   //     weddings; calendar, pets, romance.weddingDelayWeeks in the config (NAR-11);
                                   // 15: OmenState::readInAlmanac, Person::leftHomeOn (SIM-26)
+                                  // 16: Person::deliveredBy, Building::foundedBy/foundedPopulation, ledger
+                                  //     matchesMade/recordsCorrected, Soul::lifeIntroductions/lifeWrongStories,
+                                  //     economy.startBusinessCost, narrative.midwifeFamily (QA-19)
 } // namespace
 
 struct Access {
@@ -139,6 +142,7 @@ template <class A> void io(A& a, Person& p) {
   a.day(p.jobBarredUntil);
   a.b(p.keepsToSelf);
   a.day(p.leftHomeOn);
+  a.ref(p.deliveredBy, Ref::Person);
 }
 
 template <class A> void io(A& a, Opinion& o) {
@@ -173,6 +177,8 @@ template <class A> void io(A& a, Building& b) {
   refs(a, b.pastOwners, Ref::Person);
   a.str(b.planText);
   a.ref(b.owner, Ref::Household);
+  a.ref(b.foundedBy, Ref::Person);
+  a.i32(b.foundedPopulation);
 }
 
 template <class A> void io(A& a, Record& r) {
@@ -224,6 +230,8 @@ template <class A> void io(A& a, LedgerTotals& l) {
   a.i32(l.friendships);
   a.i32(l.choicesUnlocked);
   a.i32(l.peakWealthRank);
+  a.i32(l.matchesMade);
+  a.i32(l.recordsCorrected);
 }
 
 template <class A> void io(A& a, Soul& s) {
@@ -254,6 +262,8 @@ template <class A> void io(A& a, Soul& s) {
   vec(a, s.lifeFriendPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
   vec(a, s.lifeFeudPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
   refs(a, s.pastEnemies, Ref::Person);
+  vec(a, s.lifeIntroductions, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
+  vec(a, s.lifeWrongStories, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
 }
 
 template <class A> void io(A& a, TownCulture& c) {

@@ -153,6 +153,15 @@ struct EventTuning {
   double everyoneChance = 0.0;
 };
 
+// How the day's journeys are made (Journeys.h), for the Vehicles studio.
+struct JourneyTuning {
+  double driveOverMetres = 900.0; // an adult with the household car drives at least this far
+  double minDriverAge = 17.0, maxDriverAge = 88.0;
+  double bikeOverMetres = 600.0;  // children and teens may cycle at least this far
+  double minBikeAge = 9.0;
+  double bikeShare = 0.4;         // share of them who do (per person per day)
+};
+
 struct Tuning {
   // --- the day ---------------------------------------------------------
   double dayStartHour = 5.0;   // the slice's visual day starts at 5 AM
@@ -234,6 +243,7 @@ struct Tuning {
   std::vector<MoodFace> faces;
   std::vector<ChatTuning> chats;
   BandTuning bands;
+  JourneyTuning journeys;
 
   // --- who the game keeps on screen when the street is full (added to Slice's priority)
   int priorityEvent = 30;        // at a funeral or wedding

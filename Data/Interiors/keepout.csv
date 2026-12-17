@@ -1,6 +1,7 @@
 # Floor areas scattered clutter may not cover (stairs, door swings, walk lines). Owner: Interiors (INT).
 # Hand-placed slots (slots.csv) are trusted and ignore these; the tests check slots on their own.
-# Same space as rooms.csv. Wall-hung and ceiling props ignore keep-outs.
+# Same space as rooms.csv. Wall-hung and ceiling props ignore keep-outs. Doors between rooms take a
+# box on both sides; a diner's rounded front corners and every stairwell are kept clear.
 house,id,floor,x0,y0,x1,y1,why
 house_a,stair_a,0,5,160,95,380,stair flight up the partition
 house_a,stair_b,0,95,290,280,380,stair flight along the back wall
@@ -16,3 +17,37 @@ house_a,bm_door,1,20,-10,95,55,main bedroom door
 house_a,bath_door,1,95,110,140,155,bathroom door
 house_a,bf_door,1,-45,50,0,95,front bedroom door
 house_a,bb_door,1,-45,105,0,170,back room door
+storefront,front_door,0,90,-220,210,-110,front door swing
+storefront,shop_walk,0,90,-110,210,60,walk line from the front door to the back
+storefront,back_door_shop,0,130,60,220,140,door from the shop to the back hall
+storefront,stock_door,0,-30,60,70,230,door between the shop and the stockroom
+storefront,stair_a,0,215,250,580,340,stair flight up along the back wall
+storefront,stair_b,0,490,140,580,250,half landing
+storefront,stair_c,0,215,140,490,240,under the return flight
+storefront,back_walk,0,130,140,215,340,walk to the back door and the stairs
+storefront,void_a,1,215,140,580,340,stairwell
+storefront,lnd_walk,1,130,140,215,340,landing walk line
+storefront,liv_door,1,130,60,220,140,door from the landing to the front room
+storefront,store_door,1,40,240,130,340,door from the landing to the storeroom
+storefront,kit_door,1,60,-215,190,-120,door between the front room and the kitchen
+storefront,bed_door,1,-300,-160,-170,-50,door between the kitchen and the bedroom
+storefront,bath_door,1,-380,210,-290,310,door between the storeroom and the bathroom
+diner,corner_w,0,-580,-220,-450,-90,rounded front corner (SM_Corner_Round)
+diner,corner_e,0,450,-220,580,-90,rounded front corner (SM_Corner_Round)
+diner,front_door,0,-70,-220,70,-90,front door swing
+diner,walk_in,0,-70,-90,70,100,walk line from the door to the counter
+diner,staff_aisle,0,-380,215,280,280,behind the counter
+diner,kitchen_door,0,210,215,360,285,swing door to the kitchen (both sides)
+diner,wash_door,0,210,-180,360,-90,washroom door (both sides)
+diner,store_door,0,450,-30,530,60,dry store door (both sides)
+diner,cook_line,0,440,60,505,340,where the cook stands
+school,front_door,0,-210,-310,-90,-190,front door swing (under the portico)
+school,stair,0,-300,250,0,550,stair flights and half landing
+school,hall_walk,0,-240,-190,-60,250,walk line up the front hall
+school,class1_door,0,-380,-300,-230,-200,classroom door (both sides)
+school,hall_door,0,-60,-40,80,100,school hall door (both sides)
+school,void,1,-300,250,0,550,stairwell
+school,up_walk,1,-240,-310,-60,250,walk line along the corridor
+school,class2_door,1,-380,-300,-230,-200,classroom door (both sides)
+school,staff_door,1,-60,-220,80,-120,staff room door (both sides)
+school,class3_door,1,-60,60,80,180,classroom door (both sides)

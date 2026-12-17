@@ -361,6 +361,11 @@
     "strong_at": 60,
     "motes_per_sec": 3,
     "mote_rise_cm_per_sec": 18,
+    "mote_life_sec": 4,
+    "mote_sway_cm": 6,
+    "mote_scale": 0.035,
+    "mote_alpha": 0.85,
+    "mote_emissive": 4,
     "kind_scale_person_building_record_headstone_built": [1, 0.55, 0.9, 1, 0.7]
   },
   "chimney_smoke": {
@@ -414,6 +419,45 @@
     "fallback_shoulder": 0.6,
     "morning_hour": 8,
     "evening_hour": 20,
+    "colour": "#F3F1EC"
+  },
+  "falls": {
+    "spray": {
+      "max_puffs": 160,
+      "life_sec": 0.75,
+      "start_scale": 0.25,
+      "end_scale": 0.9,
+      "alpha": 0.55
+    },
+    "mist": {
+      "max_puffs": 48,
+      "life_sec": 9,
+      "start_scale": 1.6,
+      "end_scale": 6.5,
+      "alpha": 0.22
+    },
+    "foam": {
+      "max_puffs": 64,
+      "life_sec": 6,
+      "start_scale": 0.6,
+      "end_scale": 2.2,
+      "alpha": 0.7
+    },
+    "spray_out_cm_per_sec": 420,
+    "spray_up_cm_per_sec": 380,
+    "gravity_cm_per_sec2": 980,
+    "mist_rise_cm_per_sec": 45,
+    "mist_out_cm_per_sec": 60,
+    "foam_out_cm_per_sec": 90,
+    "wind_carry_cm_per_sec": 220,
+    "plunge_depth_cm": 300,
+    "rainbow_alpha": 0.35,
+    "rainbow_out_cm": 1100,
+    "rainbow_up_cm": 250,
+    "rainbow_scale": 28,
+    "rainbow_view_min": 0.45,
+    "rainbow_view_full": 0.85,
+    "level_fade": 0.08,
     "colour": "#F3F1EC"
   }
 }

@@ -45,9 +45,13 @@ REPO = os.path.abspath(os.path.join(WORLDART, "..", ".."))
 DATA_WORLD = os.path.join(REPO, "Data", "World")
 DATA_TOWN = os.path.join(REPO, "Data", "Town")
 OUT_DIR = os.path.join(WORLDART, "Generated", "Dressing")
+RUNTIME_FILE = os.path.join(REPO, "Data", "World", "dressing_town.txt")   # read by Libs/World at runtime
 GENERATOR = "ItsHistory dressgen 1.0 (A game by Apoth/TP)"
 ROAD_ZONES = ("roadway", "gutter", "parking")   # zones allowed on a carriageway
 SOLID_GAP = 15.0                               # cm kept between two solid props
+# street trees keep their crowns this far (cm, ground distance) from lamps, signals and utility poles
+TALL_CLEAR = 350.0
+TALL_MODULES = ("SM_StreetLight_Cobra", "SM_PostLamp_Acorn", "SM_UtilityPole", "SM_TrafficSignalMast")
 EPS = 0.5                                      # cm of slack in containment tests
 
 Vec2 = Tuple[float, float]
@@ -447,7 +451,7 @@ class Dresser:
         p["_key"] = key or rule
         return p
 
-    def footprint_ok(self, p, allow_road=False, allow_driveway=False, solid=True) -> bool:
+    def footprint_ok(self, p, allow_road=False, allow_driveway=False, solid=True, gap=SOLID_GAP) -> bool:
         m = self.t.module(p["module"])
         if m.get("overhead"):
             return True
@@ -462,8 +466,9 @@ class Dresser:
                 return False
         if solid:
             x0, y0, x1, y1 = poly_bbox(poly)
-            for other in self.solids.query(x0 - 30, y0 - 30, x1 + 30, y1 + 30):
-                if polys_overlap(poly, other, SOLID_GAP):
+            q = max(30.0, gap + 15.0)
+            for other in self.solids.query(x0 - q, y0 - q, x1 + q, y1 + q):
+                if polys_overlap(poly, other, gap):
                     return False
         return True
 
@@ -474,8 +479,8 @@ class Dresser:
         self.placements.extend(out)
         return out
 
-    def place(self, p, allow_road=False, allow_driveway=False, solid=True, upkeep_rules=True):
-        if not self.footprint_ok(p, allow_road, allow_driveway, solid):
+    def place(self, p, allow_road=False, allow_driveway=False, solid=True, upkeep_rules=True, gap=SOLID_GAP):
+        if not self.footprint_ok(p, allow_road, allow_driveway, solid, gap):
             self.rejected += 1
             return None
         return self.commit(p, solid, upkeep_rules)
@@ -825,6 +830,89 @@ class Dresser:
                         break
         for ri, rule in enumerate(cls.get("furniture", [])):
             self.dress_furniture(e, rule, ri, lo, hi)
+        trees = cls.get("trees")
+        if trees:
+            self.dress_trees(e, trees, lo, hi)
+
+    # -- street trees (WLD-09) ------------------------------------------------------------
+    def _ring_clear(self, x, y, r, carriageway=True) -> bool:
+        """Centre and 8 points at radius r are off driveways, buildings (and carriageways)."""
+        pts = [(x, y)] + [(x + r * math.cos(k * math.pi / 4.0), y + r * math.sin(k * math.pi / 4.0)) for k in range(8)]
+        for q in pts:
+            if self.t.in_driveway(q) is not None or self.t.in_building(q) is not None:
+                return False
+            if carriageway and self.t.in_carriageway(q) is not None:
+                return False
+        return True
+
+    def _clear_of_tall(self, x, y, r) -> bool:
+        """Crowns stay out of lamp heads and power lines: no tree within r of a light, signal or pole."""
+        r2 = r * r
+        for q in self.placements:
+            if q["module"] in TALL_MODULES:
+                cx, cy = q["centre"]
+                if (cx - x) ** 2 + (cy - y) ** 2 < r2:
+                    return False
+        return True
+
+    def dress_trees(self, e, cfg, lo, hi):
+        """Street trees after lights, hydrants, bus stops and furniture, so they fill the gaps between them.
+        zone 'furniture': in a tree grate in the sidewalk's furniture zone (needs pit + min_walk);
+        zone 'verge': just behind the back of the sidewalk (residential tree lawn / front-yard strip).
+        Kept clear of junction sight lines (junction_clear past the corner), driveway curb cuts and
+        driveways, bus-stop zones, hydrants (hydrant_clear) and every solid prop (gap)."""
+        eid = e["id"]
+        line = self.t.lines[eid]
+        hw = e["width"] / 2.0
+        sw = float(e.get("sidewalk", 0.0))
+        curb = float(self.xs["curb_width"]) if self.t.class_of(e).get("curb") else 0.0
+        zone = cfg.get("zone", "furniture")
+        pit = float(cfg.get("pit", 120))
+        if zone == "furniture":
+            d = curb + float(self.xs.get("furniture_gap", 8)) + pit / 2.0
+            if sw <= 0 or d + pit / 2.0 > sw - float(self.xs.get("min_walk", 90)):
+                return
+        elif zone == "verge":
+            d = max(sw, 0.0) + float(cfg.get("behind_walk", 120))
+        else:
+            raise ValueError(zone)
+        jc = float(cfg.get("junction_clear", 600))
+        lo2, hi2 = lo + jc, hi - jc
+        pool = self.R["pools"][cfg["pool"]]
+        smin, smax = cfg.get("scale", [1.0, 1.0])
+        hyd_clear = float(cfg.get("hydrant_clear", 300))
+        tall_clear = float(cfg.get("tall_clear", TALL_CLEAR))
+        gap = float(cfg.get("gap", 80))
+        shifts = cfg.get("shifts", [0, 200, -200, 400, -400])
+        spacing = float(cfg["spacing"])
+        for k, s in enumerate(self.stations(lo2, hi2, spacing, cfg.get("phase", 0.5))):
+            for side in self.sides_for(cfg.get("side", "both"), k):
+                s0 = s + (spacing / 2.0 if cfg.get("side") == "staggered" and side < 0 else 0.0)
+                rng = make_rng(self.seed, "tree", eid, side, k)
+                r_pick, r_scale, r_yaw = rng.random(), rng.random(), rng.random()
+                mid = weighted(pool, r_pick)
+                sc = round(smin + (smax - smin) * r_scale, 3)
+                for shift in shifts:
+                    s2 = s0 + float(shift)
+                    if not lo2 <= s2 <= hi2:
+                        continue
+                    if self.blocked(eid, s2, side, pit / 2.0 + 60.0):
+                        continue
+                    if any(sd == side and a <= s2 <= b for a, b, sd in self.reserved.get(eid, [])):
+                        continue
+                    if any(sd == side and abs(s2 - hs) < hyd_clear for hs, sd in self.hydrants.get(eid, [])):
+                        continue
+                    x, y, z, ang = line.offset_point(s2, side * (hw + d))
+                    if not self._ring_clear(x, y, pit / 2.0, carriageway=True):
+                        continue
+                    if not self._clear_of_tall(x, y, tall_clear):
+                        continue
+                    p = self.make(mid, cfg.get("variant"), x, y, z, ang + 360.0 * r_yaw, "street_tree", zone,
+                                  {"road": e["street"], "edge": eid, "s": round(s2, 1),
+                                   "side": "left" if side > 0 else "right"},
+                                  scale=(sc, sc, sc), key=f"{eid}|tree|{k}|{side}")
+                    if self.place(p, gap=gap):
+                        break
 
     def dress_poles(self, e, cfg, lo, hi):
         eid = e["id"]
@@ -991,6 +1079,9 @@ class Dresser:
                 mid = rule["module"]
                 if mid.startswith("pool:"):
                     mid = weighted(self.R["pools"][mid[5:]], rng.random())
+                mod = self.t.module(mid)
+                tree = mod.get("layer") == "trees"
+                variant = rule.get("variant") or mod.get("lot_variant")
                 show = {"lot_wear": list(rule["lot_wear"])} if rule.get("lot_wear") else None
                 if show and show["lot_wear"][1] is not None and show["lot_wear"][1] >= 100:
                     show["lot_wear"][1] = None
@@ -1003,12 +1094,14 @@ class Dresser:
                         break
                     u, v, yaw_local, zone = spot
                     x, y = fr.to_world(u, v)
-                    p = self.make(mid, rule.get("variant"), x, y, fr.z, fr.yaw + yaw_local, f"lot:{rule['anchor']}",
+                    if tree and not self._ring_clear(x, y, float(rule.get("trunk_clear", 120)), carriageway=True):
+                        continue
+                    p = self.make(mid, variant, x, y, fr.z, fr.yaw + yaw_local, f"lot:{rule['anchor']}",
                                   zone, {"lot": lot["address"], "kind": lot["kind"]},
                                   extra_bias=float(rule.get("wear_bias", 0.0)), show=dict(show) if show else None,
                                   key=f"{lot['address']}|{ri}|{i}")
-                    p["layer"] = "lot"
-                    if self.place(p, allow_driveway=(zone == "driveway")):
+                    p["layer"] = "trees" if tree else "lot"
+                    if self.place(p, allow_driveway=(zone == "driveway"), gap=(80.0 if tree else SOLID_GAP)):
                         break
 
     def lot_spot(self, fr, dw, e, anchor, mid, rng):
@@ -1016,6 +1109,8 @@ class Dresser:
         _, _, bw, bh = self.base(mid)
         r1, r2, r3 = rng.random(), rng.random(), rng.random()
         front_y = -fr.fy / 2.0
+        # half extent kept from the house and the parcel edge; trees: 40 % of the crown (it may overhang a bit)
+        ext = max(max(bw, bh) / 2.0, 0.4 * float(self.t.module(mid).get("crown", 0.0)))
         if anchor == "driveway":
             if dw is None:
                 return None
@@ -1045,19 +1140,19 @@ class Dresser:
             v = -fr.fy / 2.0 + 60.0 + (fr.fy - 120.0) * r1
             return u, v, 90.0 * sd + 180.0 * (r2 < 0.5), "lot"
         if anchor == "front_yard":
-            v0, v1 = fr.parcel_front + 60.0 + max(bw, bh) / 2.0, front_y - 50.0 - max(bw, bh) / 2.0
+            v0, v1 = fr.parcel_front + 60.0 + ext, front_y - 50.0 - ext
             if v1 < v0:
                 return None
-            u0, u1 = fr.parcel_left + 50.0 + max(bw, bh) / 2.0, fr.parcel_right - 50.0 - max(bw, bh) / 2.0
+            u0, u1 = fr.parcel_left + 50.0 + ext, fr.parcel_right - 50.0 - ext
             return u0 + (u1 - u0) * r1, v0 + (v1 - v0) * r2, 360.0 * r3, "lot"
         if anchor == "back_yard":
-            v0, v1 = fr.fy / 2.0 + 60.0 + max(bw, bh) / 2.0, fr.parcel_back - 60.0 - max(bw, bh) / 2.0
+            v0, v1 = fr.fy / 2.0 + 60.0 + ext, fr.parcel_back - 60.0 - ext
             if v1 < v0:
                 return None
-            u0, u1 = fr.parcel_left + 50.0 + max(bw, bh) / 2.0, fr.parcel_right - 50.0 - max(bw, bh) / 2.0
+            u0, u1 = fr.parcel_left + 50.0 + ext, fr.parcel_right - 50.0 - ext
             return u0 + (u1 - u0) * r1, v0 + (v1 - v0) * r2, 90.0 * int(4 * r3), "lot"
         if anchor == "yard":
-            m = max(bw, bh) / 2.0 + 50.0
+            m = ext + 50.0
             u0, u1 = fr.parcel_left + m, fr.parcel_right - m
             v0, v1 = fr.parcel_front + m, fr.parcel_back - m
             if u1 < u0 or v1 < v0:
@@ -1248,13 +1343,71 @@ def write_doc(doc: dict, out_dir: str) -> str:
     return path
 
 
+RUNTIME_SCHEMA = "ITH dressing 1"
+
+
+def _num(v, nd):
+    """Fixed decimals, no '-0', no exponent: the runtime parser reads plain decimals only."""
+    t = f"{float(v):.{nd}f}"
+    if "." in t:
+        t = t.rstrip("0").rstrip(".")
+    return "0" if t in ("-0", "") else t
+
+
+def _band(b):
+    lo, hi = (b or (None, None))
+    return ("-" if lo is None else _num(lo, 3)), ("-" if hi is None else _num(hi, 3))
+
+
+def runtime_text(doc: dict) -> str:
+    """The placement list as the compact tab-separated text Libs/World (ItsHistoryWorld::Dressing) reads.
+
+    Lines (tab-separated, '#' = comment):
+      mesh <i> <MeshName> <layer>
+      lot  <i> <address>
+      p <mesh i> x y z pitch yaw roll sx sy sz wear_bias tint fails_below up_lo up_hi lw_lo lw_hi <lot i>
+    '-' = open band end / no lot. cm, degrees, UE axes, kit pivot (bottom-left-back), same order as the JSON."""
+    ps = doc["placements"]
+    meshes, layer_of = [], {}
+    for p in ps:
+        if p["mesh"] not in layer_of:
+            layer_of[p["mesh"]] = p["layer"]
+            meshes.append(p["mesh"])
+    meshes.sort()
+    mi = {m: i for i, m in enumerate(meshes)}
+    lots = sorted({p["source"]["lot"] for p in ps if "lot" in p.get("source", {})})
+    li = {a: i for i, a in enumerate(lots)}
+    out = [f"# {RUNTIME_SCHEMA}\tA game by Apoth/TP\tGENERATED by SourceArt/World/Tools/dressgen.py --runtime; do not edit",
+           f"# scope\t{doc['scope']['name']}\tplacements\t{len(ps)}\tpreview_upkeep\t{_num(doc['preview']['upkeep'], 3)}"
+           f"\tpreview_lot_wear\t{_num(doc['preview']['lot_wear'], 3)}"]
+    out += [f"mesh\t{mi[m]}\t{m}\t{layer_of[m]}" for m in meshes]
+    out += [f"lot\t{li[a]}\t{a}" for a in lots]
+    for p in ps:
+        show = p.get("show") or {}
+        ul, uh = _band(show.get("upkeep"))
+        wl, wh = _band(show.get("lot_wear"))
+        lot = p.get("source", {}).get("lot")
+        f = [str(mi[p["mesh"]])] + [_num(v, 1) for v in p["location"]] + [_num(v, 2) for v in p["rotation"]] \
+            + [_num(v, 3) for v in p["scale"]] + [_num(p["wear_bias"], 3), _num(p["tint"], 3), _num(p["fails_below"], 3)] \
+            + [ul, uh, wl, wh, "-" if lot is None else str(li[lot])]
+        out.append("p\t" + "\t".join(f))
+    return "\n".join(out) + "\n"
+
+
+def write_runtime(doc: dict, path: str) -> str:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(runtime_text(doc))
+    return path
+
+
 # ---------------------------------------------------------------------------
 # preview
 # ---------------------------------------------------------------------------
 LAYER_COLOURS = {
     "surface": (205, 199, 186), "lighting": (246, 200, 70), "utility": (122, 86, 58), "traffic": (216, 71, 60),
     "transit": (63, 167, 160), "furniture": (47, 59, 88), "parking": (162, 192, 216), "clutter": (226, 78, 138),
-    "lot": (94, 154, 72),
+    "lot": (94, 154, 72), "trees": (38, 110, 52),
 }
 
 
@@ -1320,7 +1473,7 @@ def render_preview(doc: dict, path: str, px_per_cm: Optional[float] = None) -> s
         dr.polygon([P(*q) for q in par], outline=(110, 140, 80))
         dr.polygon([P(*q) for q in fr.footprint_world()], fill=_hex(tokens["siding"]["clay"]), outline=(90, 70, 50))
     counts = {}
-    order = ["surface", "lot", "parking", "utility", "furniture", "transit", "lighting", "traffic", "clutter"]
+    order = ["surface", "lot", "parking", "utility", "furniture", "transit", "lighting", "traffic", "clutter", "trees"]
     vis = [p for p in doc["placements"] if visible(p, up, lw)]
     vis.sort(key=lambda p: order.index(p["layer"]) if p["layer"] in order else 99)
     for p in vis:
@@ -1337,7 +1490,11 @@ def render_preview(doc: dict, path: str, px_per_cm: Optional[float] = None) -> s
         sx, sy, _ = m["size"]
         b = m.get("base") or [0, 0, sx, sy]
         hx, hy = (b[2] - b[0]) * p["scale"][0] / 2.0, (b[3] - b[1]) * p["scale"][1] / 2.0
-        if p["layer"] != "surface":   # draw the whole silhouette for props, lightly, then the base
+        if m.get("crown"):   # trees: the crown as a circle
+            rc = float(m["crown"]) * p["scale"][0] / 2.0
+            cx, cy = P(p["centre"][0], p["centre"][1])
+            dr.ellipse([cx - rc * px_per_cm, cy - rc * px_per_cm, cx + rc * px_per_cm, cy + rc * px_per_cm], outline=col)
+        elif p["layer"] != "surface":   # draw the whole silhouette for props, lightly, then the base
             fx = (sx * p["scale"][0]) / 2.0
             fy = (sy * p["scale"][1]) / 2.0
             a = math.radians(p["rotation"][1])
@@ -1390,9 +1547,25 @@ def main(argv=None):
     ap.add_argument("--lot-wear", type=float, default=None, help="preview state: building Wear 0..100")
     ap.add_argument("--no-png", action="store_true")
     ap.add_argument("-q", "--quiet", action="store_true")
+    ap.add_argument("--runtime", action="store_true",
+                    help="also write the whole town's runtime file Data/World/dressing_town.txt (implies --all)")
+    ap.add_argument("--check-runtime", action="store_true",
+                    help="exit 1 if Data/World/dressing_town.txt is not what the generator makes now")
     args = ap.parse_args(argv)
+    if args.check_runtime:
+        doc = generate(args.street, True, args.rules)
+        want = runtime_text(doc)
+        have = open(RUNTIME_FILE, encoding="utf-8").read() if os.path.exists(RUNTIME_FILE) else ""
+        print("dressgen: runtime file " + ("current" if have == want else "STALE: run dressgen.py --runtime"))
+        return 0 if have == want else 1
+    if args.runtime:
+        args.all = True
+        if args.upkeep is not None or args.lot_wear is not None:
+            ap.error("--runtime always uses the rules' preview state; drop --upkeep / --lot-wear")
     doc = generate(args.street, args.all, args.rules, preview_upkeep=args.upkeep, preview_wear=args.lot_wear)
     path = write_doc(doc, args.out)
+    if args.runtime:
+        print(f"dressgen: runtime -> {write_runtime(doc, RUNTIME_FILE)}")
     png = None
     if not args.no_png:
         png = render_preview(doc, os.path.splitext(path)[0] + ".png")

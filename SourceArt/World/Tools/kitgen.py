@@ -48,7 +48,11 @@ POSITION, NORMAL (flat shaded), TEXCOORD_0 and COLOR_0.
   Z faces (U=X, V=Y). V runs down the wall so upright textures stay upright.
 * COLOR_0 (RGBA float, linear): R = edge-ness (1 on chamfer faces, 0 on flat
   faces) for edge-wear masks; G = height in the module, Z/size_z (0 at the
-  pivot, 1 at the top) for ground-up grime/damp; B = 0 (reserved); A = 1.
+  pivot, 1 at the top) for ground-up grime/damp; B = per-part random (WLD-09):
+  a stable value in [0.02, 0.98], constant over one solid (one m.add() call),
+  written for the slots in PART_RANDOM_SLOTS (Foliage: one leaf clump = one
+  solid, so M_ITH_Foliage colours and drops leaves clump by clump); 0 on every
+  other slot; A = 1.
 
 One glTF primitive per material slot; the material is named after the slot
 (Wall, Trim, Roof, Glass, Metal, Sign, Ground) so the Unreal importer creates
@@ -67,6 +71,7 @@ import math
 import os
 import struct
 import sys
+import zlib
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -77,6 +82,7 @@ DATA_DIR = os.path.join(WORLDART, "..", "..", "Data", "World")
 DEFAULT_OUT = os.path.join(WORLDART, "Generated", "Meshes")
 
 CM_TO_M = 0.01
+PART_RANDOM_SLOTS = ("Foliage",)   # slots whose solids get a per-part random in COLOR_0.B
 MIN_BEVEL_ANGLE = math.radians(20.0)
 EPS = 1e-6
 GENERATOR = "ItsHistory kitgen 1.0 (A game by Apoth/TP)"
@@ -312,15 +318,33 @@ class ModuleMesh:
         # slot -> list of (tri (3,3) UE points, UE normal, edge flag)
         self.slots: Dict[str, List] = {}
         self.slot_order: List[str] = []
+        self.part_count: Dict[str, int] = {}
+
+    def part_random(self, slot: str) -> float:
+        """Stable per-solid random for COLOR_0.B: hash of (mesh name, slot, solid index), never Python hash()."""
+        k = self.part_count.get(slot, 0)
+        self.part_count[slot] = k + 1
+        x = (zlib.crc32(f"{self.name}|{slot}".encode("utf-8")) + k * 2654435761) & 0xFFFFFFFF
+        x ^= x >> 15
+        x = (x * 2246822519) & 0xFFFFFFFF
+        x ^= x >> 13
+        x = (x * 3266489917) & 0xFFFFFFFF
+        x ^= x >> 16
+        return round(0.02 + 0.96 * x / 4294967296.0, 6)
 
     # -- primitive helpers -------------------------------------------------
-    def add(self, slot: str, solid: Solid, bevel: float = 4.0, no_bevel: Iterable[str] = ()):
+    def add(self, slot: str, solid: Solid, bevel: float = 4.0, no_bevel: Iterable[str] = (),
+            part: Optional[float] = None):
+        """Add a convex solid. `part` = explicit COLOR_0.B for it (else the per-part random for
+        PART_RANDOM_SLOTS, 0 elsewhere)."""
         if slot not in self.slots:
             self.slots[slot] = []
             self.slot_order.append(slot)
+        if part is None:
+            part = self.part_random(slot) if slot in PART_RANDOM_SLOTS else 0.0
         for poly, n, edge in solid_faces(solid, bevel, no_bevel):
             for k in range(1, len(poly) - 1):
-                self.slots[slot].append((np.array([poly[0], poly[k], poly[k + 1]]), n, edge))
+                self.slots[slot].append((np.array([poly[0], poly[k], poly[k + 1]]), n, edge, float(part)))
 
     def box(self, slot, lo, hi, bevel=4.0, no_bevel=()):
         self.add(slot, box_solid(lo, hi), bevel, no_bevel)
@@ -341,7 +365,7 @@ class ModuleMesh:
         tris = self.slots[slot]
         pos, nrm, uv, col = [], [], [], []
         sz = max(self.size[2], 1e-6)
-        for tri, n, edge in tris:
+        for tri, n, edge, part in tris:
             g = ue_to_gltf_points(tri)
             gn = ue_to_gltf_dirs(n)
             if np.cross(g[1] - g[0], g[2] - g[0]) @ gn < 0:
@@ -358,7 +382,7 @@ class ModuleMesh:
                 else:
                     uv.append((p_ue[0] / 100.0, p_ue[1] / 100.0))
                 h = min(1.0, max(0.0, p_ue[2] / sz))
-                col.append((1.0 if edge else 0.0, h, 0.0, 1.0))
+                col.append((1.0 if edge else 0.0, h, part, 1.0))
         pos = np.asarray(pos, dtype=np.float32)
         nrm = np.asarray(nrm, dtype=np.float32)
         nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
