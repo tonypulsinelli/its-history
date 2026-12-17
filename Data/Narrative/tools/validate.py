@@ -296,6 +296,9 @@ def main():
     elif beats:
         gp = json.loads(gp_path.read_text(encoding="utf-8"))
         decks = {l["workplace"] for l in gp.get("ladders", [])}
+        # Quiet-day decks (QA-05): named in gameplay.json pacing.quiet once Gameplay's #266 lands.
+        quiet = gp.get("pacing", {}).get("quiet", {})
+        quiet_decks = {quiet.get("homeDeck", "Home"), quiet.get("elderDeck", "Retired")}
         moods = {m["id"] for m in gp.get("moodlets", [])}
         miles = {m["id"] for m in gp.get("milestones", [])}
         dare_labels = {}
@@ -306,8 +309,13 @@ def main():
         seen_decks = set()
         for d in beats.get("decks", []):
             seen_decks.add(d["deck"])
-            if d["deck"] not in decks:
-                err("beats", d["deck"], "deck is not a gameplay.json ladders workplace")
+            if d["deck"] in quiet_decks:
+                if not d.get("quiet") or not isinstance(d.get("kicker"), str) or not d["kicker"].strip():
+                    err("beats", d["deck"], "a quiet deck needs quiet: true and a kicker (the card header)")
+            elif d["deck"] not in decks:
+                err("beats", d["deck"], "deck is not a gameplay.json ladders workplace or pacing.quiet deck")
+            elif d.get("quiet"):
+                err("beats", d["deck"], "only pacing.quiet decks are quiet")
             for c in d.get("cards", []):
                 cid = c.get("id", "?")
                 if not c.get("text"):
@@ -317,6 +325,8 @@ def main():
                         err("beats", cid, "school cards need stage child or adolescent")
                 elif "stage" in c:
                     err("beats", cid, "only school cards take a stage")
+                if d["deck"] in quiet_decks and ("minLevel" in c or "maxLevel" in c):
+                    err("beats", cid, "quiet-deck cards have no level bounds")
                 if "pastLife" in c and not isinstance(c["pastLife"], bool):
                     err("beats", cid, "pastLife must be true or false")
                 lo, hi = c.get("minLevel", 1), c.get("maxLevel", 5)

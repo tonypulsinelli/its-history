@@ -66,6 +66,7 @@
       "file": "beats.json",
       "table": "Narrative_Beats",
       "text": [
+        { "path": "decks[deck].kicker", "context": "Header over every card of a quiet-day deck (shown instead of 'At <workplace>'), e.g. 'In retirement'." },
         { "path": "decks[~].cards[id].text", "context": "Beat card text on a played day at school or work (second person)." },
         { "path": "decks[~].cards[id].choices[#].label", "context": "A choice button on a beat card. Keep it short." },
         { "path": "decks[~].cards[id].choices[#].result", "context": "Result shown after the player picks this choice." },
@@ -75,7 +76,7 @@
         { "path": "darePlaces[place].name", "context": "Display name of a place a dare happens at." },
         { "path": "darePlaces[place].labelOverride", "context": "Label of the dare action at this place (replaces the Gameplay dare label)." }
       ],
-      "internal": [ "designNotes[]", "decks[].deck", "decks[].cards[].stage", "decks[].cards[].choices[].moodlet", "darePlaces[].place", "darePlaces[].landmark", "chapters[].stage" ]
+      "internal": [ "designNotes[]", "decks[].deck", "decks[].quiet", "decks[].cards[].stage", "decks[].cards[].choices[].moodlet", "darePlaces[].place", "darePlaces[].landmark", "chapters[].stage" ]
     },
     {
       "file": "causal_loops.json",
