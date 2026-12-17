@@ -82,24 +82,28 @@ Cracked  = Wear >= 0.4 on seeded panes: crack normal + mask
 
 Per-instance custom data on the window piece drives each window's glow (Interiors' `AIHInteriorActor`
 publishes `FIHInteriorWindow.GlassEmissive` / `GlassColor`; whoever owns the window instance writes them
-on `OnRoomLightChanged`):
+on `OnRoomLightChanged`). Indices 0..2 are taken by wear and street dressing (StreetDressing.md), so glow
+starts at 3:
 
-| index | meaning | undriven |
+| index | meaning | not written |
 | --- | --- | --- |
 | 0 | wear added to `Wear` (every kit master) | 0 |
-| 1 | glow strength, 0..1+ (`GlassEmissive`) | -1 |
-| 2, 3, 4 | glow colour, linear RGB (`GlassColor`) | -1 |
+| 1, 2 | street dressing: tint, fails_below (other masters) | 0 |
+| 3 | 1 = this window's glow is driven | 0 |
+| 4 | glow strength, 0..1+ (`GlassEmissive`) | 0 |
+| 5, 6, 7 | glow colour, linear RGB (`GlassColor`) | 0 |
 
 ```
-Glow   = data1 < 0 ? MPC Night                       // nobody drives it: old look, every window lit at night
-                   : data1 * lerp(0.15, 1, Night)    // driven: 0 = dark; daylight dims it to 15%
-Colour = data2 < 0 ? LIT_WINDOW : (data2, data3, data4)
+Glow   = data3 == 0 ? MPC Night                       // not driven: old look, every window lit at night
+                    : data4 * lerp(0.15, 1, Night)    // driven: 0 = dark; daylight dims it to 15%
+Colour = data3 == 0 ? LIT_WINDOW : (data5, data6, data7)
 Emissive = Colour * Glow * 3 * (not boarded, not broken)
 ```
 
-This works on instanced meshes (ISM/HISM): call `SetNumCustomDataFloats(5)` and then
-`SetCustomDataValue(Instance, 1..4, ...)`. A plain `UStaticMeshComponent`, or an instancer with only 1 float
-(Build #162), reads the defaults, so it keeps the undriven look.
+This works on instanced meshes (ISM/HISM): `SetNumCustomDataFloats(8)`, then `SetCustomDataValue(Instance,
+3..7, ...)`. Unwritten floats are 0 (= not driven), so an instancer with fewer floats (Build #162: 1, street
+dressing: 3) or a plain `UStaticMeshComponent` keeps the old look. Write the colour whenever you set data 3
+to 1, or the window glows black.
 
 Boarded windows at Derelict are a mesh swap, not a material state. Close-up translucent glass
 (`M_ITH_GlassClose`) only for interiors the camera enters.

@@ -916,17 +916,18 @@ class ScannedMastersTests(unittest.TestCase):
             # nobody drives it: lit by Night, warm colour
             self.assertEqual(H._window_glow(Num({}), 0.8), (0.8, lit))
             self.assertEqual(H._window_glow(Num({}), None)[0], 0.0)
+            # street dressing's floats 0..2 (wear bias, tint, fails_below) don't touch the glass
+            self.assertEqual(H._window_glow(Num({0: 0.3, 1: 0.9, 2: 0.4}), 0.8), (0.8, lit))
             # driven dark at night: off even though Night = 1
-            self.assertEqual(H._window_glow(Num({1: 0.0}), 1.0)[0], 0.0)
+            self.assertEqual(H._window_glow(Num({3: 1.0, 4: 0.0}), 1.0)[0], 0.0)
             # driven bright at night, own colour
-            s, c = H._window_glow(Num({1: 1.5, 2: 0.2, 3: 0.4, 4: 1.0}), 1.0)
+            s, c = H._window_glow(Num({3: 1.0, 4: 1.5, 5: 0.2, 6: 0.4, 7: 1.0}), 1.0)
             self.assertAlmostEqual(s, 1.5)
             for got, want in zip(c, (0.2, 0.4, 1.0)):
                 self.assertAlmostEqual(got, want)
-            # driven by day: dimmed to 15%; colour unset -> warm default
-            s, c = H._window_glow(Num({1: 1.0}), 0.0)
+            # driven by day: dimmed to 15%
+            s, c = H._window_glow(Num({3: 1.0, 4: 1.0, 5: 1.0, 6: 0.8, 7: 0.5}), 0.0)
             self.assertAlmostEqual(s, 0.15)
-            self.assertEqual(c, lit)
         finally:
             sys.path.remove(scripts)
             sys.modules.pop("ith_world_house", None)

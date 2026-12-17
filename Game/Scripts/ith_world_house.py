@@ -87,7 +87,7 @@ MASTERS = {
     "M_ITH_Foliage": ("#5E9A48", 0.8, "foliage"),
 }
 # Bump when the placeholder graph changes: masters without this parameter are rebuilt in place.
-PLACEHOLDER_TAG = "Placeholder6"   # 5: Wear + PerInstanceCustomData[0] (instanced kit, Build #162); 6: window glow data 1..4
+PLACEHOLDER_TAG = "Placeholder6"   # 5: Wear + PerInstanceCustomData[0] (instanced kit, Build #162); 6: window glow custom data 3..7
 MPC_PATH = "/Game/ItsHistory/World/Materials/MPC_ITH_World"
 MPC_SCALARS = ["Night", "Snow", "Wet", "Season", "Upkeep", "EchoActive"]
 # Survivor parts never vanish (Survivor = 1 on their own instances): the thread between lives.
@@ -368,20 +368,24 @@ def _custom_data(g, index, default):
         return g.const(default)
 
 
+WINDOW_GLOW_DATA = 3   # custom data 3 = driven flag, 4 = glow, 5..7 = RGB (0..2 are wear/tint/fails_below)
+
+
 def _window_glow(g, night):
     """Glass emissive (Docs/Materials.md "Window glow"): returns (strength, colour).
-    Custom data 1 = glow (0..1+, Interiors' FIHInteriorWindow.GlassEmissive), 2..4 = linear RGB
-    (GlassColor). A value below 0 (the default, i.e. nobody drives it) falls back to the old look:
-    every window lit by MPC Night in LIT_WINDOW. A driven glow still dims by day (15%)."""
-    glow = _custom_data(g, 1, -1.0)
-    driven = g.sat(g.add(g.mul(glow, 10000.0), 1.0))            # 1 when glow >= 0, 0 at -1
+    Custom data 3 = driven flag (1 = this window is driven), 4 = glow 0..1+ (Interiors'
+    FIHInteriorWindow.GlassEmissive), 5..7 = linear RGB (GlassColor). Undriven (flag 0, the value on
+    every instancer that doesn't write it, incl. street dressing's 3 floats) keeps the old look:
+    lit by MPC Night in LIT_WINDOW. A driven glow still dims by day (15%)."""
+    i = WINDOW_GLOW_DATA
+    driven = g.sat(_custom_data(g, i, 0.0))
+    glow = g.max(_custom_data(g, i + 1, 0.0), 0.0)
     day_dim = g.lerp(0.15, 1.0, night) if night is not None else g.const(1.0)
     fallback = night if night is not None else g.const(0.0)
-    strength = g.lerp(fallback, g.mul(g.max(glow, 0.0), day_dim), driven)
-    r, gr, b = (_custom_data(g, i, -1.0) for i in (2, 3, 4))
-    rgb = g.add(g.add(g.mul(g.max(r, 0.0), g.col("#FF0000")), g.mul(g.max(gr, 0.0), g.col("#00FF00"))),
-                g.mul(g.max(b, 0.0), g.col("#0000FF")))
-    colour = g.lerp(g.col(LIT_WINDOW), rgb, g.sat(g.add(g.mul(r, 10000.0), 1.0)))
+    strength = g.lerp(fallback, g.mul(glow, day_dim), driven)
+    r, gr, b = (g.max(_custom_data(g, i + k, 0.0), 0.0) for k in (2, 3, 4))
+    rgb = g.add(g.add(g.mul(r, g.col("#FF0000")), g.mul(gr, g.col("#00FF00"))), g.mul(b, g.col("#0000FF")))
+    colour = g.lerp(g.col(LIT_WINDOW), rgb, driven)
     return strength, colour
 
 
