@@ -113,7 +113,7 @@ private:
 	FIHAgeMotion AgeMotion;
 	// SetAgeMotionFull's clamped body values (StrideScale .. PlayRateScale only), copied each Resolve.
 	FIHAnimState AgeBody;
-	// True once SetAgeMotion/SetAgeMotionFull ran: only then does the look's posture feed Stoop.
+	// True once age motion is filled (by a caller or, since ANM-12, automatically): the look's posture feeds Stoop.
 	bool bAgeMotionSet = false;
 	// True once a caller used SetAgeMotion/SetAgeMotionFull: the automatic fill stops.
 	bool bAgeMotionExternal = false;

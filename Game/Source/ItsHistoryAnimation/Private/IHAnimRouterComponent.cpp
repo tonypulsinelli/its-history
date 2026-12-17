@@ -209,7 +209,9 @@ void UIHAnimRouterComponent::UpdateAutoAgeMotion(const AIHCharacter& Owner)
 	M.ToddleWobble = V.ToddleWobble;
 	M.IdleFidgetPerMin = V.IdleFidgetPerMin;
 	M.bCanRun = V.CanRun > 0.f;
-	M.Posture = Look.bValid && FMath::IsFinite(Look.Posture) ? FMath::Clamp(Look.Posture, 0.f, 1.f) : 0.f;
+	// The override poses another age: the real look's posture would stoop an "8 year old".
+	const bool bOverride = Person.bIsPlayer && Override >= 0.f;
+	M.Posture = (!bOverride && Look.bValid && FMath::IsFinite(Look.Posture)) ? FMath::Clamp(Look.Posture, 0.f, 1.f) : 0.f;
 	ApplyAgeMotion(M);
 }
 
@@ -293,9 +295,10 @@ void UIHAnimRouterComponent::Resolve()
 	Next.WalkSpeedScale = AgeMotion.WalkSpeedScale;
 	Next.StrideScale = AgeBody.StrideScale;
 	// max(ihc::Motion stoop, the look's posture): also right for callers that leave Posture 0.
-	// Posture joins only once age motion is set or MM runs, so the cvar-off path keeps
-	// Stoop exactly as before. (desiredGait also maxes motion.posture: same result.)
-	Next.Stoop = (bAgeMotionSet || bMotionMatchingActive)
+	// Since ANM-12 the router fills age motion itself, so posture always joins (except while
+	// ih.anim.age.override poses the player at another age). desiredGait also maxes posture.
+	const bool bAgeOverride = Person.bIsPlayer && !bAgeMotionExternal && CVarAgeOverride.GetValueOnGameThread() >= 0.f;
+	Next.Stoop = (bAgeMotionSet || bMotionMatchingActive) && !bAgeOverride
 		? FMath::Max(AgeBody.Stoop, Look.bValid && FMath::IsFinite(Look.Posture) ? FMath::Clamp(Look.Posture, 0.f, 1.f) : 0.f)
 		: AgeBody.Stoop;
 	Next.ArmSwing = AgeBody.ArmSwing;

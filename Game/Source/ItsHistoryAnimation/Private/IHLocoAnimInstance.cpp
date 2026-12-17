@@ -32,7 +32,7 @@ const FVector kForward(0.f, 1.f, 0.f);    // roll axis
 struct FBoneDelta
 {
 	const TCHAR* Name;
-	float Stoop;   // share of the stoop angle (negative = counter-rotate, keeps gaze level)
+	float Stoop;   // share of the stoop angle (negative = counter-rotate: the head comes back up, ~15% droop left)
 	float Wobble;  // share of the wobble roll
 };
 const FBoneDelta kAgeBones[] = {
@@ -42,8 +42,8 @@ const FBoneDelta kAgeBones[] = {
 	{TEXT("spine_03"), 0.24f, 0.f},
 	{TEXT("spine_04"), 0.26f, 0.f},
 	{TEXT("spine_05"), 0.22f, 0.f},
-	{TEXT("neck_01"), -0.40f, -0.2f},
-	{TEXT("head"), -0.25f, -0.2f},
+	{TEXT("neck_01"), -0.50f, -0.2f},
+	{TEXT("head"), -0.35f, -0.2f},
 };
 const TCHAR* const kArmBones[] = {
 	TEXT("clavicle_l"), TEXT("upperarm_l"), TEXT("lowerarm_l"), TEXT("hand_l"),
