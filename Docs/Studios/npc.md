@@ -65,15 +65,15 @@ Children and teens from `journeyMinBikeAge` cycle trips past
 and players are left out. In Unreal: `UIHNpcLife::GetJourneys` gives
 `FIHNpcJourney` rows. Vehicles turns each Drive into an `ihveh::Trip` (person =
 PersonId + 1, from/to by address = FromName/ToName).
-Drivers stay off the pavement: while someone is on a Drive journey
-(`journeyAt`), `GetWhereabouts` reports them indoors, so the director doesn't
+Drivers stay off the pavement: once someone on a Drive journey is in the car
+(`journeyAt`, `inCar`, from `boardMinute`), `GetWhereabouts` reports them indoors, so the director doesn't
 spawn them and Vehicles' car carries them. `UIHNpcLife::OnDayPlanned(DayIndex,
 RunNumber)` fires when a day's plan (and its journeys) is made.
 A driver who was outdoors just before leaving (so maybe on screen) first walks
 back to the car for `journeyBoardMinutes` and goes in at its door
 (`Journey::boardMinute`/`carAt`, `FIHNpcJourney::BoardHour`/`CarAt`/`CarAtName`):
 the director removes them there, as anyone going indoors. From indoors
-they're in the car at once. **Vehicles: a Drive's car pulls out of CarAtName at
+they're in the car at once, and from a landmark (no door) too. **Vehicles: a Drive's car pulls out of CarAtName at
 BoardHour (not DepartHour).**
 
 **Who is where** (NPC-13): `peopleAt(day, town, tuning, place, minute)` and

@@ -67,7 +67,7 @@ JourneyIndex indexJourneys(const std::vector<Journey>& js);
 
 // The journey `person` is on at plan minute `minute` (departMinute <= minute <
 // arriveMinute), or nullptr. With it the game keeps drivers off the pavement:
-// they're in the car for that time.
+// inCar() from boardMinute; boarding() before that (walking back to the car).
 const Journey* journeyAt(const std::vector<Journey>& js, const JourneyIndex& index, Id person, int minute);
 
 } // namespace ihnpc

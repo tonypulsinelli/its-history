@@ -616,11 +616,14 @@ static void testJourneys() {
         if (j.mode != TravelMode::Drive) { CHECK(j.boardMinute == j.departMinute && j.carAt == kNone); continue; }
         CHECK(j.carAt == (j.from != kNone ? j.from : bt.people[size_t(j.person)].home));
         ++boarded;
-        const bool wasOut = j.departMinute > 0 && whereabouts(bd, bt, eager2, j.person, j.departMinute - 1).outdoors;
+        const bool wasOut = j.departMinute > 0 && j.carAt < kLandmarkIdBase &&
+                            whereabouts(bd, bt, eager2, j.person, j.departMinute - 1).outdoors;
         if (!wasOut) { CHECK(j.boardMinute == j.departMinute); continue; }
         ++walkedFirst;
-        CHECK(j.boardMinute == std::min(j.departMinute + int(eager2.journeys.boardMinutes + 0.5), j.arriveMinute - 1));
-        CHECK(boarding(j, j.departMinute) && !boarding(j, j.boardMinute));
+        const int board = int(eager2.journeys.boardMinutes + 0.5);
+        CHECK(j.boardMinute == j.departMinute + std::min(board, (j.arriveMinute - j.departMinute) / 2));
+        CHECK(j.arriveMinute - j.boardMinute >= (j.arriveMinute - j.departMinute + 1) / 2); // the car gets half at least
+        if (j.boardMinute > j.departMinute) CHECK(boarding(j, j.departMinute) && !boarding(j, j.boardMinute));
         CHECK(!inCar(j, j.departMinute) || j.boardMinute == j.departMinute);
         CHECK(inCar(j, j.boardMinute));
       }

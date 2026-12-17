@@ -3,6 +3,7 @@
 
 #include "Hash.h"
 #include "ItsHistoryNPC/Behaviour.h"
+#include "ItsHistoryNPC/TownLayout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -91,9 +92,11 @@ std::vector<Journey> journeys(const TownDay& day, const Town& town, const Tuning
       j.carAt = j.from != kNone ? j.from : people[j.person]->home;
       if (places.count(j.carAt)) j.carAtName = places[j.carAt]->name;
     }
-    if (j.mode == TravelMode::Drive && board > 0 && j.departMinute > 0 &&
+    // Not from a landmark: there's no door to go in at (or lot to park on), so
+    // they'd only stand and vanish later; the car simply leaves from there.
+    if (j.mode == TravelMode::Drive && board > 0 && j.departMinute > 0 && j.carAt < kLandmarkIdBase &&
         whereabouts(day, town, t, j.person, j.departMinute - 1).outdoors)
-      j.boardMinute = std::min(j.departMinute + board, j.arriveMinute - 1);
+      j.boardMinute = j.departMinute + std::min(board, (j.arriveMinute - j.departMinute) / 2); // the car gets half the trip at least
     if (j.boardMinute < j.departMinute) j.boardMinute = j.departMinute;
     double h = double(j.boardMinute) / 60.0 + t.dayStartHour;
     while (h >= 24.0) h -= 24.0;

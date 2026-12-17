@@ -265,5 +265,5 @@
 "journeyBikeOverMetres": 600,
 "journeyMinBikeAge": 9,
 "journeyBikeShare": 0.4,
-"journeyBoardMinutes": 2
+"journeyBoardMinutes": 20
 }
