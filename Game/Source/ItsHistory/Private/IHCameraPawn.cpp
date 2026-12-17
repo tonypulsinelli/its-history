@@ -66,6 +66,7 @@ void AIHCameraPawn::Pan(const FVector2D& Input, float DeltaSeconds)
 void AIHCameraPawn::Orbit(float YawDegrees, float PitchDegrees)
 {
 	TargetYaw += YawDegrees;
+	OrbitHoldoff = 2.f;
 	TargetPitch = FMath::Clamp(TargetPitch + PitchDegrees, -82.f, -18.f);
 }
 
@@ -132,7 +133,43 @@ void AIHCameraPawn::Tick(float DeltaSeconds)
 	// Pull in past roofs only for the close follow camera; overviews and framed shots keep their
 	// distance (a probe there snaps the lens onto whatever roof sits on the line).
 	Arm->bDoCollisionTest = bFollowing && CurrentDistance < 4000.f;
+	KeepLensClear(DeltaSeconds);
 	UpdateTiltShift();
+}
+
+void AIHCameraPawn::KeepLensClear(float DeltaSeconds)
+{
+	OrbitHoldoff = FMath::Max(0.f, OrbitHoldoff - DeltaSeconds);
+	if (!bFollowing || !FollowTarget.IsValid() || OrbitHoldoff > 0.f) return;
+	ClearCheckIn -= DeltaSeconds;
+	if (ClearCheckIn > 0.f) return;
+	ClearCheckIn = 0.5f;
+	const UWorld* World = GetWorld();
+	if (!World) return;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(IHLensClear), false, this);
+	Params.AddIgnoredActor(FollowTarget.Get());
+	const FVector From = FocusPoint + FVector(0.f, 0.f, 150.f);
+	auto Blocked = [&](float Yaw, float Pitch)
+	{
+		FHitResult Hit;
+		const FVector Back = FRotator(Pitch, Yaw, 0.f).Vector() * -TargetDistance;
+		return World->LineTraceSingleByChannel(Hit, From, From + Back, ECC_Camera, Params);
+	};
+	if (!Blocked(TargetYaw, TargetPitch)) return;
+	// Try every 30 degrees around the current yaw, nearest first, then a steeper look-down.
+	for (const float Pitch : {TargetPitch, FMath::Min(TargetPitch, -62.f)})
+	{
+		for (int32 i = 1; i < 12; ++i)
+		{
+			const float Step = 30.f * float((i + 1) / 2) * (i % 2 == 1 ? 1.f : -1.f);
+			if (!Blocked(TargetYaw + Step, Pitch))
+			{
+				TargetYaw += Step;
+				TargetPitch = Pitch;
+				return;
+			}
+		}
+	}
 }
 
 void AIHCameraPawn::UpdateTiltShift()

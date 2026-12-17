@@ -279,6 +279,7 @@ void AIHTownDirector::BuildGround()
 					L->SetCastShadows(false);
 					L->RegisterComponent();
 					Lamps.Add(L);
+					LampGlobeIndex.Add(LampGlobes.Num() - 1);
 				}
 				else
 				{
@@ -375,6 +376,7 @@ void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add,
 							L->SetCastShadows(false);
 							L->RegisterComponent();
 							Lamps.Add(L);
+							LampGlobeIndex.Add(LampGlobes.Num() - 1);
 						}
 					}
 					else if (!E.bPedestrianOnly)
@@ -652,7 +654,8 @@ void AIHTownDirector::DespawnPerson(int32 PersonId)
 	{
 		if (*C) (*C)->Destroy();
 		People.Remove(PersonId);
-	}
+	}	IndoorDoor.Remove(PersonId);
+	GoingIn.Remove(PersonId);
 }
 
 void AIHTownDirector::ClearPeople()
@@ -663,6 +666,8 @@ void AIHTownDirector::ClearPeople()
 	}
 	People.Reset();
 	Agendas.Reset();
+	IndoorDoor.Reset();
+	GoingIn.Reset();
 	EngagedUntil.Reset();
 	if (PlayerCharacter)
 	{
@@ -959,6 +964,8 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 			C->MoveAlong(Route(SpawnAt, W.To), W.bIndoorGoal ? 70.f : 40.f);
 		}
 		C->SetPace(Pace * WalkSpeedMul.FindRef(W.Id, 1.f));
+		GoingIn.Remove(W.Id); // wanted outdoors again
+		if (W.bIndoorGoal) IndoorDoor.Add(W.Id, W.To); else IndoorDoor.Remove(W.Id);
 		if (bEngaged) continue; // a reaction owns the activity until it lapses
 		if (const FIHWhereabouts* WA = Whereabouts.Find(W.Id)) C->SetActivity(WA->AnimId, WA->FaceAnimId);
 		else C->SetActivity(NAME_None, NAME_None);
@@ -969,13 +976,31 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 		}
 		else if (!C->IsMoving() && W.bIndoorGoal && FVector::Dist2D(C->GetActorLocation(), W.To) < 150.f)
 		{
-			Keep.Remove(W.Id); // went inside
+			// At the door. If the plan still has them on the way (early arrival, paused clock, a shot's
+			// HourOverride), wait there; removing them now would respawn them part-way every few seconds.
+			const FIHWhereabouts* WA = Whereabouts.Find(W.Id);
+			if (!(WA && WA->bTravelling)) Keep.Remove(W.Id); // went inside
 		}
 	}
 	TArray<int32> Gone;
 	for (const TPair<int32, TObjectPtr<AIHCharacter>>& P : People)
 	{
-		if (!Keep.Contains(P.Key)) Gone.Add(P.Key);
+		if (Keep.Contains(P.Key)) continue;
+		AIHCharacter* C = P.Value;
+		const FVector* Door = IndoorDoor.Find(P.Key);
+		if (C && Door && !C->IsIndoors() && EngagedUntil.FindRef(P.Key) <= Now)
+		{
+			// The plan says they're inside, but the actor is still walking to that door: let it arrive.
+			const bool bAtDoor = !C->IsMoving() && FVector::Dist2D(C->GetActorLocation(), *Door) < 150.f;
+			FGoingIn* G = GoingIn.Find(P.Key);
+			if (!G)
+			{
+				G = &GoingIn.Add(P.Key, FGoingIn{*Door, Now + WalkInGraceSeconds});
+				if (!bAtDoor && FVector::Dist2D(C->GetMoveGoal(), *Door) > 200.f) C->MoveAlong(Route(C->GetActorLocation(), *Door), 70.f);
+			}
+			if (!bAtDoor && Now < G->Until) continue; // still walking in
+		}
+		Gone.Add(P.Key);
 	}
 	for (int32 Id : Gone) { DespawnPerson(Id); ReactedTo.Remove(Id); EngagedUntil.Remove(Id); }
 	UpdateReactions();
@@ -1042,27 +1067,63 @@ void AIHTownDirector::UpdateLamps()
 	float Night = 0.f;
 	for (TActorIterator<AIHAtmosphere> It(GetWorld()); It; ++It) { Night = It->GetNightAlpha(); break; }
 	const float On = FMath::SmoothStep(0.2f, 0.7f, Night);
-	// Lighting's atmosphere (LGT-04) owns the lamp look when present: sodium colour and
-	// candela per lamp. Without it, the slice's own white 900 cd.
-	float Candela = On * 900.f;
-	FLinearColor LampColor = FLinearColor::White;
-	if (const AIHLightingAtmosphere* Lgt = AIHLightingAtmosphere::Get(this))
+	const AIHLightingAtmosphere* Lgt = AIHLightingAtmosphere::Get(this);
+	if (!Lgt)
 	{
-		Candela = Lgt->GetLightState().StreetLightCandela;
-		LampColor = Lgt->GetLightState().StreetLightColor;
+		// Without Lighting's atmosphere: the slice's own white 900 cd, all at once.
+		for (UPointLightComponent* L : Lamps)
+		{
+			if (!L) continue;
+			L->SetIntensity(On * 900.f);
+			L->SetLightColor(FLinearColor::White);
+		}
+		for (UStaticMeshComponent* G : LampGlobes)
+		{
+			if (UMaterialInstanceDynamic* Mid = G ? Cast<UMaterialInstanceDynamic>(G->GetMaterial(0)) : nullptr)
+			{
+				Mid->SetVectorParameterValue(ColorParam, FMath::Lerp(Hex(0xE8E2D0), FLinearColor(6.f, 4.2f, 2.2f), On));
+			}
+		}
+		return;
 	}
-	for (UPointLightComponent* L : Lamps)
+
+	// LGT-06/17: every lamp (one per globe, LampId = globe index) has its own photocell,
+	// strikes pink and warms to sodium, and run-down towns have dead and cycling lamps.
+	if (LampIds.Num() != LampGlobes.Num())
 	{
-		if (!L) continue;
-		L->SetIntensity(Candela);
-		L->SetLightColor(LampColor);
+		LampIds.Reset(LampGlobes.Num());
+		for (int32 i = 0; i < LampGlobes.Num(); ++i) LampIds.Add(i);
 	}
-	for (UStaticMeshComponent* G : LampGlobes)
+	const float Upkeep = Sim ? Sim->GetTownUpkeep() : 1.f;
+	TArray<FIHStreetLamp> LampStates;
+	Lgt->EvaluateStreetLamps(LampIds, Upkeep, LampStates);
+	const float Now = GetWorld()->GetTimeSeconds();
+	auto Cycle = [Now](const FIHStreetLamp& S, int32 Id)
 	{
+		// End-of-life sodium: on for most of the period, out, then a dim pink restrike.
+		if (!S.bCycling || S.CyclePeriodSec <= 0.f) return 1.f;
+		const float Phase = FMath::Frac(Now / S.CyclePeriodSec + float(Id) * 0.618f);
+		if (Phase > 0.82f) return 0.f;
+		return FMath::Lerp(0.15f, 1.f, FMath::Clamp(Phase / 0.3f, 0.f, 1.f));
+	};
+	for (int32 i = 0; i < LampGlobes.Num() && i < LampStates.Num(); ++i)
+	{
+		UStaticMeshComponent* G = LampGlobes[i];
 		if (UMaterialInstanceDynamic* Mid = G ? Cast<UMaterialInstanceDynamic>(G->GetMaterial(0)) : nullptr)
 		{
-			Mid->SetVectorParameterValue(ColorParam, FMath::Lerp(Hex(0xE8E2D0), FLinearColor(6.f, 4.2f, 2.2f), On));
+			const FIHStreetLamp& S = LampStates[i];
+			const float Lit = S.Globe * Cycle(S, i);
+			Mid->SetVectorParameterValue(ColorParam, FMath::Lerp(Hex(0xE8E2D0), S.Color * 6.f, Lit));
 		}
+	}
+	for (int32 k = 0; k < Lamps.Num() && k < LampGlobeIndex.Num(); ++k)
+	{
+		UPointLightComponent* L = Lamps[k];
+		const int32 i = LampGlobeIndex[k];
+		if (!L || !LampStates.IsValidIndex(i)) continue;
+		const FIHStreetLamp& S = LampStates[i];
+		L->SetIntensity(S.Candela * Cycle(S, i));
+		L->SetLightColor(S.Color);
 	}
 }
 

@@ -15,6 +15,7 @@
 #include "IHAtmosphere.h"
 #include "IHSimSubsystem.h"
 #include "IHTypes.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -111,6 +112,80 @@ FString MeshObjectPath(const FString& In)
 	else if (!P.StartsWith(TEXT("/"))) P = TEXT("/") + P;
 	if (!P.Contains(TEXT("."))) P += TEXT(".") + FPackageName::GetShortName(P);
 	return P;
+}
+
+// VEH-04: the Vehicles wear material (SourceArt/Vehicles/Editor/ith_veh_materials.py).
+enum class EVehPart : uint8 { Body, Trim, Glass, Tyre, Lights, Num };
+const TCHAR* const VehPartMI[] = {
+	TEXT("/Game/ItsHistory/Vehicles/Materials/MI_ITH_Vehicle_Body.MI_ITH_Vehicle_Body"),
+	TEXT("/Game/ItsHistory/Vehicles/Materials/MI_ITH_Vehicle_Trim.MI_ITH_Vehicle_Trim"),
+	TEXT("/Game/ItsHistory/Vehicles/Materials/MI_ITH_Vehicle_Glass.MI_ITH_Vehicle_Glass"),
+	TEXT("/Game/ItsHistory/Vehicles/Materials/MI_ITH_Vehicle_Tyre.MI_ITH_Vehicle_Tyre"),
+	TEXT("/Game/ItsHistory/Vehicles/Materials/MI_ITH_Vehicle_Lights.MI_ITH_Vehicle_Lights"),
+};
+bool bLoggedMissingVehMI = false;
+
+// Which vehicle part a mesh slot shows, or Num to keep the mesh's own material.
+// World's kit cars (kit_street.json, kit_street.py _car_common) have no "Body" slot:
+// their painted tub, roof and pillars are "Trim", bumpers/grille/hubs "Metal", tyres
+// "Ground", windows and headlights "Glass", tail lamps "Sign", the wagon's wood panel
+// "Wall" (kept: World's wood). Meshes of our own name a "Body"/"Paint" slot; then
+// Trim means trim.
+EVehPart VehPartForSlot(const FString& SlotIn, bool bHasBodySlot)
+{
+	FString Slot = SlotIn;
+	int32 Us = INDEX_NONE;
+	if (Slot.FindChar(TEXT('_'), Us)) Slot = Slot.Left(Us); // importers may add a suffix
+	auto Is = [&Slot](const TCHAR* Name) { return Slot.Equals(Name, ESearchCase::IgnoreCase); };
+	if (Is(TEXT("Body")) || Is(TEXT("Paint"))) return EVehPart::Body;
+	if (Is(TEXT("Trim"))) return bHasBodySlot ? EVehPart::Trim : EVehPart::Body;
+	if (Is(TEXT("Metal")) || Is(TEXT("Chrome"))) return EVehPart::Trim;
+	if (Is(TEXT("Glass")) || Is(TEXT("Window"))) return EVehPart::Glass;
+	if (Is(TEXT("Ground")) || Is(TEXT("Tyre")) || Is(TEXT("Tire")) || Is(TEXT("Wheel"))) return EVehPart::Tyre;
+	if (Is(TEXT("Sign")) || Is(TEXT("Light")) || Is(TEXT("Lights")) || Is(TEXT("Lamp"))) return EVehPart::Lights;
+	return EVehPart::Num;
+}
+
+// Puts MI_ITH_Vehicle_* on a vehicle HISM by slot name (placeholder cube: slot 0 = Body).
+// Leaves the mesh's materials alone when the instances are not in the project yet.
+void ApplyVehicleMaterials(UHierarchicalInstancedStaticMeshComponent* C, UStaticMesh* Mesh, bool bPlaceholder)
+{
+	if (!C || !Mesh) return;
+	UMaterialInterface* MI[int32(EVehPart::Num)] = {};
+	bool bAll = true;
+	for (int32 p = 0; p < int32(EVehPart::Num); ++p)
+	{
+		MI[p] = LoadObject<UMaterialInterface>(nullptr, VehPartMI[p], nullptr, LOAD_NoWarn | LOAD_Quiet);
+		bAll = bAll && MI[p] != nullptr;
+	}
+	if (!bAll)
+	{
+		if (!bLoggedMissingVehMI)
+		{
+			bLoggedMissingVehMI = true;
+			UE_LOG(LogIHVehicles, Log, TEXT("IH_VEH: MI_ITH_Vehicle_* not found (run Game/Scripts/ith_veh_materials.py); vehicles keep their mesh materials."));
+		}
+		return;
+	}
+	if (bPlaceholder)
+	{
+		C->SetMaterial(0, MI[int32(EVehPart::Body)]);
+		return;
+	}
+	const TArray<FStaticMaterial>& Slots = Mesh->GetStaticMaterials();
+	bool bHasBody = false;
+	for (const FStaticMaterial& S : Slots)
+	{
+		FString Name = S.MaterialSlotName.ToString();
+		int32 Us = INDEX_NONE;
+		if (Name.FindChar(TEXT('_'), Us)) Name = Name.Left(Us);
+		bHasBody = bHasBody || Name.Equals(TEXT("Body"), ESearchCase::IgnoreCase) || Name.Equals(TEXT("Paint"), ESearchCase::IgnoreCase);
+	}
+	for (int32 i = 0; i < Slots.Num(); ++i)
+	{
+		const EVehPart Part = VehPartForSlot(Slots[i].MaterialSlotName.ToString(), bHasBody);
+		if (Part != EVehPart::Num) C->SetMaterial(i, MI[int32(Part)]);
+	}
 }
 
 TAutoConsoleVariable<int32> CVarDebug(TEXT("ih.veh.debug"), 0,
@@ -339,6 +414,7 @@ void UIHVehiclesSubsystem::BuildMeshes()
 		C->SetStaticMesh(Mesh);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->SetNumCustomDataFloats(NumCustomData);
+		ApplyVehicleMaterials(C, Mesh, Mesh == Cube);
 		C->RegisterComponent();
 		Meshes[m] = C;
 	}
@@ -719,11 +795,15 @@ void UIHVehiclesSubsystem::PullNpcDrives(int32 DayIndex)
 	{
 		if (J.Mode != DriveName && J.Mode != BikeName) continue;
 		if (J.FromName.IsEmpty() || J.ToName.IsEmpty() || J.FromName == J.ToName) continue; // 0 m steps
+		if (J.Mode == DriveName && J.CarAtName == J.ToName) continue;                        // car already there
 		FIHVehNpcDrive D;
 		D.PersonId = J.PersonId;
-		D.FromName = J.FromName;
+		// NPC-14: a driver may first walk back to the car. The car leaves from
+		// where it waits (CarAtName) when they get in (BoardHour).
+		const bool bCar = J.Mode == DriveName && !J.CarAtName.IsEmpty();
+		D.FromName = bCar ? J.CarAtName : J.FromName;
 		D.ToName = J.ToName;
-		D.DepartHour = J.DepartHour;
+		D.DepartHour = J.Mode == DriveName ? J.BoardHour : J.DepartHour;
 		D.bBike = J.Mode == BikeName;
 		D.Purpose = J.Purpose;
 		Drives.Add(D);

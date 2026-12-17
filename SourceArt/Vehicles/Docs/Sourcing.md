@@ -82,6 +82,21 @@ nose +X, Nanite on, material slots named so body paint, trim, glass, tyre and me
 Megascans (rust, dirt, leakage): reference World's textures in place at
 `/Game/ItsHistory/World/Textures/Megascans/<Slug>/T_ITH_<Slug>_<Map>`, never copy or move them.
 
+**Built (VEH-04, untested in UE until the PC runner logs a pass).** `Game/Scripts/ith_veh_materials.py`
+runs `SourceArt/Vehicles/Editor/ith_veh_materials.py`, which builds `M_ITH_Vehicle` (opaque, used with
+instanced static meshes and Nanite) and `MI_ITH_Vehicle_Body`, `_Trim`, `_Glass`, `_Tyre`, `_Lights` in
+`/Game/ItsHistory/Vehicles/Materials`, and prints `ITH_VEH_MATERIALS=<count>`. One master, a scalar
+`Part` (0 Body, 1 Trim, 2 Glass, 3 Tyre, 4 Lights; World's `LayerIndex` blend, no static switch).
+Body paint is custom data [1..3] (`BodyColor` only when there is none); Wear fades it toward a bleached
+grey (sun side first), adds stone chips, raises roughness and goes dull grey at derelict; rust (RustyCorrugatedMetal)
+grows from the sills and arches, chrome first. Dirt [4] and wear lay Dirt grime from the ground up
+(height above the mesh pivot: `ObjectPositionWS`) and TileableLeakage streaks. Glass films over with
+wear and dirt; tyres grey; lamp lenses cloud. Lights: rear lamps red from [5] (dim) and [6] (bright),
+lamps facing +X white from [5]. `MPC_ITH_World` Wet darkens and lowers roughness, Snow whitens up-faces.
+Textures are sampled on UV0 (moving cars must not use world-aligned UVs) and found read-only with World's
+resolver; a missing scan falls back to UV-space noise. [7] (on blocks) is not read: it needs a mesh swap.
+`UIHVehiclesSubsystem::BuildMeshes` puts the instances on each HISM by slot name (see `Docs/Studios/vehicles.md`).
+
 Stage edges are the building ones (`Data/World/wear_stages.json`, `Libs/Vehicles` `wearStage()`):
 new < 0.05 <= kept < 0.20 <= worn < 0.40 <= shabby < 0.60 <= derelict < 0.80 <= ruin < 0.95 <=
 gone. The material blends smoothly; the stage names are for art review.

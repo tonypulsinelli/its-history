@@ -72,16 +72,17 @@ struct FindsVM {
   std::vector<FoundHomeRowVM> homes; // most recently felt first
 };
 
-// Narrative's ui_strings.json ids, with the English used when a key is missing.
+// Words a caller may override; a blank field uses the string tables: Narrative's
+// ui_strings rows (strings.notebook_finds_*.text[.v0], strings.notebook_record_<kind>.text
+// in ItsHistory.Narrative_UiStrings, NAR-18) and the UI's own ui.notebook.finds_* rows.
 struct FindsWords {
-  std::string header = "Finds";
-  // English defaults = Narrative's first variant of each ui_strings.json id (NAR-18).
-  std::string empty = "Nothing here yet. The town keeps more than it lets on.";
-  std::string echo = "This one feels like yours.";
-  std::string homesHeader = "Houses that felt like home";
-  std::string homeLine = "You lived here once. Only you feel it.";
-  std::string wear = "Hard to read in places.";
-  std::vector<std::string> kindHeadings; // by FindKind; empty or short = defaults
+  std::string header;
+  std::string empty;
+  std::string echo;
+  std::string homesHeader;
+  std::string homeLine;
+  std::string wear;
+  std::vector<std::string> kindHeadings; // by FindKind; empty or short = the tables
 };
 
 // Default heading for a record kind ("From the Register of Deaths").

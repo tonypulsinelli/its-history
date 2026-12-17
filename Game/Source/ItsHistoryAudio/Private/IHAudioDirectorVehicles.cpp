@@ -141,7 +141,7 @@ void UIHAudioDirector::UpdateVehicles(float DeltaTime, bool bStreet)
 
 		const iha::VehicleMode Mode = iha::VehicleMode(FMath::Min<uint8>(V.Mode, 4));
 		const iha::VehicleVoice Mix = iha::vehicleVoice(Fam, V.SpeedMps, V.bBraking, Mode, V.Wear);
-		const float G = Voice->Gain * BedVolume;
+		const float G = Voice->Gain * BedVolume * DuckStreetGain;
 		Voice->Idle01 = float(Mix.idle);
 		Voice->Drive01 = float(Mix.drive);
 		Voice->Rattle01 = float(Mix.rattle);
@@ -158,7 +158,7 @@ void UIHAudioDirector::UpdateVehicles(float DeltaTime, bool bStreet)
 			if (USoundBase* Sound = EventSound(FName(Event)))
 			{
 				UGameplayStatics::PlaySoundAtLocation(World, Sound, V.LocationCm, FRotator::ZeroRotator,
-					BedVolume, 1.f, 0.f, GetVehicleAttenuation());
+					BedVolume * DuckStreetGain, 1.f, 0.f, GetVehicleAttenuation());
 			}
 		};
 		if (V.Horns > Voice->Horns) OneShot(iha::vehicleHornEvent(Fam));
@@ -188,7 +188,7 @@ void UIHAudioDirector::UpdateVehicles(float DeltaTime, bool bStreet)
 		}
 		else
 		{
-			const float G = Voice.Gain * BedVolume;
+			const float G = Voice.Gain * BedVolume * DuckStreetGain;
 			Apply(Voice.Idle, Voice.Location, Voice.Idle01 * G, Voice.Pitch);
 			Apply(Voice.Drive, Voice.Location, Voice.Drive01 * G, Voice.Pitch);
 			Apply(Voice.Rattle, Voice.Location, Voice.Rattle01 * G, 1.f);

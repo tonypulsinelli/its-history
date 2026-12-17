@@ -490,6 +490,34 @@ skipped (last stance kept), a loop day doesn't slow it, and
 "The next milestone"). The player picking a speed, any outside `SetSpeed`, or
 the life ending cancels it. `IsSkippingToMilestone()` reads the state.
 
+### One life chapter for the smoke run (GPL-06)
+
+`ih.gpl.chapter` (`Private/IHGameplayChapter.cpp`) plays one chapter of a life on
+Wren Street through the same calls the UI makes:
+
+1. **School.** It runs `AdvanceToAge 8`, then Ultra until a season closes with Obligation School.
+2. **Work.** It runs `AdvanceToAge 22`, then Ultra until a season closes with Obligation Work.
+   Autopilot is forced on, so it looks for work.
+3. **Dare.** It takes the first available Thrill dare (no death roll), or any other available
+   dare, through `TryDare`.
+
+Cards on the way are answered the way a player would answer them:
+
+- A stance picker gets Head down.
+- A beat card gets its first choice.
+- Anything else gets Continue.
+
+Each step logs `IH_GPL_CHAPTER <step> pass ...` or `... FAIL reason=...`, and the run ends with
+`IH_GPL_CHAPTER done pass=1|0 seconds=N`. A step fails after 240 real seconds or 12 seasons.
+`ih.gpl.chapter stop` ends the run early.
+
+To check a log, run
+`python SourceArt/Gameplay/Smoke/check_chapter.py <log>`. It exits with 0 only if school, work and
+the dare all passed.
+
+Slice is asked to run the command from the `-ihsmoke` script after the new game loads; that call isn't in the repo yet. It needs a Development
+build, because Shipping has no console commands.
+
 ### Sim hooks that are not merged yet
 
 `ItsHistoryGameplay.Build.cs` reads the sim and Slice headers and defines a

@@ -21,6 +21,15 @@
 // subsystem's SetToolFromUI). The ghost turns green when the spot is allowed,
 // blue when only the permit is missing, red when not; OnCursorChanged and
 // GetCursorVerdict give UI the price and the reason.
+//
+// While it drives from the local player it also takes the view with its own
+// build camera (AIHBuildCamera; ih.build.camera 0 keeps the player's camera),
+// whose keys are in a second code-built context at the same priority,
+// IMC_ItsHistoryBuildCamera, that is only added while the camera is up:
+// WASD / arrows pan, mouse wheel and = / - zoom, Q / E turn by 45 degrees,
+// Home re-centres, right-drag orbits, middle-drag pans. The focus follows the
+// working floor (PageUp / PageDown). Its keys shadow Slice's camera keys, and
+// the controller's move input is ignored while building.
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
@@ -33,6 +42,7 @@ class UStaticMeshComponent;
 class UStaticMesh;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class AIHBuildCamera;
 class APlayerController;
 class UEnhancedInputComponent;
 class UInputAction;
@@ -61,6 +71,12 @@ public:
 	void SetTool(const FString& Piece);
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
 	void SetDemolishTool();
+	// Move tool (BLD-11): the first click picks up the piece under the cursor
+	// (furniture and garden beds), the next click puts it down; free and instant.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	void SetMoveTool();
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
+	bool IsCarrying() const { return CursorAction.bMove; }
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
 	void Rotate(int32 QuarterTurns = 1);
 	// Floor the cursor works on (-1 basement, 0 ground, 1 upstairs ...).
@@ -98,6 +114,22 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
 	bool IsDrivenFromLocalPlayer() const { return bDriveFromLocalPlayer; }
 
+	// --- build camera (for on-screen buttons; no-ops while there is none) -----
+	// 0 nearest .. 1 farthest.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	void SetBuildCameraZoom(float Alpha01);
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
+	float GetBuildCameraZoom() const;
+	// 45-degree steps; positive turns clockwise seen from above (E).
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	void RotateBuildCamera(int32 Steps = 1);
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	void RecentreBuildCamera();
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
+	AIHBuildCamera* GetBuildCamera() const { return BuildCamera; }
+	// Spawns or releases the build camera to match driving and ih.build.camera.
+	void RefreshBuildCamera();
+
 	// Fired when the cursor's action or verdict changes (also re-broadcast as
 	// UIHBuildSubsystem::OnBuildCursorChanged, which is what UI binds).
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Build") FIHOnBuildCursorChanged OnCursorChanged;
@@ -119,7 +151,19 @@ protected:
 	void OnFloorUpKey(const FInputActionValue& Value);
 	void OnFloorDownKey(const FInputActionValue& Value);
 	void OnDemolishKey(const FInputActionValue& Value);
+	void OnMoveKey(const FInputActionValue& Value);
+	void OnUndoKey(const FInputActionValue& Value);
 	void OnLeaveKey(const FInputActionValue& Value);
+	// Build camera.
+	void ReleaseBuildCamera();
+	void TickBuildCamera(APlayerController* PC, float DeltaSeconds);
+	FVector2D LotHalfExtent() const;
+	void OnCamPanKey(const FInputActionValue& Value);
+	void OnCamZoomWheel(const FInputActionValue& Value);
+	void OnCamZoomKeys(const FInputActionValue& Value);
+	void OnCamTurnLeftKey(const FInputActionValue& Value);
+	void OnCamTurnRightKey(const FInputActionValue& Value);
+	void OnCamHomeKey(const FInputActionValue& Value);
 	UFUNCTION() void HandlePlanChanged(int32 InBuildingId);
 	void Rebuild();
 	void RefreshCursor();
@@ -153,11 +197,16 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> BuildInputContext;
 	UPROPERTY(Transient) TObjectPtr<UEnhancedInputComponent> BuildInput;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> BuildInputActions;
+	// The build camera's keys: added with BuildInputPriority only while BuildCamera is up.
+	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> BuildCameraContext;
+	UPROPERTY(Transient) TObjectPtr<AIHBuildCamera> BuildCamera;
 
 	// Off: Slice's controller (or anything else) feeds the cursor instead.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ItsHistory|Build") bool bDriveFromLocalPlayer = true;
 	// Above Slice's context (0) and UI's (1): left mouse is ours while building.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ItsHistory|Build") int32 BuildInputPriority = 2;
+	// Blend into and out of the build camera, seconds.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ItsHistory|Build") float BuildCameraBlendSeconds = 0.35f;
 
 	TArray<FLinearColor> GroupColors;
 	FIHBuildAction CursorAction;
@@ -170,6 +219,13 @@ protected:
 
 	TWeakObjectPtr<APlayerController> DrivenBy; // the controller whose input stack holds BuildInput
 	bool bSavedShowMouseCursor = false;
+	bool bIgnoringMoveInput = false;             // our SetIgnoreMoveInput(true) on DrivenBy, to undo once
+	bool bCameraContextAdded = false;            // BuildCameraContext is in DrivenBy's input stack
+	FVector2D CamPanInput = FVector2D::ZeroVector; // this frame's pan keys (consumed in Tick)
+	float CamZoomKeysInput = 0.f;                // this frame's = / - keys
+	FVector2D LastMouse = FVector2D::ZeroVector; // for right / middle drags
+	bool bHadLastMouse = false;
+	bool bPickingToMove = false;                 // move tool, nothing picked up yet
 	bool bLeaveRequested = false;                // B pressed: leave on the next tick, not inside input dispatch
 	bool bGhostShown = false;
 	bool bCursorSent = false;

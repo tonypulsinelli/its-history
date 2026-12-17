@@ -158,6 +158,8 @@ protected:
 	float ReactionTime = -1.f;
 	bool bReactionGood = true;
 private:
+	void RescueIfUnderGround(float DeltaSeconds);
+	float FallingFor = 0.f;
 	TWeakObjectPtr<AIHCharacter> InteractionPartner;
 	bool bInteractionInitiator = false;
 };

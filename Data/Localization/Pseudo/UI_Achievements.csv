@@ -1,0 +1,4 @@
+Key,SourceString,Comment,MaxChars
+ui.achievements.data_loop,"[Á ļööþ ŧĥé ŧöŵñ ŵíļļ ķééþ, íƒ ýöü çáñ çļöšé íŧ.~~~~~~~~~~~~~~~]",Description of a loop added by a designer without Narrative text.,220
+ui.achievements.hidden_description,[Á ļööþ ýöü ĥávéñ'ŧ çļöšéð ýéŧ.~~~~~~~~~],Description of a hidden achievement with no teaser.,220
+ui.achievements.hidden_name,[???~~],Name of an achievement not earned yet (hidden). Keep it short.,220

@@ -124,9 +124,9 @@ namespace IhUI
 		Out.Id = ToFString(D.id);
 		Out.bEarned = bEarned;
 		Out.bHidden = D.bHiddenUntilEarned && !bEarned;
-		Out.Name = Out.bHidden ? NSLOCTEXT("ItsHistoryUI", "AchHidden", "???") : ToText(safeText(D.displayName));
-		Out.Description = Out.bHidden ? NSLOCTEXT("ItsHistoryUI", "AchHiddenDesc", "A loop you haven't closed yet.")
-		                              : ToText(safeText(D.description));
+		// Narrative's achievement rows (UI-28); hidden ones show the teaser.
+		Out.Name = ToText(Out.bHidden ? achievementHiddenName() : safeText(achievementName(D)));
+		Out.Description = ToText(safeText(Out.bHidden ? achievementHiddenDescription(D) : achievementDescription(D)));
 		Out.Category = static_cast<EIhAchievementCategory>(D.category);
 		return Out;
 	}
