@@ -80,7 +80,9 @@ TEST_CASE(ui_finds_safety) {
   // Long pages are capped: 40 lines, and long lines cut on a character boundary.
   std::string many;
   for (int i = 0; i < 100; ++i) many += "line\n";
-  CHECK(buildFinds({rec(8, FindKind::Newspaper, many)}, {}).finds[0].lines.size() == 40);
+  const FindsVM longPage = buildFinds({rec(8, FindKind::Newspaper, many)}, {});
+  CHECK(longPage.finds[0].lines.size() == 41 && longPage.finds[0].lines.back() == "..."); // 40 lines, then a mark
+  CHECK(buildFinds({rec(10, FindKind::Newspaper, "a\nb\n")}, {}).finds[0].lines.size() == 2);
   std::string wide;
   for (int i = 0; i < 400; ++i) wide += "\xC3\xA9";
   const std::string cut = buildFinds({rec(9, FindKind::Newspaper, wide)}, {}).finds[0].lines[0];

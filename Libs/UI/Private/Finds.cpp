@@ -56,7 +56,9 @@ std::vector<std::string> recordLines(const FindInput& r) {
     lines.push_back(safeText(clip(line, kMaxLineBytes)));
     start = end + 1;
   }
+  const bool cut = start < text.size() && lines.size() >= kMaxLines;
   while (!lines.empty() && blank(lines.back())) lines.pop_back();
+  if (cut) lines.push_back("...");
   while (!lines.empty() && blank(lines.front())) lines.erase(lines.begin());
   return lines;
 }

@@ -37,7 +37,7 @@ struct FindInput {
   // The subject's full name and whether they died by suicide (the method never shows).
   std::string subjectName;
   bool subjectSuicide = false;
-  int readOrder = 0;      // when this life read it: larger = later
+  int readOrder = 0;      // larger = shown higher (the caller's order: read or written, newest first)
 };
 
 struct FoundHomeInput {

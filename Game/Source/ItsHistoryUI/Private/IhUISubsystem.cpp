@@ -584,7 +584,8 @@ void UIhUISubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 {
 	const bool bAuto = UIhUISettings::Get()->bAutoScreens;
 	// UI-26: a new life has read nothing and felt nothing yet.
-	if (NewPhase == EIHPhase::TimeSkip || NewPhase == EIHPhase::Boot || NewPhase == EIHPhase::Ended)
+	// (Boot -> Living too: the sim's own StartNewRun, e.g. `ih.newrun`, broadcasts only that.)
+	if (NewPhase == EIHPhase::TimeSkip || NewPhase == EIHPhase::Boot || NewPhase == EIHPhase::Ended || OldPhase == EIHPhase::Boot)
 	{
 		ResetLifeFinds();
 	}
