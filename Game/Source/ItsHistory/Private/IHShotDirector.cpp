@@ -284,12 +284,23 @@ void AIHShotDirector::BuildSmoke()
 	auto Cam = [PC]() { return PC() ? PC()->GetCameraPawn() : nullptr; };
 	auto Hud = [PC]() { return PC() ? Cast<AIHDebugHUD>(PC()->GetHUD()) : nullptr; };
 	auto Gpl = [World]() -> UIHGameplaySubsystem* { UGameInstance* GI = World ? World->GetGameInstance() : nullptr; return GI ? GI->GetSubsystem<UIHGameplaySubsystem>() : nullptr; };
-	auto Say = [](const FString& What) { UE_LOG(LogItsHistory, Display, TEXT("IH_SMOKE %s"), *What); };
+	// Each smoke step first answers whatever card is up (Gameplay's dawn/milestone cards pause the clock until
+	// the player continues), as a player pressing Continue would, then un-pauses. Batch 18b sat on "Start the day".
+	auto Unblock = [=, this]()
+	{
+		UIConsole(TEXT("ih.ui.close all"));
+		if (Sim() && Sim()->GetPhase() == EIHPhase::Living && Sim()->GetSpeed() == EIHSpeed::Paused) Sim()->SetSpeed(EIHSpeed::Normal);
+	};
+	auto Say = [=](const FString& What)
+	{
+		Unblock();
+		UE_LOG(LogItsHistory, Display, TEXT("IH_SMOKE %s speed=%d"), *What, Sim() ? (int32)Sim()->GetSpeed() : -1);
+	};
 	auto Living = [Sim]() { return Sim() && Sim()->GetPhase() == EIHPhase::Living; };
 	// Camera input is fed every tick by the "camera" step's Until (pan, rotate, zoom for 15 s).
 	TSharedRef<float> CamClock = MakeShared<float>(0.f);
 
-	Add(5.0f, TEXT("title"), [=, this]() { Say(TEXT("step title")); Shot(TEXT("01_title")); },
+	Add(5.0f, TEXT("title"), [=, this]() { UE_LOG(LogItsHistory, Display, TEXT("IH_SMOKE step title")); Shot(TEXT("01_title")); },
 		[]() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
 	Add(0.5f, TEXT("new game"), [=, this]()
 	{
@@ -298,7 +309,7 @@ void AIHShotDirector::BuildSmoke()
 		if (Sim()) Sim()->SetSpeed(EIHSpeed::Normal);
 		Say(FString::Printf(TEXT("step new game preset=%s"), Sim() ? *UIHSettings::PresetName(Sim()->GetLifePreset()) : TEXT("?")));
 	});
-	Add(20.0f, TEXT("street"), [=, this]() { Say(TEXT("step wren street")); Shot(TEXT("02_wren_street")); }, Living);
+	Add(20.0f, TEXT("street"), [=, this]() { Say(TEXT("step wren street")); Unblock(); Shot(TEXT("02_wren_street")); }, Living);
 	Add(0.5f, TEXT("camera start"), [=, this]() { Say(TEXT("step camera")); *CamClock = 0.f; });
 	Add(0.0f, TEXT("camera"), [=, this]() { Shot(TEXT("03_camera")); }, [=, this]()
 	{
@@ -326,7 +337,7 @@ void AIHShotDirector::BuildSmoke()
 		}
 		Say(FString::Printf(TEXT("step needs action %s queued=%d"), *Picked.ToString(), bQueued ? 1 : 0));
 	});
-	Add(30.0f, TEXT("needs shot"), [=, this]() { Shot(TEXT("04_needs_action")); });
+	Add(30.0f, TEXT("needs shot"), [=, this]() { Unblock(); Shot(TEXT("04_needs_action")); });
 	// The safest available dare, as a player confirming the wheel would. Tried as a child and again at 30,
 	// since most dares only open up later in life.
 	auto TryDare = [=, this](const TCHAR* When)
@@ -344,17 +355,17 @@ void AIHShotDirector::BuildSmoke()
 		Say(FString::Printf(TEXT("step dare %s %s ok=%d"), When, *Picked.ToString(), bOk ? 1 : 0));
 	};
 	Add(0.5f, TEXT("dare"), [=]() { TryDare(TEXT("child")); });
-	Add(3.0f, TEXT("dare shot"), [=, this]() { Shot(TEXT("05_dare")); });
+	Add(3.0f, TEXT("dare shot"), [=, this]() { Unblock(); Shot(TEXT("05_dare")); });
 	Add(0.5f, TEXT("fast"), [=, this]() { Say(TEXT("step speed 3")); if (GEngine) GEngine->Exec(World, TEXT("ih.speed 3")); });
-	Add(20.0f, TEXT("fast shot"), [=, this]() { Shot(TEXT("06_fast")); });
+	Add(20.0f, TEXT("fast shot"), [=, this]() { Unblock(); Shot(TEXT("06_fast")); });
 	Add(0.5f, TEXT("age 30"), [=, this]()
 	{
 		Say(TEXT("step age 30"));
 		if (Sim() && Living()) { Sim()->SetSpeed(EIHSpeed::Paused); Sim()->AdvanceToAge(30.f); Sim()->SetSpeed(EIHSpeed::Normal); }
 	});
-	Add(3.0f, TEXT("age shot"), [=, this]() { Shot(TEXT("07_age30")); });
+	Add(3.0f, TEXT("age shot"), [=, this]() { Unblock(); Shot(TEXT("07_age30")); });
 	Add(0.5f, TEXT("dare adult"), [=]() { TryDare(TEXT("adult")); });
-	Add(3.0f, TEXT("dare adult shot"), [=, this]() { Shot(TEXT("07b_dare_adult")); });
+	Add(3.0f, TEXT("dare adult shot"), [=, this]() { Unblock(); Shot(TEXT("07b_dare_adult")); });
 	Add(0.5f, TEXT("die"), [=, this]() { Say(TEXT("step die")); if (Sim() && Living()) Sim()->DebugDie(TEXT("Heart failure")); });
 	Add(3.0f, TEXT("death shot"), [=, this]() { Shot(TEXT("08_death")); });
 	Add(2.0f, TEXT("skip shot"), [=, this]() { Shot(TEXT("09_time_skip")); }, [Sim]() { return Sim() && Sim()->GetPhase() != EIHPhase::Dying; });
@@ -365,7 +376,7 @@ void AIHShotDirector::BuildSmoke()
 		Say(FString::Printf(TEXT("step next life living=%d after %.0f s"), Living() ? 1 : 0, *Waiting));
 		Shot(TEXT("10_next_life"));
 	}, [=]() { *Waiting += World ? World->GetDeltaSeconds() : 0.016f; return (Living() && *Waiting > 3.f) || *Waiting > 120.f || (Sim() && Sim()->GetPhase() == EIHPhase::Ended); });
-	Add(60.0f, TEXT("next life shot"), [=, this]() { Say(TEXT("step next life 60 s")); Shot(TEXT("11_next_life_60s")); });
+	Add(60.0f, TEXT("next life shot"), [=, this]() { Say(TEXT("step next life 60 s")); Unblock(); Shot(TEXT("11_next_life_60s")); });
 	Add(1.0f, TEXT("done"), [=, this]() { Say(FString::Printf(TEXT("done shots=%d"), ShotsTaken)); UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken); });
 	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
 }
