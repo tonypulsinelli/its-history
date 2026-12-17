@@ -807,7 +807,7 @@
       "simStatus": "partial",
       "simNeeds": "Person::deliveredBy: a clinic worker (Bells first), else the eldest grown-up Bell (narrative.midwifeFamily), else the mother's mother (QA-19).",
       "status": "proposal",
-      "unlockText": "She looked at you a long while and said, 'Well. Welcome back.' Nobody believed her."
+      "unlockText": "A Bell looked at you a long while and said, 'Well. Welcome back.' Nobody believed a word."
     },
     {
       "id": "happy_birthday_me",
