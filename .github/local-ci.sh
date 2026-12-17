@@ -157,6 +157,19 @@ if [ ${#dirs[@]} -gt 0 ]; then
   echo "(libs and tools: $(( $(date +%s) - t0 )) s, $par at a time)"
 fi
 
+# PIP-11: the packaged game links every lib and the sim into ONE exe, so two libs defining the same
+# global symbol break the package link even though each lib passes alone (Vehicles + VFX, 16 Dec).
+# A full run fails on a clash. A partial run also reads older build-ci-* dirs, so there it only warns.
+if [ -f Tools/Pipeline/symclash.py ] && ls -d build-ci-Libs-* >/dev/null 2>&1; then
+  note "one-exe link check (symbol clashes between libs)"
+  sym_dirs=(build-ci-Libs-*)
+  [ -d build-ci-sim-g++ ] && sym_dirs+=(build-ci-sim-g++)
+  if ! python3 Tools/Pipeline/symclash.py --root . "${sym_dirs[@]}"; then
+    if [ $full -eq 1 ]; then echo "FAIL one-exe link check: rename or make static/inline the symbols above"; fail=1
+    else echo "WARN (partial run, may include stale build dirs): check the clashes above"; fi
+  fi
+fi
+
 if [ $town -eq 1 ] && [ -d SourceArt/Town/Tools/tests ]; then
   note "Town tools"
   python3 -m unittest discover SourceArt/Town/Tools/tests 2>&1 | tail -1 && python3 SourceArt/Town/Tools/towngen.py --check | tail -1 || { echo "FAIL Town tools"; fail=1; }
