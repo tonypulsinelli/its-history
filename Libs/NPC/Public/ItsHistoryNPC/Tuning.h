@@ -160,6 +160,10 @@ struct JourneyTuning {
   double bikeOverMetres = 600.0;  // children and teens may cycle at least this far
   double minBikeAge = 9.0;
   double bikeShare = 0.4;         // share of them who do (per person per day)
+  // A driver seen outdoors walks back to the car for this long (plan minutes; at
+  // Standard pace a plan minute is ~0.15-0.3 real seconds, and the walk is a few
+  // metres), at most half the trip.
+  double boardMinutes = 20.0;
 };
 
 struct Tuning {

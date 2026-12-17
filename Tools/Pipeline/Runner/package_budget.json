@@ -1,0 +1,9 @@
+{
+  "_note": "PIP-12 nightly package budgets (It's History, a game by Apoth/TP). Maximums, except *_min. First values are generous guesses; Pipeline tightens them after the first passing nightly runs. package_report.py flags OVER BUDGET.",
+  "cook_minutes": 90,
+  "package_minutes": 180,
+  "archive_mb": 30000,
+  "containers_mb": 28000,
+  "warnings": 5000,
+  "smoke_pictures_min": 10
+}

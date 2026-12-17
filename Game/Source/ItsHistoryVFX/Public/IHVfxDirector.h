@@ -126,6 +126,7 @@ protected:
 	int32 UpdateBreath(const FMoment& M, double Time, double Breath);
 	int32 UpdateSmoke(const FMoment& M, double Time, bool bSkipping);
 	int32 UpdateFalls(const FMoment& M, double Time);
+	int32 UpdateFootDust(const FMoment& M, double Time, bool bHide);
 	void ReadFallsLandmark();
 	int32 UpdateEchoes(const FMoment& M, double Time); // returns motes drawn
 	void WriteInstances(UInstancedStaticMeshComponent* Ism, const TArray<FTransform>& Xf, const TArray<FLinearColor>& Colour, const TArray<float>& Emissive);
@@ -135,6 +136,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> BreathField;
 	// Amber motes off strong echoes (VFX-09).
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> MoteField;
+	// Dust kicked up by walkers on dry ground (VFX-03).
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> DustField;
 	// Spray, mist, foam (ihv::FallsPart order).
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> FallsFields;
 	// The Falls' rainbow: one quad in the mist (VFX-10).
@@ -169,9 +172,19 @@ protected:
 		bool bOccupied = false;
 		bool bHasChimney = false;
 		float Condition = 100.f;
+		float HomeShare = -1.f; // residents home now (<0 unknown)
 	};
 	TArray<FChimney> Chimneys;
 	void Scan(const FMoment& M);
+	// Who is home, per building id (NPC whereabouts), refreshed every few seconds.
+	void ScanWhoIsHome(const FMoment& M);
+	TMap<int32, float> HomeShare;
+	double HomeScanAt = -100.0;
+	TMap<uint64, float> HomeEased; // chimney id -> eased share
+	double LastSmokeTime = 0.0;
+	TMap<int32, float> DustSpeed;  // sim id -> eased ground speed
+	TMap<int32, FVector> LastFwd;  // sim id -> last walking direction
+	double LastDustTime = 0.0;
 	double ScanAt = -100.0;
 
 	float DyingAlpha = 0.f;

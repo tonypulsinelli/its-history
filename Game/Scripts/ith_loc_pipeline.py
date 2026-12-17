@@ -1,9 +1,8 @@
-"""ith_loc_gather -- run the UE localization pipeline for target "Game" (Localization studio, LOC).
+"""ith_loc_pipeline -- run the UE localization pipeline for target "Game" (Localization studio, LOC).
 It's History, a game by Apoth/TP.
 
-DRAFT runner entry. The lead proposes it to Slice as Game/Scripts/ith_loc_gather.py (Slice reviews every
-runner entry). Until then it lives in Tools/Localization/UE/. It finds the repo from either place.
-*** UNTESTED IN UE until the PC runner logs a pass.
+Runner entry (LOC-06, Slice reviews every runner entry). ith_loc_<step>.py next to it run one step each.
+*** UNTESTED IN UE until the PC runner logs a pass. Docs: Docs/Studios/localization-unreal.md
 
 What it does, in order (each step can be picked with --steps):
   sync     copy Data/Localization/StringTables/*.csv to
@@ -15,23 +14,27 @@ What it does, in order (each step can be picked with --steps):
   pseudo   fill Content/Localization/Game/en-XA/Game.po with LOC's deterministic pseudo-localization of each
            msgid (Tools/Localization/loc.py pseudo(); contract in /Data/Localization/pseudo_vectors.json).
            Skipped, with a note in the summary, if that function isn't found.
+  placeholder  fill every EMPTY msgstr of Content/Localization/Game/es/Game.po with "[ES] " + msgid
+           (PLACEHOLDER_CULTURES; never machine translation; real translations are never overwritten).
   import   ... Game_Import.ini   (reads the .po files back into the archives)
   compile  ... Game_Compile.ini  -> Content/Localization/Game/<culture>/Game.locres
   reports  ... Game_GenerateReports.ini (word counts, conflicts)
 The dialogue steps (Game_ExportDialogueScript/ImportDialogueScript/ImportDialogue.ini) exist but aren't run
 by default: there is no Dialogue Wave asset yet. Name them in --steps to run them.
 
-Summary: a JSON log (default Game/Saved/Localization/ith_loc_gather.json, or $ITH_RUNNER_LOGS/ith_loc_gather.json)
+Summary: a JSON log (Game/Saved/Localization or $ITH_RUNNER_OUT: ith_loc_gather.json for several steps, ith_loc_<step>.json for one)
 with per-step exit code, seconds, warning/error counts, the commandlet's own log path, and the conflict
 report's entry count. Last line printed:
     IH_LOC_GATHER=OK <n> steps
  or IH_LOC_GATHER=FAIL <step>: <reason>
 
 Run it
-  PC runner: run_script step with ith_loc_gather (inside the editor's Python; the commandlet runs as a child
-             process, as the Localization Dashboard itself does).
-  Anywhere with an engine:  python ith_loc_gather.py --engine "C:/Program Files/Epic Games/UE_5.8"
-  Containers / review:      python3 ith_loc_gather.py --dry-run   (prints the command lines, runs nothing)
+  PC runner: a job_script job listing ith_loc_sync ... ith_loc_reports (one wrapper per step, inside the
+             editor's Python; each commandlet runs as a child process, as the Localization Dashboard does).
+             A failed step raises RuntimeError inside the editor, so the runner records exit != 0.
+  Anywhere with an engine:  python ith_loc_pipeline.py --engine "C:/Program Files/Epic Games/UE_5.8"
+  Containers / review:      python3 ith_loc_pipeline.py --dry-run   (prints the command lines, runs nothing)
+  (The ith_loc_<step>.py wrappers take no arguments.)
 Options: --steps gather,export  --uproject PATH  --engine DIR  --log PATH  --dry-run
 """
 from __future__ import annotations
@@ -66,7 +69,11 @@ GATHER_STEPS = {  # step -> config file name in Game/Config/Localization/
     "import_dialogue_script": "Game_ImportDialogueScript.ini",
     "import_dialogue": "Game_ImportDialogue.ini",
 }
-DEFAULT_STEPS = ["sync", "gather", "export", "pseudo", "import", "compile", "reports"]
+# Placeholder cultures (LOC-06): every EMPTY msgstr becomes "[ES] " + the English, never a machine
+# translation. It proves culture switching, staging and fonts before real translators start. A real
+# translation (non-empty msgstr) is never overwritten. Drop a culture from here once it is translated.
+PLACEHOLDER_CULTURES = {"es": "[ES] "}
+DEFAULT_STEPS = ["sync", "gather", "export", "pseudo", "placeholder", "import", "compile", "reports"]
 # Flags the Localization Dashboard passes to its own GatherText runs.
 # UNVERIFIED: the exact Dashboard set in 5.8; -run=GatherText -config= are verified (Epic forum, UE 5.5).
 COMMANDLET_FLAGS = ["-SCCProvider=None", "-Unattended", "-LogLocalizationConflicts", "-NoShaderCompile", "-nullrhi"]
@@ -75,7 +82,7 @@ CREDIT = "Apoth/TP"
 
 
 def find_repo() -> str:
-    """The repo root, from Game/Scripts/ or from Tools/Localization/UE/."""
+    """The repo root, from Game/Scripts/."""
     env = os.environ.get("ITH_REPO_ROOT")
     if env and os.path.isdir(os.path.join(env, "Game")):
         return os.path.abspath(env)
@@ -92,10 +99,10 @@ def find_engine(arg: str | None) -> str | None:
         return arg
     if unreal is not None:
         try:
-            return os.path.abspath(os.path.join(unreal.Paths.engine_dir(), ".."))
+            return os.path.abspath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.engine_dir()), ".."))
         except Exception:  # noqa: BLE001
             pass
-    for key in ("UE_ROOT", "UE_ENGINE_ROOT", "UNREAL_ENGINE_ROOT"):
+    for key in ("UEROOT", "UE_ROOT", "UE_ENGINE_ROOT", "UNREAL_ENGINE_ROOT"):  # UEROOT: the PC runner's _env.bat
         if os.environ.get(key):
             return os.environ[key]
     return None
@@ -143,44 +150,39 @@ def sync_tables(repo: str, project_dir: str, dry: bool) -> dict:
 
 
 def find_pseudo(repo: str):
-    """LOC's Python pseudo-localizer. Looks for a callable pseudo(text) -> text in Tools/Localization.
-    UNVERIFIED name: the extraction tool is being written in parallel; the lead wires the final module name."""
+    """LOC's pseudo-localizer: Tools/Localization/loc.py pseudo(s, cmap), the same code that writes
+    Data/Localization/Pseudo/ (and that Libs/Localization matches byte for byte)."""
     tools = os.path.join(repo, "Tools", "Localization")
-    for p in (tools, os.path.join(tools, "lib"), os.path.join(tools, "ith_loc")):
-        if os.path.isdir(p) and p not in sys.path:
-            sys.path.insert(0, p)
-    # Tools/Localization/loc.py (LOC extraction tool, written in parallel): pseudo(s, cmap) with the map from
-    # Data/Localization/pseudo_vectors.json via load_pseudo_map(Paths(repo)).
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
     try:
         loc = importlib.import_module("loc")
         cmap = loc.load_pseudo_map(loc.Paths(repo))
         return (lambda s: loc.pseudo(s, cmap)), "loc.pseudo"
     except Exception:  # noqa: BLE001
-        pass
-    for mod_name in ("pseudo", "loc_pseudo", "ith_loc_pseudo", "ith_loc.pseudo"):
-        try:
-            mod = importlib.import_module(mod_name)
-        except Exception:  # noqa: BLE001
-            continue
-        for fn in ("pseudo", "pseudolocalize", "pseudo_localize"):
-            if callable(getattr(mod, fn, None)):
-                return getattr(mod, fn), f"{mod_name}.{fn}"
-    return None, ""
+        return None, ""
 
 
 _PO_STR = re.compile(r'^(msgid|msgstr|msgctxt) "(.*)"$')
 
 
+_PO_UNESC = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\"}
+_PO_ESC_RE = re.compile(r'\\(.)')
+
+
 def _po_unescape(s: str) -> str:
-    return s.replace('\\"', '"').replace("\\n", "\n").replace("\\t", "\t").replace("\\\\", "\\")
+    """One pass, so a literal backslash before n/t/r/quote survives ("C:\\\\new" stays C:\\new)."""
+    return _PO_ESC_RE.sub(lambda m: _PO_UNESC.get(m.group(1), "\\" + m.group(1)), s)
 
 
 def _po_escape(s: str) -> str:
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t")
+    return (s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+             .replace("\t", "\\t").replace("\r", "\\r"))
 
 
-def pseudo_po(path: str, fn) -> int:
-    """Rewrites every msgstr of a .po file as fn(msgid). Handles multi-line strings. Returns entries filled."""
+def pseudo_po(path: str, fn, only_empty: bool = False) -> int:
+    """Rewrites every msgstr of a .po file as fn(msgid). Handles multi-line strings. Returns entries filled.
+    only_empty: leave any msgstr that already holds text (a real translation) untouched."""
     with open(path, encoding="utf-8") as f:
         lines = f.read().split("\n")
     out, i, filled = [], 0, 0
@@ -203,7 +205,8 @@ def pseudo_po(path: str, fn) -> int:
             start = i
             while i < len(lines) and lines[i].startswith('"'):
                 i += 1  # the old continuation lines
-            if msgid == "":  # the PO header entry stays as it is
+            old = _po_unescape(m.group(2) + "".join(l[1:-1] for l in lines[start:i]))
+            if msgid == "" or (only_empty and old != ""):  # PO header, or a real translation: keep
                 out.append(line)
                 out.extend(lines[start:i])
             else:
@@ -230,7 +233,7 @@ def run_commandlet(step: str, exe: str, uproject: str, project_dir: str, logs_di
         return res
     if not os.path.isfile(cfg):
         res["exit"] = 2
-        res["reason"] = f"missing {cfg} (copy Tools/Localization/UE/Config/Localization/ into Game/Config/Localization/)"
+        res["reason"] = f"missing {cfg} "
         return res
     t0 = time.time()
     try:
@@ -264,13 +267,16 @@ def main(argv: list[str] | None = None) -> int:
     uproject = os.path.abspath(a.uproject or os.path.join(repo, "Game", "ItsHistory.uproject"))
     project_dir = os.path.dirname(uproject)
     exe = editor_cmd(find_engine(a.engine))
-    logs_dir = os.environ.get("ITH_RUNNER_LOGS") or os.path.join(project_dir, "Saved", "Localization")
-    summary_path = a.log or os.path.join(logs_dir, "ith_loc_gather.json")
+    # ITH_RUNNER_OUT = the PC runner's per-job folder (Tools/Pipeline/Runner/steps/job_script.bat).
+    logs_dir = (os.environ.get("ITH_RUNNER_OUT") or os.environ.get("ITH_RUNNER_LOGS")
+                or os.path.join(project_dir, "Saved", "Localization"))
+    one = a.steps.strip() if "," not in a.steps else ""
+    summary_path = a.log or os.path.join(logs_dir, f"ith_loc_{one}.json" if one else "ith_loc_gather.json")
     if not a.dry_run:
         os.makedirs(logs_dir, exist_ok=True)
 
     steps = [s.strip() for s in a.steps.split(",") if s.strip()]
-    unknown = [s for s in steps if s not in GATHER_STEPS and s not in ("sync", "pseudo")]
+    unknown = [s for s in steps if s not in GATHER_STEPS and s not in ("sync", "pseudo", "placeholder")]
     summary = {"tool": "ith_loc_gather", "credit": "A game by " + CREDIT, "target": TARGET,
                "uproject": uproject, "editor_cmd": exe, "dry_run": a.dry_run, "steps": [], "ok": False}
     if unknown:
@@ -292,6 +298,15 @@ def main(argv: list[str] | None = None) -> int:
                      "note": "dry run" if a.dry_run else "no en-XA Game.po (run export first)"}
             else:
                 r = {"exit": 0, "with": name, "po": po, "filled": pseudo_po(po, fn)}
+        elif step == "placeholder":
+            r = {"exit": 0, "cultures": {}}
+            for culture, prefix in sorted(PLACEHOLDER_CULTURES.items()):
+                po = os.path.join(project_dir, "Content", "Localization", TARGET, culture, f"{TARGET}.po")
+                if a.dry_run or not os.path.isfile(po):
+                    r["cultures"][culture] = {"skipped": True, "po": po,
+                                              "note": "dry run" if a.dry_run else "no Game.po (run export first)"}
+                else:
+                    r["cultures"][culture] = {"po": po, "filled": pseudo_po(po, lambda t, p=prefix: p + t, only_empty=True)}
         else:
             r = run_commandlet(step, exe, uproject, project_dir, logs_dir, a.dry_run)
             if a.dry_run:

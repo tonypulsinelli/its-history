@@ -354,12 +354,10 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 
 	Out = FIHWhereabouts();
 	Out.bOutdoors = W.outdoors;
-	// A driver is in the household car (Vehicles draws it), not on the pavement.
-	if (W.act == ihnpc::Activity::Travel)
-	{
-		const ihnpc::Journey* J = ihnpc::journeyAt(S.Journeys, S.JourneysOf, Person.Id, Minute);
-		if (J && J->mode == ihnpc::TravelMode::Drive) Out.bOutdoors = false;
-	}
+	// A driver is in the household car (Vehicles draws it), not on the pavement; before
+	// BoardHour (seen setting off) they walk back to the car and get in there (below).
+	const ihnpc::Journey* J = W.act == ihnpc::Activity::Travel ? ihnpc::journeyAt(S.Journeys, S.JourneysOf, Person.Id, Minute) : nullptr;
+	if (J && ihnpc::inCar(*J, Minute)) Out.bOutdoors = false;
 	Out.Place = ToPlace(W.place);
 	Out.bTravelling = W.act == ihnpc::Activity::Travel;
 	Out.FromPlace = ToPlace(W.from);
@@ -431,6 +429,21 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 		{
 			const ihnpc::Place& P = S.Town.places[size_t(*L)];
 			Out.FromLandmarkLocation = FVector(P.x * 100.0, P.y * 100.0, P.z * 100.0);
+		}
+	}
+	if (J && ihnpc::boarding(*J, Minute) && J->carAt != ihnpc::kNone)
+	{
+		// Walk to the car's door and go in there: the director removes them on arrival
+		// (as anyone going indoors), right where Vehicles' car pulls out at BoardHour.
+		Out.Place = ToPlace(J->carAt);
+		Out.TravelAlpha = float(double(Minute - J->departMinute) / double(FMath::Max(1, J->boardMinute - J->departMinute)));
+		Out.bEntersPlace = J->carAt < ihnpc::kLandmarkIdBase;
+		Out.WalkSpeedMul = 1.f;
+		Out.LandmarkLocation = FVector::ZeroVector;
+		if (const int32* L = S.LandmarkIndex.Find(Out.Place))
+		{
+			const ihnpc::Place& P = S.Town.places[size_t(*L)];
+			Out.LandmarkLocation = FVector(P.x * 100.0, P.y * 100.0, P.z * 100.0);
 		}
 	}
 	const bool bEvent = W.act == ihnpc::Activity::Funeral || W.act == ihnpc::Activity::Wedding;
@@ -738,6 +751,9 @@ void UIHNpcLife::GetJourneys(TArray<FIHNpcJourney>& Out)
 		O.FromName = UTF8_TO_TCHAR(J.fromName.c_str());
 		O.ToName = UTF8_TO_TCHAR(J.toName.c_str());
 		O.DepartHour = float(J.departHour);
+		O.BoardHour = float(J.boardHour);
+		O.CarAt = ToPlace(J.carAt);
+		O.CarAtName = UTF8_TO_TCHAR(J.carAtName.c_str());
 		O.ArriveHour = float(FMath::Fmod(J.departHour + double(J.arriveMinute - J.departMinute) / 60.0, 24.0));
 		O.Mode = S.Name(ihnpc::toString(J.mode));
 		O.Purpose = S.Name(ihnpc::toString(J.purpose));
