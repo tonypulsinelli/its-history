@@ -582,8 +582,23 @@ void UIHCinematicsSubsystem::FillFrame(double Time)
 void UIHCinematicsSubsystem::ApplyCamera(const FVector& Location, const FVector& Target, float Fov, float FStop, float FocusCm)
 {
 	if (!Camera) return;
-	const FVector Dir = (Target - Location).GetSafeNormal();
-	Camera->SetActorLocationAndRotation(Location, Dir.IsNearlyZero() ? Camera->GetActorRotation() : Dir.Rotation());
+	// Safety net for every shot: never under the ground. A lens with nothing at all below it
+	// is under the terrain (a body or door below it would otherwise show a flat grey frame):
+	// put it back just above the first surface found from high overhead.
+	FVector Loc = Location;
+	if (UWorld* World = GetWorld())
+	{
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(IHCineGround), false);
+		Params.AddIgnoredActor(Camera);
+		if (!World->LineTraceSingleByChannel(Hit, Loc, Loc - FVector(0, 0, 50000.0), ECC_WorldStatic, Params)
+			&& World->LineTraceSingleByChannel(Hit, Loc + FVector(0, 0, 50000.0), Loc, ECC_WorldStatic, Params))
+		{
+			Loc.Z = Hit.ImpactPoint.Z + 60.0;
+		}
+	}
+	const FVector Dir = (Target - Loc).GetSafeNormal();
+	Camera->SetActorLocationAndRotation(Loc, Dir.IsNearlyZero() ? Camera->GetActorRotation() : Dir.Rotation());
 	if (UCineCameraComponent* C = Camera->GetCineCameraComponent())
 	{
 		C->SetFieldOfView(Fov);

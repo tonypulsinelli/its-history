@@ -375,6 +375,13 @@ bool UIHCinematicsSubsystem::PlayMilestoneWith(FName MilestoneId, int32 OtherPer
 	FVector GLoc, GTarget;
 	float GFov = 40.f;
 	if (!GetGameplayPose(GLoc, GTarget, GFov)) return false;
+	// Only when the player is actually in view: after a time jump or a teleport the follow
+	// camera may be far away (or the pawn not shown), and a shot of nothing is worse than none.
+	if (Pawn->IsHidden() || FVector::Dist(GLoc, Pawn->GetActorLocation()) > 6000.0)
+	{
+		UE_LOG(LogItsHistory, Log, TEXT("IH_CINE milestone %s skipped: player not in view"), *MilestoneId.ToString());
+		return false;
+	}
 	In.startPose = Pose(GLoc, GTarget, GFov, State->MilestoneTuning.fstopWide);
 	// The other person: Gameplay's (friend, love, newborn, the one lost), else the partner,
 	// else a parent nearby (first steps, first word).
