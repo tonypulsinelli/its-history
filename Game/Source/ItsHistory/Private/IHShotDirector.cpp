@@ -62,6 +62,23 @@ void AIHShotDirector::Shot(const FString& Name)
 	FScreenshotRequest::RequestScreenshot(Path, true, false);
 	++ShotsTaken;
 	UE_LOG(LogItsHistory, Display, TEXT("IH_SHOT %s %s"), *Name, *Path);
+	// Where the shot looks from, what it looks at and where the player stands, so a shot of
+	// plain sky or ground can be diagnosed from the log alone (02/11 came out empty in b24c).
+	const APlayerController* PCtrl = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (PCtrl && PCtrl->PlayerCameraManager)
+	{
+		const AActor* VT = PCtrl->GetViewTarget();
+		const AIHTownDirector* T = AIHTownDirector::Get(GetWorld());
+		const AIHCharacter* Me = T ? T->GetPlayerCharacter() : nullptr;
+		FHitResult Hit;
+		const FVector CamLoc = PCtrl->PlayerCameraManager->GetCameraLocation();
+		const FRotator CamRot = PCtrl->PlayerCameraManager->GetCameraRotation();
+		const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, CamLoc, CamLoc + CamRot.Vector() * 50000.f, ECC_Visibility);
+		UE_LOG(LogItsHistory, Display, TEXT("IH_SHOT_CAM %s view=%s cam=%s rot=%s looksAt=%s player=%s"), *Name,
+			VT ? *VT->GetName() : TEXT("none"), *CamLoc.ToCompactString(), *CamRot.ToCompactString(),
+			bHit && Hit.GetActor() ? *FString::Printf(TEXT("%s@%.0fcm"), *Hit.GetActor()->GetName(), Hit.Distance) : TEXT("nothing"),
+			Me ? *Me->GetActorLocation().ToCompactString() : TEXT("none"));
+	}
 }
 
 bool AIHShotDirector::UIConsole(const TCHAR* Command)
