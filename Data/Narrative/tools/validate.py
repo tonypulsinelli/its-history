@@ -132,7 +132,8 @@ def walk(file, node, path="", key=None):
         for i, v in enumerate(node):
             walk(file, v, f"{path}[{i}]", key)
     elif isinstance(node, str):
-        m = BANNED_RE.search(node)
+        # SIM-33 cast tag: "opposite sex" in a cast description is a sim filter, never shown.
+        m = BANNED_RE.search(node.replace("opposite sex", "") if ".cast." in path else node)
         if m:
             err(file, path, f"rating: '{m.group(0)}' in \"{node[:80]}\"")
         for tok in TOKEN_RE.findall(node):

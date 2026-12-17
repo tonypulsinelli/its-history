@@ -46,6 +46,7 @@ void weeklyBuildings(World& w);
 // Event feed (SIM-04): a building's stage changed; nothing if the feed is off or before == after.
 void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage after);
 void yearlyTown(World& w);
+void heritageListing(World& w); // SIM-17: a rare yearly civic event lists one old house
 void moveHousehold(World& w, HouseholdId hh, BuildingId house);
 void leaveHousehold(World& w, PersonId p);
 void joinHousehold(World& w, PersonId p, HouseholdId hh);

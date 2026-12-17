@@ -1056,7 +1056,7 @@
       "stage": "Adolescent",
       "ageRange": [16, 17],
       "status": "proposal",
-      "trigger": { "when": ["school.open", "self.age >= 16", "season.spring"], "cast": { "other": "someone you like" } },
+      "trigger": { "when": ["school.open", "self.age >= 16", "season.spring"], "cast": { "other": "someone you like, opposite sex" } },
       "weight": 2.0,
       "cooldownYears": 99,
       "location": "water_tower",
@@ -5830,7 +5830,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "SIM-06 (agreed with Sim core 17 Dec): fact.Adoption of a living self.child within 60 days; {newest_child} covers adopted children. Never says why the child needed a home. Fits single parents and couples of any makeup. Text fits a child of any age, infant included. No cast: the text names nobody but the child."
+      "note": "SIM-06 (agreed with Sim core 17 Dec): fact.Adoption of a living self.child within 60 days; {newest_child} covers adopted children. Never says why the child needed a home. Adoption is for a husband and wife who cannot have children of their own (Tony 17 Dec). Text fits a child of any age, infant included. No cast: the text names nobody but the child."
     },
     {
       "id": "adult_house_listed",

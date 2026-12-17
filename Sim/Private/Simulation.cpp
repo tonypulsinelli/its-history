@@ -101,6 +101,7 @@ void Simulation::weekly() {
   w.refreshLiving();
   if (w.today % kDaysPerYear == 0) {
     sys::yearlySocial(w);
+    sys::heritageListing(w);
     sys::yearlyTown(w);
     sys::yearlyLegacy(w);
     sys::yearlyCulture(w);
@@ -756,6 +757,10 @@ void Simulation::markBuilt(BuildingId building) {
   Building& b = w.buildings[size_t(building)];
   const BuildingStage st = sys::stageOf(w, b);
   if (b.kind != BuildingKind::House || (st != BuildingStage::EmptyLot && st != BuildingStage::Ruin)) return;
+  if (st == BuildingStage::EmptyLot) { // a new house on the lot: no longer the listed one (SIM-17)
+    b.listed = false;
+    b.listedOn = kNone;
+  }
   b.condition = 100.0;
   b.builtOn = w.today;
 }

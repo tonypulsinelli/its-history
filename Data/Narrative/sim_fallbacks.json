@@ -150,6 +150,11 @@
       "text": "{name} left town"
     },
     {
+      "id": "fact.heritage_listed",
+      "text": "{place} was put on the town's historic register",
+      "note": "Heritage listing (SIM-17): a rare civic event lists one old, well-kept house; its plaque is templates.HeritagePlaque."
+    },
+    {
       "id": "fact.family_moved_to_town",
       "text": "The {family} family moved to town",
       "note": "Immigrants."
