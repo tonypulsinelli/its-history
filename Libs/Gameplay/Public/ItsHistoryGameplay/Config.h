@@ -299,10 +299,39 @@ struct MilestoneDef {
 
 struct ChapterDef {
   std::string stage; // infant .. elder
+  // The whole English title, kept for older readers. Unreal builds the card from
+  // `name` with a localized pattern ("Chapter {Number}: {Name}"), see chapterName.
   std::string title;
+  std::string name; // "First Light"; empty = taken from title (chapterName)
   template <class V> void visit(V& v) {
     v.str("stage", stage);
     v.str("title", title);
+    v.str("name", name);
+  }
+};
+
+// Brief cards (GPL-04): a pace preset that fits a whole life into under an
+// hour (the sim's "Demo", 0.625 h) can't spend 2 s on every dawn card and 15 s
+// on every school or work beat: those fixed cards alone add about an hour.
+// Below `belowHoursPerLife` (real hours for a referenceLifeYears life at the
+// preset's pace) the cards shrink and the clock gets its own normalScale.
+// The three player presets (12, 18, 24 h) are far above it and don't change.
+struct BriefCardsConfig {
+  double belowHoursPerLife = 4.0;
+  double referenceLifeYears = 80.0; // the sim's pacing.referenceLifeYears
+  double cardScale = 0.5;           // milestone (and any kept dawn/beat) card seconds x this
+  bool skipDawnCards = true;        // the season summary shows as a toast, no card
+  bool skipBeats = true;            // no school/work beat card (performance from stance and mood)
+  bool skipStance = true;           // keep last season's stance, no picker
+  double normalScale = 2.0;         // replaces pacing.normalScale for these presets
+  template <class V> void visit(V& v) {
+    v.num("belowHoursPerLife", belowHoursPerLife);
+    v.num("referenceLifeYears", referenceLifeYears);
+    v.num("cardScale", cardScale);
+    v.boolean("skipDawnCards", skipDawnCards);
+    v.boolean("skipBeats", skipBeats);
+    v.boolean("skipStance", skipStance);
+    v.num("normalScale", normalScale);
   }
 };
 
@@ -321,6 +350,7 @@ struct PacingConfig {
   // real hours). 1.0 = the sim's raw pace; 2.0 puts a lean-back Standard life
   // at about 18 h (its_history_gameplay_proto). See Docs/Studios/gameplay.md.
   double normalScale = 2.0;
+  BriefCardsConfig brief; // very short presets (Demo): see BriefCardsConfig
   template <class V> void visit(V& v) {
     v.num("fastMultiplier", fastMultiplier);
     v.num("ultraMultiplier", ultraMultiplier);
@@ -331,6 +361,7 @@ struct PacingConfig {
     v.num("beatSeconds", beatSeconds);
     v.num("milestoneSeconds", milestoneSeconds);
     v.num("normalScale", normalScale);
+    v.object("brief", brief);
   }
 };
 
@@ -338,10 +369,12 @@ struct SignsConfig {
   double signsFrom = 0.75;   // omen progress where the world starts hinting
   double strongFrom = 0.5;   // Sign intensity where a hint turns from Faint to Strong (SignBand)
   double markDaysBefore = 0; // loop day marking starts this many sim days before the due day
+  double hintsFromAge = 7;   // Narrative's hint lines play from this age (read in the Almanac or not)
   template <class V> void visit(V& v) {
     v.num("signsFrom", signsFrom);
     v.num("strongFrom", strongFrom);
     v.num("markDaysBefore", markDaysBefore);
+    v.num("hintsFromAge", hintsFromAge);
   }
 };
 

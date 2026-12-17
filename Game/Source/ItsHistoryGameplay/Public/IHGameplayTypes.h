@@ -82,9 +82,18 @@ struct ITSHISTORYGAMEPLAY_API FIHPacingView
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText SkipTo;       // "School", "Bedtime"
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bOfferLiveOut = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSkipping = false;
+	// SkipToNextMilestone (demo hook, GPL-06) is running: Ultra until the next milestone fires.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSkippingToMilestone = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bLoopDay = false; // a causal-loop day: no faster than Normal
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float ClockHour = 5.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") int32 PlayedDay = 0;
+	// Brief cards (GPL-04): the pace preset is under pacing.brief.belowHoursPerLife (the sim's
+	// Demo). No stance picker or beat cards; the dawn card is a toast (FIHSeasonSummary::bBrief);
+	// a milestone card holds the clock for MilestoneSeconds, then the clock goes on by itself.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bBriefCards = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float MilestoneSeconds = 20.f;
+	// Real hours a full life takes at this preset (Brisk 12, Standard 18, Unhurried 24, Demo 0.625).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float PresetHoursPerLife = 18.f;
 };
 
 USTRUCT(BlueprintType)
@@ -147,6 +156,10 @@ struct ITSHISTORYGAMEPLAY_API FIHSeasonSummary
 	// True when the sim applied it (its hook exists); false = shown only.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSimAppliedEducation = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSimAppliedHealth = false;
+	// Brief cards (Demo preset, GPL-04): show this as a toast, not a dawn card.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bBrief = false;
+	// The season the life was born in (or a save was loaded in): only partly lived, no dawn card (QA-28).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bPartial = false;
 };
 
 // One choice on a beat card (Narrative, Data/Narrative/beats.json).
@@ -198,7 +211,12 @@ struct ITSHISTORYGAMEPLAY_API FIHSignView
 	// The Almanac's line for this Sign (OmenDef::text); empty until bRead, so
 	// the Almanac stays the one way to learn it.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText AlmanacText;
-	// Narrative's in-world hint for this Sign at its band. Empty until Narrative
-	// ships a sign hint bank in Data/Narrative (asked in Docs/Studios/gameplay.md).
+	// Narrative's in-world hint for this Sign at its band (Faint or Strong), from
+	// rare_events.json almanacOmens.<Id>.hints. Picked per life, omen and band
+	// (the same line while the band holds); from age signs.hintsFromAge (7),
+	// read in the Almanac or not. Empty at None and Peak, and when the bank has no line.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText HintText;
+	// How HintText reaches the player (Narrative's channel: radio, stranger, tv,
+	// graffiti...). None when HintText is empty or the line names no channel.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName HintChannel;
 };

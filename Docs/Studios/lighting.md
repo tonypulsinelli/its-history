@@ -152,6 +152,18 @@ variation hashes the world seed, played day and house id (never `World::rng`).
   (0 for a windowless basement). Rooms with two windows can be evaluated per
   window. The sim provides occupied, asleep, upkeep and the house id.
 
+## In Unreal: water, rooms and the sim's weather (LGT-11)
+
+`AIHLightingAtmosphere` now also:
+- **`GetWaterState()`** returns `FIHWaterState` (the Falls and the river, from `water.json`),
+  refreshed every `WaterRefreshSeconds` (1 s real time). Town's water material, VFX's Falls
+  Niagara and Audio's Falls loop read it.
+- **`EvaluateRoomLight(RoomKind, bOccupied, bAsleep, WindowAzimuthDeg, WindowSize, Upkeep, HouseId)`**
+  returns `FIHRoomLight` for one room through one window, now (from `interior.json`). Feed it
+  Interiors' `Data/Interiors/windows.csv` (azimuth + the lot's yaw, size).
+- **`SetSimWeather(bStorm, bFlood)`**: Slice passes the sim's storm/flood state here once the sim
+  records them (SIM-25); both stay false until then.
+
 ## Season and night grade (LGT-12)
 
 `LightState` carries a light colour grade on top of the per-life grade: `gradeShadowGain`
@@ -169,7 +181,8 @@ ColorSaturationShadows, ColorSaturationMidtones and ColorGainHighlights only; th
 LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·
 LGT-03 UE lighting actor · LGT-04 wet and snow surfaces · LGT-05 the Falls
 water and mist · LGT-06 night lights · LGT-09 storms and floods from the sim ·
-LGT-08 indoor light.
+LGT-08 indoor light · LGT-10 edge-input fixes · LGT-11 Unreal glue for water,
+rooms and sim weather · LGT-12 season and night grade.
 
 ## Open
 

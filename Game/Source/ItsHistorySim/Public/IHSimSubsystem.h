@@ -152,13 +152,21 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Clock")
 	float GetSecondsPerSimDay() const { return float(SecondsPerSimDay / PaceScale); }
 
-	// Gameplay's pacing.normalScale: sim time runs this many times faster than the preset at every
-	// speed (2 = a played season takes half the preset's real time). Clamped to 0.1..16; 1 = preset.
+	// Multiplies SIM time per real second at every speed: 2 = the sim runs twice as fast (a played
+	// season takes HALF the preset's real time), 0.5 = twice as slow. Clamped to 0.1..16; 1 = preset.
+	// Gameplay's pacing.normalScale means the opposite (2 = slower), so Gameplay passes 1/normalScale
+	// (GPL-04, #173). Don't flip this: Tick does DayAccumulator += DeltaTime * Mult * PaceScale.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Clock")
 	void SetPaceScale(float Scale);
 
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Clock")
 	float GetPaceScale() const { return float(PaceScale); }
+
+	// Keeps the sim in Reborn for at least this many more seconds (Cinematics' first look, SLC-13).
+	// Called during Reborn it counts from now; called before (Dying/TimeSkip) it applies to the next
+	// Reborn. 0 releases the hold. Capped at 60 s so a lost release can't stall a run.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Clock")
+	void SetRebornHold(float Seconds);
 
 	// Steps whole weeks right now (debug, shots). Stops early if the player dies.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Clock")
@@ -294,6 +302,9 @@ private:
 
 	EIHPhase Phase = EIHPhase::Boot;
 	float PhaseTime = 0.f;
+	// SetRebornHold: Reborn ends no earlier than this PhaseTime (pending until Reborn starts).
+	float RebornHoldSeconds = 0.f;
+	bool bRebornHoldPending = false;
 	EIHSpeed Speed = EIHSpeed::Normal;
 	float DayAccumulator = 0.f;
 	double SecondsPerSimDay = 2.4;

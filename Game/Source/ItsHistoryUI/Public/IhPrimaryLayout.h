@@ -11,6 +11,9 @@
 
 class UCommonActivatableWidget;
 class UCommonActivatableWidgetStack;
+class UOverlay;
+class USizeBox;
+class UTextBlock;
 
 UENUM(BlueprintType)
 enum class EIhUILayer : uint8
@@ -41,6 +44,18 @@ public:
 
 protected:
 	virtual void NativeOnInitialized() override;
+	// Polls Cinematics' scenes for the letterbox bars and the milestone line (UI-20).
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	void ApplySceneBars(float Weight, const FText& Line);
+
+	// Letterbox bars over the game and its panels, under the menus (code-built
+	// layout only): each bar is 12% of the screen's height at weight 1.
+	UPROPERTY(Transient) TObjectPtr<UOverlay> SceneBars;
+	UPROPERTY(Transient) TObjectPtr<USizeBox> SceneBarTop;
+	UPROPERTY(Transient) TObjectPtr<USizeBox> SceneBarBottom;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> SceneLine;
+	FText ShownSceneLine;
+	static constexpr float SceneBarScreenFraction = 0.12f;
 
 	UPROPERTY(BlueprintReadOnly, Category = "It's History|UI", meta = (BindWidgetOptional))
 	TObjectPtr<UCommonActivatableWidgetStack> GameLayer;

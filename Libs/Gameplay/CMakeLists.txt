@@ -79,6 +79,18 @@ if (IHG_SIM_RUN AND EXISTS "${IHG_ROOT}/Sim/Public/ItsHistory/Simulation.h")
   endif()
   # Determinism (each run played twice) and the wiring checks, one seed (~40 s).
   add_test(NAME gameplay_simrun COMMAND its_history_gameplay_simrun --seeds 1-1 --lives 2 --quiet --check)
+  # Bad numbers exit 2 before any life is played (QA-LF-GPL: "abc" was seed 0,
+  # 99999999999 lives overflowed atoi).
+  foreach(bad "--seeds;abc" "--seeds;1-x" "--seeds;5-2" "--seeds;-3" "--seeds;99999999999999999999"
+              "--seeds;0-18446744073709551615" "--lives;99999999999" "--lives;0" "--lives;3x" "--lives;-1")
+    string(REGEX REPLACE "^--" "" name "${bad}")
+    string(REPLACE ";" "_" name "${name}")
+    string(REPLACE "-" "_" name "${name}")
+    list(GET bad 0 flag)
+    add_test(NAME gameplay_simrun_rejects_${name}
+             COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:its_history_gameplay_simrun> "-DARGS=${bad}"
+                     "-DMATCH=bad ${flag}" -P ${CMAKE_CURRENT_SOURCE_DIR}/Tests/ExpectExit2.cmake)
+  endforeach()
   # The economy read (GPL-07): prices from Data/Build, wealth and income by age.
   if (TARGET ihg_build)
     add_test(NAME gameplay_simrun_economy COMMAND its_history_gameplay_simrun --seeds 1-1 --lives 1 --style lean --economy --quiet)

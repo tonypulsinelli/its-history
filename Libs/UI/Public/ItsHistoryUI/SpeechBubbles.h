@@ -31,14 +31,14 @@ struct SpeechBubbleRules {
   double fadeFromCm = 1500; // full strength nearer than this
   double hideFromCm = 3000; // none beyond this
   float quietAlpha = 0.8f;  // a quiet bubble's strength relative to a normal one
-  size_t maxChars = 140;    // bytes of UTF-8; longer lines end in "..." (at a space when one is past halfway)
+  size_t maxChars = 140;    // characters (UTF-8 code points, not bytes); longer lines end in "..." (at a space when one is past halfway)
 };
 
 // Off-screen, empty or too-far lines are dropped; lines to the player first,
 // then nearest; at most maxBubbles; ties by person id (stable).
 std::vector<SpeechBubbleVM> pickSpeechBubbles(const std::vector<SpeechInput>& in, const SpeechBubbleRules& rules);
 // Gaps collapsed and invisible characters dropped, then safeText, then trimmed
-// to maxChars bytes (never inside a character) and checked by safeText again.
+// to maxChars characters (never inside one) and checked by safeText again.
 std::string bubbleText(const std::string& line, size_t maxChars);
 // NPC life's FIHNpcSpeech::Topic names that get the quiet style: Condole,
 // Remember (graveside memories) and Farewell. Exact, case-sensitive match.
