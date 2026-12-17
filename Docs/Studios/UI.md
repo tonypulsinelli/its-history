@@ -148,6 +148,7 @@ assets exist:
 | `bAutoScreens` | on: life-beat screens and the wheel open by themselves |
 | `bAddInputMappingContext`, `InputMappingPriority` | on, 1 |
 | `NearbyRadiusCm` | 1500 (15 m): who the HUD lists as nearby, and the past-life-home echo range (x1.5) |
+| `NearbyAtBuildingCm` | 750 (7.5 m): within this of a building's centre you are "at" it, and the people NPC life places inside count as nearby (QA-27) |
 
 **Fallback classes.** A path that doesn't resolve is not an error any more:
 the subsystem uses the native C++ class (`UIhPrimaryLayout`, `UIhHudScreen`,
@@ -496,7 +497,12 @@ ignoring case. Clashes found so far were renamed with `IhUI`:
   the HUD shows each need as "—" with an empty bar, never a guess.
 - Nearby: nothing calls `SetNearbyPeople` yet, so the HUD reads the 5 nearest
   `AIHCharacter`s within `NearbyRadiusCm` itself (`RefreshNearbyFromWorld`,
-  twice a second); a caller of `SetNearbyPeople` takes over.
+  twice a second); a caller of `SetNearbyPeople` takes over. Indoor people
+  have no visible actor, so (QA-27, once NPC life's `UIHNpcLife::GetPeopleAt`
+  is on main: `IH_UI_NPC_PEOPLE_AT`) the people NPC life places in the nearest
+  building within `NearbyAtBuildingCm` (the one you are at) are added at its
+  distance; never the neighbours' houses, never the player. Landmarks aren't
+  counted yet.
 - Birth choice: Slice now raises `UIHSimSubsystem::OnBirthChoiceRequested`;
   the time-skip card shows the choices and answers with `ChooseBirth`
   ("Leave it to fate" = -1). With no card able to show it, fate decides.

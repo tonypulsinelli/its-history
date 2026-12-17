@@ -223,8 +223,9 @@
       "type": "town_fate",
       "multiLife": false,
       "condition": "A business founded by the current incarnation is open, and population is at least one and a half times what it was the year the business opened.",
-      "simStatus": "needs_sim",
-      "simNeeds": "Player-founded businesses (the sim's workplaces are fixed). Track founding incarnation and the population when it opened.",
+      "grant": [{ "hook": "yearly", "when": ["self.present", "self.business.growth >= 1.5"] }],
+      "simStatus": "partial",
+      "simNeeds": "PlayerApi::startBusiness reopens a closed workplace under the player (Building::foundedBy, foundedPopulation); self.business.growth = population now / population that day, for the best open one (QA-19).",
       "status": "proposal",
       "unlockText": "Population: changing. Mostly because of you."
     },
@@ -518,8 +519,9 @@
       "type": "knowledge",
       "multiLife": true,
       "condition": "After a wrong story about a past self, the player tellFacts a Read or PublicRecord fact about that past self to the teller.",
+      "grant": [{ "hook": "yearly", "when": ["self.present", "soul.ledger.recordsCorrected >= 1"] }, { "hook": "death", "when": ["soul.ledger.recordsCorrected >= 1"] }],
       "simStatus": "partial",
-      "simNeeds": "hearStory reports wrong stories; track the teller and check tellFact.",
+      "simNeeds": "soul.ledger.recordsCorrected: after a wrong story about a past self, tellFact to that teller of a fact about that self known from Read or PublicRecord (QA-19).",
       "status": "proposal",
       "unlockText": "You cited your sources. You were also, technically, the source."
     },
@@ -651,8 +653,9 @@
       "type": "social",
       "multiLife": true,
       "condition": "A living person is at or below social.enemyThreshold affinity with the current incarnation and was also a sworn enemy of a past incarnation.",
+      "grant": [{ "hook": "yearly", "when": ["self.present", "self.enemies.pastEnemies >= 1"] }],
       "simStatus": "partial",
-      "simNeeds": "Opinions exist; keep past-life enemy ids on the Soul.",
+      "simNeeds": "self.enemies.pastEnemies: living people in Soul::pastEnemies that self now holds at or below social.enemyThreshold (QA-19).",
       "status": "proposal",
       "unlockText": "They hated you then. They hate you now. Only one of you knows why."
     },
@@ -665,8 +668,9 @@
       "type": "social",
       "multiLife": true,
       "condition": "A living person above social.friendThreshold affinity with the current incarnation was a sworn enemy of a past incarnation.",
+      "grant": [{ "hook": "yearly", "when": ["self.present", "self.friends.pastEnemies >= 1"] }],
       "simStatus": "partial",
-      "simNeeds": "Keep past-life enemy ids on the Soul.",
+      "simNeeds": "self.friends.pastEnemies: living people in Soul::pastEnemies who are now friends both ways (QA-19).",
       "status": "proposal",
       "unlockText": "They don't remember why you two never got along. You let it go anyway."
     },
@@ -679,8 +683,9 @@
       "type": "social",
       "multiLife": false,
       "condition": "Three weddings in one life between pairs the current incarnation introduced.",
-      "simStatus": "needs_sim",
-      "simNeeds": "An introduce verb that records who introduced a pair.",
+      "grant": [{ "hook": "yearly", "when": ["self.present", "soul.life.matchesMade >= 3"] }, { "hook": "death", "when": ["soul.life.matchesMade >= 3"] }],
+      "simStatus": "partial",
+      "simNeeds": "PlayerApi::introduce(a, b); soul.life.matchesMade counts introduced pairs who married while this life lasted (QA-19).",
       "status": "proposal",
       "unlockText": "Three weddings. You were thanked at none of them."
     },
@@ -798,10 +803,11 @@
       "type": "secret",
       "multiLife": true,
       "condition": "The soul's new birth is attended by a Bell who holds a memory of one of the soul's past incarnations.",
-      "simStatus": "needs_sim",
-      "simNeeds": "Birth attendants (clinic staff or a family midwife) on each birth.",
+      "grant": [{ "hook": "incarnation", "when": ["birth.attendant.family == Bell", "birth.attendantRemembersPastSelf"] }],
+      "simStatus": "partial",
+      "simNeeds": "Person::deliveredBy: a clinic worker (Bells first), else the eldest grown-up Bell (narrative.midwifeFamily), else the mother's mother (QA-19).",
       "status": "proposal",
-      "unlockText": "She looked at you a long while and said, 'Well. Welcome back.' Nobody believed her."
+      "unlockText": "A Bell looked at you a long while and said, 'Well. Welcome back.' Nobody believed a word."
     },
     {
       "id": "happy_birthday_me",

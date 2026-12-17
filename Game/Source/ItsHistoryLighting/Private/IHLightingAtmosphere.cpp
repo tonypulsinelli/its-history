@@ -9,6 +9,10 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Kismet/KismetMaterialLibrary.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -173,6 +177,37 @@ void AIHLightingAtmosphere::BeginPlay()
 		Slot.Decal->SetWorldLocation(FVector(0.f, 0.f, 0.f));
 	}
 
+	// LGT-14: a dynamic instance of the cloud material so coverage, density and storms follow the weather.
+	if (Clouds)
+	{
+		if (UMaterialInterface* CloudMat = Clouds->Material.Get())
+		{
+			CloudMID = UMaterialInstanceDynamic::Create(CloudMat, this);
+			Clouds->SetMaterial(CloudMID);
+		}
+		else
+		{
+			UE_LOG(LogItsHistory, Log, TEXT("Lighting: the cloud component has no material; clouds won't follow the weather."));
+		}
+	}
+
+	// LGT-13: Town's water materials (TWN-13) read MPC_ITH_Water; absent until Town's script has run.
+	WaterMPC = LoadObject<UMaterialParameterCollection>(nullptr, *WaterMPCPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!WaterMPC) UE_LOG(LogItsHistory, Log, TEXT("Lighting: %s not built yet; river and Falls keep their defaults."), *WaterMPCPath);
+	WaterMPCNames.Reset();
+	if (WaterMPC)
+	{
+		// Only push parameters the collection has (a missing one would warn on every refresh).
+		for (const TCHAR* Name : { TEXT("RiverLevel"), TEXT("RiverSpeed"), TEXT("Turbidity"), TEXT("Ripple"), TEXT("RiverIce"),
+		                           TEXT("FallsFlow"), TEXT("FallsIce"), TEXT("Icicles") })
+		{
+			if (WaterMPC->GetScalarParameterByName(FName(Name))) WaterMPCNames.Add(FName(Name));
+			else UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s has no scalar %s; skipping it."), *WaterMPCPath, Name);
+		}
+		if (WaterMPC->GetVectorParameterByName(FName(TEXT("Tint")))) WaterMPCNames.Add(FName(TEXT("Tint")));
+		else UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s has no vector Tint; skipping it."), *WaterMPCPath);
+	}
+
 	FPostProcessSettings& P = LightPost->Settings;
 	// Lumen: the look depends on bounce light off wet asphalt and painted siding.
 	P.bOverride_DynamicGlobalIlluminationMethod = true;
@@ -309,6 +344,15 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 
 	NightAlpha = float(L.nightAlpha);
 	LightPost->Settings.AutoExposureBias = float(L.exposureBias) + 1.5f * Flash;
+	if (CloudMID)
+	{
+		// Names from the engine's m_SimpleVolumetricCloud (LGT-14 probe); unknown names are ignored by the MID.
+		CloudMID->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), float(L.cloudCoverageParam));
+		CloudMID->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), float(L.cloudDensityParam));
+		CloudMID->SetScalarParameterValue(TEXT("StormClouds"), float(L.cloudStorm));
+		const float A = float(L.cloudAlbedo);
+		CloudMID->SetVectorParameterValue(TEXT("Cloud_AlbedoColor"), FLinearColor(A, A, A, 0.5f));
+	}
 	{
 		FPostProcessSettings& P = LightPost->Settings;
 		P.ColorGainShadows = FVector4(L.gradeShadowGain.r, L.gradeShadowGain.g, L.gradeShadowGain.b, 1.0);
@@ -378,10 +422,29 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 		Water.Ripple = float(W.ripple);
 		Water.Roar = float(W.roar);
 		Water.bFlood = bSimFlood;
+		PushWaterToMPC();
 	}
 	if (bWeatherChanged)
 	{
 		bHaveWeather = true;
 		OnWeatherChanged.Broadcast(NewWeather);
 	}
+}
+
+void AIHLightingAtmosphere::PushWaterToMPC()
+{
+	if (!WaterMPC) return;
+	const TPair<const TCHAR*, float> Scalars[] = {
+		{ TEXT("RiverLevel"), Water.RiverLevel }, { TEXT("RiverSpeed"), Water.RiverSpeed },
+		{ TEXT("Turbidity"), Water.Turbidity },   { TEXT("Ripple"), Water.Ripple },
+		{ TEXT("RiverIce"), Water.RiverIce },     { TEXT("FallsFlow"), Water.FallsFlow },
+		{ TEXT("FallsIce"), Water.FallsIce },     { TEXT("Icicles"), Water.Icicles },
+	};
+	for (const TPair<const TCHAR*, float>& S : Scalars)
+	{
+		const FName Name(S.Key);
+		if (WaterMPCNames.Contains(Name)) UKismetMaterialLibrary::SetScalarParameterValue(this, WaterMPC, Name, S.Value);
+	}
+	const FName TintName(TEXT("Tint"));
+	if (WaterMPCNames.Contains(TintName)) UKismetMaterialLibrary::SetVectorParameterValue(this, WaterMPC, TintName, Water.Tint);
 }

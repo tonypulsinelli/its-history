@@ -827,7 +827,7 @@ void UIHBuildSubsystem::AgeThroughSkip(int32 Id, ihb::Plan& Plan, int32 Life, in
 	{
 		ihb::OwnerSpan Owner;
 		Owner.owner = bHead ? Head.person : -2; // -2: someone the plan never recorded
-		Owner.wealth = bHead ? Head.wealth : 100.0;
+		Owner.wealth = bHead ? Head.wealth : 1500.0; // a modest household at GPL-07 prices
 		Gap.owners.push_back(Owner);
 	}
 	// A new generation means the old building fell to an empty lot before the

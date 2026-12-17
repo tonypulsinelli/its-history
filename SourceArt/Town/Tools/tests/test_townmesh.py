@@ -241,3 +241,158 @@ class TownMeshTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JunctionCornerTests(unittest.TestCase):
+    """TWN-14: the corners between streets at a junction pad are paved. Measured on the
+    built mesh (townmesh.Surface), from roads.json's own street bands."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.gen = tg.generate()
+        cls.surface = tm.Surface(cls.gen)
+        cls.b = tm.Builder(cls.gen).run()
+
+    def gaps(self):
+        """(node centre, end A, end B, gap angle) for neighbouring streets at each pad node."""
+        roads = self.gen.roads if hasattr(self.gen, "roads") else self.b.roads
+        for n in roads["nodes"]:
+            if n["id"] not in self.b.pad_radius:
+                continue
+            c = (n["location"][0] / 100.0, n["location"][1] / 100.0)
+            ends = []
+            for e in roads["edges"]:
+                if e["pedestrianOnly"] or n["id"] not in (e["from"], e["to"]):
+                    continue
+                sh = [(q[0] / 100.0, q[1] / 100.0) for q in e["shape"]]
+                far = sh[1] if e["from"] == n["id"] else sh[-2]
+                d = tg.norm((far[0] - c[0], far[1] - c[1]))
+                ends.append((math.atan2(d[1], d[0]), d, e["width"] / 200.0 + e["sidewalk"] / 100.0, e["street"]))
+            ends.sort()
+            for k, A in enumerate(ends):
+                B = ends[(k + 1) % len(ends)]
+                if A is not B:
+                    yield n["id"], c, A, B, (B[0] - A[0]) % (2 * math.pi)
+
+    def test_no_bare_ground_between_two_streets(self):
+        # every point within both streets' bands (to the point where their outer edges meet)
+        # or, round the outside of a bend, within the narrower band's half-width of the
+        # junction, is paved; 0.25 m grid, every gap of 45 degrees or more
+        bare, total = [], 0
+        for nid, c, A, B, gap in self.gaps():
+            if gap < math.radians(45):
+                continue
+            la, lb = (-A[1][1], A[1][0]), (B[1][1], -B[1][0])
+            for i in range(-64, 65):
+                for j in range(-64, 65):
+                    p = (c[0] + i * 0.25, c[1] + j * 0.25)
+                    v = (p[0] - c[0], p[1] - c[1])
+                    if not 0 < (math.atan2(v[1], v[0]) - A[0]) % (2 * math.pi) < gap:
+                        continue
+                    if gap <= math.pi:
+                        inside = (v[0] * la[0] + v[1] * la[1] < A[2] - 0.1
+                                  and v[0] * lb[0] + v[1] * lb[1] < B[2] - 0.1)
+                    else:
+                        inside = math.hypot(v[0], v[1]) < min(A[2], B[2]) - 0.1
+                    if not inside or (abs(p[0]) < tm.SLICE_TOWN_X + 0.2 and abs(p[1]) < tm.SLICE_TOWN_Y + 0.2):
+                        continue
+                    total += 1
+                    if self.surface.top(p)[0] is None:
+                        bare.append((nid, A[3], B[3], round(p[0], 2), round(p[1], 2)))
+        self.assertGreater(total, 20000)
+        self.assertEqual(bare[:10], [])
+
+    def test_whole_band_behind_each_end_is_paved(self):
+        # from the junction centre out to each street's end line, across its full width
+        bare, total = [], 0
+        for nid, c, A, B, gap in self.gaps():
+            if A[3] in tm.SLICE_STREETS:
+                continue
+            e = next(e for e in self.b.roads["edges"] if e["street"] == A[3] and nid in (e["from"], e["to"])
+                     and not e["pedestrianOnly"])
+            pts, _ = self.b.sections(e)
+            end = pts[0] if e["from"] == nid else pts[-1]
+            reach = math.hypot(end[0] - c[0], end[1] - c[1])
+            left = (-A[1][1], A[1][0])
+            for i in range(0, int(reach / 0.25)):
+                for j in range(-40, 41):
+                    o = j * 0.25
+                    if abs(o) > A[2] - 0.1:
+                        continue
+                    p = (c[0] + A[1][0] * i * 0.25 + left[0] * o, c[1] + A[1][1] * i * 0.25 + left[1] * o)
+                    if abs(p[0]) < tm.SLICE_TOWN_X + 0.2 and abs(p[1]) < tm.SLICE_TOWN_Y + 0.2:
+                        continue
+                    total += 1
+                    if self.surface.top(p)[0] is None:
+                        bare.append((nid, A[3], round(p[0], 2), round(p[1], 2)))
+        self.assertGreater(total, 5000)
+        self.assertEqual(bare[:10], [])
+
+    def test_new_road_never_floats_over_a_street(self):
+        # the road fill goes under what was there; it may only show where nothing was
+        plain = tm.Builder(self.gen)
+        plain.build_corners = lambda: setattr(plain, "corners", [])
+        old = tm.Surface(self.gen, plain.run().streets_mesh)
+        worst = []
+        for nid in self.b.pad_radius:
+            c = next((n["location"][0] / 100.0, n["location"][1] / 100.0) for n in self.b.roads["nodes"] if n["id"] == nid)
+            for i in range(-48, 49):
+                for j in range(-48, 49):
+                    p = (c[0] + i * 0.25 + 0.013, c[1] + j * 0.25 + 0.007)
+                    z0, _ = old.top(p)
+                    z1, what = self.surface.top(p)
+                    if z0 is not None and what == "road" and z1 > z0 + 0.05:
+                        worst.append((nid, round(p[0], 2), round(p[1], 2), round(z1 - z0, 3)))
+        self.assertEqual(worst[:10], [])
+
+    def _verts(self, b):
+        out = set()
+        for slot, (pos, _, tris, _) in b.streets_mesh.slots.items():
+            for t in tris:
+                for i in t:
+                    out.add((slot,) + tuple(round(x, 4) for x in pos[i]))
+        return out
+
+    def test_corners_stay_out_of_wrens_box(self):
+        # every vertex the corners add (measured against a build without them)
+        bare_build = tm.Builder(self.gen)
+        bare_build.build_corners = lambda: setattr(bare_build, "corners", [])
+        added = self._verts(self.b) - self._verts(bare_build.run())
+        self.assertGreater(len(added), 500)
+        inside = [v for v in added if abs(v[1]) < tm.SLICE_TOWN_X - 1e-6 and abs(v[2]) < tm.SLICE_TOWN_Y]
+        self.assertEqual(inside[:5], [])
+
+    def test_corner_sidewalks_meet_the_streets_sidewalks(self):
+        # Across each street end's sidewalk, 15 cm either side of the end line, the top is
+        # level: no step between a street's sidewalk and the corner beyond it. Allowed:
+        # an end beside Wren, beside a street without a sidewalk, or in a gap under 45
+        # degrees (there the sidewalk ends in a curb, as it would in town).
+        roads = self.b.roads
+        steps, checked = [], 0
+        for e in roads["edges"]:
+            if e["pedestrianOnly"] or e["street"] in tm.SLICE_STREETS or e["sidewalk"] <= 0:
+                continue
+            pts, _ = self.b.sections(e)
+            for nid, p, q in ((e["from"], pts[0], pts[1]), (e["to"], pts[-1], pts[-2])):
+                if nid not in self.b.pad_radius:
+                    continue
+                d = tg.norm((q[0] - p[0], q[1] - p[1]))
+                left = (-d[1], d[0])
+                for side in (1, -1):
+                    o = (e["width"] / 200.0 + e["sidewalk"] / 200.0) * side
+                    m = (p[0] + left[0] * o, p[1] + left[1] * o)
+                    pin, pout = (m[0] - d[0] * 0.15, m[1] - d[1] * 0.15), (m[0] + d[0] * 0.15, m[1] + d[1] * 0.15)
+                    zi, wi = self.surface.top(pin)
+                    zo, wo = self.surface.top(pout)
+                    self.assertIsNotNone(zo)
+                    if zi is None or wi != wo:
+                        continue  # a curb end (beside Wren, a street without sidewalks, a narrow gap)
+                    # the street's own sidewalk may slope (eased into the pad): carry its
+                    # grade on to the end line before comparing
+                    zo2, _ = self.surface.top((m[0] + d[0] * 0.3, m[1] + d[1] * 0.3))
+                    zo = zo + (zo - zo2) if zo2 is not None else zo
+                    checked += 1
+                    if abs(zi - zo) > 0.03:
+                        steps.append((nid, e["street"], round(zi - zo, 3), round(pin[0], 1), round(pin[1], 1)))
+        self.assertGreater(checked, 25)
+        self.assertEqual(steps, [])

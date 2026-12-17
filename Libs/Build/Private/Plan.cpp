@@ -141,6 +141,9 @@ bool load(const std::string& text, Plan& out, std::string& error) {
   }
   if (!ended) { error = "plan has no end line"; return false; }
   if (!sawLot) { error = "plan has no lot line"; return false; }
+  if (p.nextUid == 0) { error = "next uid must be at least 1"; return false; } // QA-LF-BLD-1
+  for (const Removed& r : p.removed)
+    if (r.uid >= p.nextUid) { error = "removed uid out of range"; return false; }
   for (size_t i = 0; i < p.pieces.size(); ++i) {
     if (p.pieces[i].uid == 0 || p.pieces[i].uid >= p.nextUid) { error = "piece uid out of range"; return false; }
     for (size_t j = 0; j < i; ++j)

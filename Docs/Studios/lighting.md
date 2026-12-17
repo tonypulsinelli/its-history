@@ -160,7 +160,11 @@ variation hashes the world seed, played day and house id (never `World::rng`).
   Niagara and Audio's Falls loop read it.
 - **`EvaluateRoomLight(RoomKind, bOccupied, bAsleep, WindowAzimuthDeg, WindowSize, Upkeep, HouseId)`**
   returns `FIHRoomLight` for one room through one window, now (from `interior.json`). Feed it
-  Interiors' `Data/Interiors/windows.csv` (azimuth + the lot's yaw, size).
+  Interiors' `Data/Interiors/windows.csv` (use `AIHInteriorActor::GetWindows()` WorldAzimuth, which accounts for the actor's yaw; size).
+- **Town's water (LGT-13)**: every water update is also pushed into Town's
+  `/Game/ItsHistory/Town/Materials/MPC_ITH_Water` (TWN-13): scalars RiverLevel, RiverSpeed,
+  Turbidity, Ripple, RiverIce, FallsFlow, FallsIce, Icicles and vector Tint (linear). Missing
+  collection = logged once, water keeps Town's defaults.
 - **`SetSimWeather(bStorm, bFlood)`**: Slice passes the sim's storm/flood state here once the sim
   records them (SIM-25); both stay false until then.
 
@@ -176,16 +180,24 @@ autumn rich, a little less under heavy cloud). Tunables: `seasons[].gradeHighlig
 ColorSaturationShadows, ColorSaturationMidtones and ColorGainHighlights only; the life grade
 (AIHAtmosphere: overall saturation, contrast, tint, white balance, LUT) is never touched.
 
+## Clouds follow the weather (LGT-14)
+
+`AIHLightingAtmosphere` makes a dynamic instance of the sky's cloud material (the engine's
+`m_SimpleVolumetricCloud_Inst`) and drives `Cloud_GlobalCoverage`, `Cloud_GlobalDensity`,
+`Cloud_AlbedoColor` and `StormClouds` from `LightState.cloudCoverageParam`, `cloudDensityParam`,
+`cloudAlbedo` and `cloudStorm`: clear days show scattered cloud, overcast a full deck, rain and
+snow greyer cloud, storms towering. Tunables: `"clouds"` in lighting.json. Parameter names come
+from `ith_lgt_cloudprobe.py` (runner `run_script`, read-only).
+
 ## Cards
 
 LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·
 LGT-03 UE lighting actor · LGT-04 wet and snow surfaces · LGT-05 the Falls
 water and mist · LGT-06 night lights · LGT-09 storms and floods from the sim ·
 LGT-08 indoor light · LGT-10 edge-input fixes · LGT-11 Unreal glue for water,
-rooms and sim weather · LGT-12 season and night grade.
+rooms and sim weather · LGT-12 season and night grade · LGT-13 water into Town's MPC ·
+LGT-14 clouds follow the weather.
 
 ## Open
 
-- Cloud coverage: the volumetric cloud material needs a coverage parameter
-  (LGT follow-up); overcast currently reads through sun, sky and fog only.
 - Values are tuned on paper; re-tune by eye from the first PC shots.
