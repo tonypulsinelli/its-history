@@ -100,7 +100,8 @@ void UIHCinematicsSubsystem::EnsureCamera()
 	if (UCineCameraComponent* C = Camera ? Camera->GetCineCameraComponent() : nullptr)
 	{
 		C->Filmback.SensorWidth = 24.89f;
-		C->Filmback.SensorHeight = 18.67f;
+		C->Filmback.SensorHeight = 14.0f; // 16:9, like the screen (and the baked sequences)
+		C->bConstrainAspectRatio = false; // never pillarbox: the letterbox is UI's, by weight
 		C->LensSettings.MinFStop = 1.2f;
 		C->LensSettings.MaxFStop = 22.f;
 		C->LensSettings.MinimumFocusDistance = 15.f;

@@ -338,7 +338,7 @@ def build_sequence(scene):
     cut_sec = cut_track.add_section()
     _set_range(cut_sec, 0, end)
     binding_id = _try("camera binding id",
-                      lambda: cam.get_binding_id(),
+                      lambda: seq.get_portable_binding_id(seq, cam),
                       lambda: seq.get_binding_id(cam),
                       lambda: seq.make_binding_id(cam, unreal.MovieSceneObjectBindingSpace.LOCAL))
     _try("set_camera_binding_id", lambda: cut_sec.set_camera_binding_id(binding_id))
