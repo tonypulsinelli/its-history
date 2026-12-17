@@ -855,7 +855,7 @@
         },
         "friend": {
           "actor": ["I'm sorry. I should've been there.", "I was wrong. You can frame this. I'll never say it again."],
-          "reply": ["You should have. But you're here now.", "I'm framing it next to your dad's quarter."]
+          "reply": ["You should have. But you're here now.", "I'm framing it next to my first dollar."]
         },
         "close": {
           "actor": ["I'm sorry. I don't know how to fix it, but I'm sorry.", "I hurt you, and I knew I was doing it. I'm so sorry."],
