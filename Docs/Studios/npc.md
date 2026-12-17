@@ -75,6 +75,16 @@ back to the car for `journeyBoardMinutes` and goes in at its door
 the director removes them there, as anyone going indoors. From indoors
 they're in the car at once, and from a landmark (no door) too. **Vehicles: a Drive's car pulls out of CarAtName at
 BoardHour (not DepartHour).**
+Getting out (NPC-16): a driver arriving somewhere they'll stay outdoors (the
+park, a porch, a yard; not a landmark or the street near home, not home for the
+night) leaves the car `journeyBoardMinutes` early (the car keeps half of the
+trip after boarding at least) and walks the last bit from a kerb spot near the
+place (`Journey::alightMinute`/`alightHour`, `alighting()`; `inCar()` ends
+there). `GetWhereabouts` reports them outdoors walking from the place's
+pavement to its spot, and `walkersAt` lists that walk too. Else
+`alightMinute = arriveMinute` (they drive up and go in). **Vehicles: a Drive's
+car stops by ToName at `FIHNpcJourney::AlightHour` and the driver gets out
+there; when AlightHour = ArriveHour it parks as before.**
 
 **Night and rain** (NPC-15): outdoor free time (strolls, play, the park,
 the yard, graveside visits, a little less the porch) thins out after dark
