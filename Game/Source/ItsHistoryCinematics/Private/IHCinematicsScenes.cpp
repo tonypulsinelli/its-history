@@ -375,12 +375,23 @@ bool UIHCinematicsSubsystem::PlayMilestoneWith(FName MilestoneId, int32 OtherPer
 	FVector GLoc, GTarget;
 	float GFov = 40.f;
 	if (!GetGameplayPose(GLoc, GTarget, GFov)) return false;
-	// Only when the player is actually in view: after a time jump or a teleport the follow
-	// camera may be far away (or the pawn not shown), and a shot of nothing is worse than none.
-	if (Pawn->IsHidden() || FVector::Dist(GLoc, Pawn->GetActorLocation()) > 6000.0)
+	if (Pawn->IsHidden())
 	{
-		UE_LOG(LogItsHistory, Log, TEXT("IH_CINE milestone %s skipped: player not in view"), *MilestoneId.ToString());
+		UE_LOG(LogItsHistory, Log, TEXT("IH_CINE milestone %s skipped: player not shown"), *MilestoneId.ToString());
 		return false;
+	}
+	// Zoomed out, panned away or on the overview after a time jump, the gameplay camera can be
+	// hundreds of metres off: start (and end) from a follow pose near the player instead,
+	// and cut back to wherever the player left the camera at the end.
+	bMilestoneNearPose = FVector::Dist(GLoc, Pawn->GetActorLocation()) > 6000.0;
+	if (bMilestoneNearPose)
+	{
+		const FVector Me3 = Pawn->GetActorLocation();
+		FVector Away = (GLoc - Me3).GetSafeNormal2D();
+		if (Away.IsNearlyZero()) Away = FVector(-1, 0, 0);
+		GLoc = Me3 + Away * 1784.0 + FVector(0, 0, 1606.0); // 24 m out at 42 degrees down, the default follow
+		GTarget = Me3 + FVector(0, 0, 100.0);
+		GFov = 40.f;
 	}
 	In.startPose = Pose(GLoc, GTarget, GFov, State->MilestoneTuning.fstopWide);
 	// The other person: Gameplay's (friend, love, newborn, the one lost), else the partner,
@@ -506,7 +517,7 @@ void UIHCinematicsSubsystem::TickScene(double RealDelta)
 		FVector GLoc, GTarget;
 		float GFov = 40.f;
 		ihcine::CameraPose Now;
-		const bool bNow = GetGameplayPose(GLoc, GTarget, GFov);
+		const bool bNow = !bMilestoneNearPose && GetGameplayPose(GLoc, GTarget, GFov);
 		if (bNow) Now = Pose(GLoc, GTarget, GFov, State->MilestoneTuning.fstopWide);
 		const ihcine::MilestoneFrame F = ihcine::sampleMilestone(P, SceneTime, bNow ? &Now : nullptr);
 		if (F.cameraActive)

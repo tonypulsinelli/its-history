@@ -152,6 +152,7 @@ private:
 	int32 RecognizedLife = -1;  // the life Recognized belongs to
 	TSet<FName> Recognized;     // recognition scenes already played this life (each once)
 	double RecognizeTimer = 0.0;
+	bool bMilestoneNearPose = false; // the milestone started from a made-up follow pose
 	bool bPreview = false;
 	double PreRoll = 0.0;   // seconds of lift played while the sim resolved
 	double PlanTime = 0.0;

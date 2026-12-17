@@ -591,10 +591,21 @@ void UIHCinematicsSubsystem::ApplyCamera(const FVector& Location, const FVector&
 		FHitResult Hit;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(IHCineGround), false);
 		Params.AddIgnoredActor(Camera);
-		if (!World->LineTraceSingleByChannel(Hit, Loc, Loc - FVector(0, 0, 50000.0), ECC_WorldStatic, Params)
-			&& World->LineTraceSingleByChannel(Hit, Loc + FVector(0, 0, 50000.0), Loc, ECC_WorldStatic, Params))
+		if (!World->LineTraceSingleByChannel(Hit, Loc, Loc - FVector(0, 0, 50000.0), ECC_WorldStatic, Params))
 		{
-			Loc.Z = Hit.ImpactPoint.Z + 60.0;
+			// Every static surface above the lens; the ground is the lowest one (roofs and
+			// trees are higher). Characters don't count.
+			TArray<FHitResult> Hits;
+			World->LineTraceMultiByObjectType(Hits, Loc + FVector(0, 0, 50000.0), Loc, FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+			double Ground = -1e30;
+			bool bFound = false;
+			for (const FHitResult& H : Hits)
+			{
+				if (Cast<APawn>(H.GetActor()) || H.ImpactNormal.Z < 0.5) continue;
+				if (!bFound || H.ImpactPoint.Z < Ground) Ground = H.ImpactPoint.Z;
+				bFound = true;
+			}
+			if (bFound) Loc.Z = FMath::Max(Loc.Z, Ground + 60.0);
 		}
 	}
 	const FVector Dir = (Target - Loc).GetSafeNormal();
