@@ -47,6 +47,23 @@ The test prints `Build plan hash`; GCC, Clang and MSVC must print the same.
   put it into that edit's `paid`; a filed permit is never un-filed. 64 edits at most (oldest dropped); an edit on a new
   day drops the old day's entries; `clear()` when leaving build mode or when anything else changes the plan.
 
+## Buy catalog (BLD-12)
+
+`Data/Build/catalog.csv` is the one buy catalog: 85 pieces. Prices live in its `cost` column.
+- Building pieces use the GPL-07 prices (×15).
+- Furniture follows Gameplay's tiers in weeks of take-home wage (about 20 a week):
+  - everyday 10-30 (poster, plant, lamp, bin)
+  - household 40-80 (chairs, desk, wardrobe, toilet)
+  - big-ticket 100-200 (sofa, fridge, TV, bathtub)
+  - heirloom 500-1000 (piano, grandfather clock, jukebox)
+
+BLD-12 added these pieces:
+- 28 indoor pieces matching Interiors' prop groups (props.csv `catalog` links a prop to its buy piece). Their `kit_module` is `TBD:SM_<Name>` until World adds the modules; until then build mode draws them as blocks.
+- 8 yard pieces that use World's street kit meshes already (picnic table, basketball hoop, bike rack, planter, hose reel, trash and recycling bins, kid's bike).
+- Two tree kinds (birch, pine).
+
+Town builders only pick outdoor furniture and trees, so a TBD piece never appears in the town on its own.
+
 ## Empty lots (BLD-06)
 
 A player can buy an empty lot and build a whole new house on it (Apoth/TP, 16 Dec 2026). In `Edit.h`:

@@ -1295,13 +1295,14 @@ static void undoInBuildMode() {
   CHECK(!canUndo(log, b.today));
   // Place, then undo: the plan text comes back exactly, and the price is refunded.
   const std::string before = save(p);
+  const double sofaPrice = double(g_cat.pieces[size_t(g_cat.find("sofa"))].cost);
   uint32_t sofa = 0;
   const Verdict v = applyRecorded(log, p, g_cat, g_rules, b, Action::place("sofa", 12, 12), &sofa);
-  CHECK(v.ok() && sofa && v.cost == 270);
+  CHECK(v.ok() && sofa && v.cost == sofaPrice);
   CHECK(canUndo(log, b.today) && undoLabel(log, b.today) == "sofa");
   double refund = 0;
   CHECK(undo(log, p, b.today, &refund));
-  CHECK(save(p) == before && refund == 270 && p.indexOf(sofa) < 0);
+  CHECK(save(p) == before && refund == sofaPrice && p.indexOf(sofa) < 0);
   CHECK(!canUndo(log, b.today) && !undo(log, p, b.today, &refund) && refund == 0);
   // The next piece gets the same uid it would have had: undo puts nextUid back too.
   uint32_t again = 0;
