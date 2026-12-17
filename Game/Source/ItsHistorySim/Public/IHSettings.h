@@ -41,12 +41,6 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Run")
 	TArray<float> SpeedMultipliers;
 
-	/** Autopilot when play starts. Off (Tony, 17 Dec): the player drives their own character; P or the
-	 *  day screen turns it on. Editor sessions, unattended/automation runs, proof runs (-ihshots,
-	 *  -ihsmoke, -ih*proof, -ihautobirth) and -ihautopilot keep Gameplay's default (on). */
-	UPROPERTY(config, EditAnywhere, Category = "Run")
-	bool bAutopilotAtStart = false;
-
 	// Infancy plays at this speed automatically (a baby can't act). Paused still pauses.
 	UPROPERTY(config, EditAnywhere, Category = "Run")
 	EIHSpeed InfancySpeed = EIHSpeed::Faster;

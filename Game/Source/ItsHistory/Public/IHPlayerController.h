@@ -52,9 +52,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay")
 	void SetAutopilot(bool bOn);
 
-	// Turns Autopilot off at the start of a player's game (UIHSettings::bAutopilotAtStart).
-	void ApplyStartAutopilot();
-
 	AIHCameraPawn* GetCameraPawn() const;
 
 	// Hovered thing under the cursor, for labels.
