@@ -44,6 +44,29 @@ struct ITSHISTORYNPC_API FIHNpcSpeech
 	int32 Turn = INDEX_NONE;
 };
 
+// One trip of today's plan and how it's made (Libs/NPC Journeys.h). For the
+// Vehicles studio: a Drive journey is a car trip with this person at the wheel.
+USTRUCT(BlueprintType)
+struct ITSHISTORYNPC_API FIHNpcJourney
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 PersonId = INDEX_NONE;
+	// Place ids (building ids; landmarks 100000+; INDEX_NONE = the street near home).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 From = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 To = INDEX_NONE;
+	// Place names: the sim's Building::name, which is the lots.json address.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FString FromName;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FString ToName;
+	// Clock hours (0..24) the walk would start and end.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float DepartHour = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float ArriveHour = 0.f;
+	// Walk, Bike or Drive.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FName Mode;
+	// What they do on arrival (Work, School, AtHome, Socialise...).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FName Purpose;
+};
+
 // A townsperson started saying something (for speech bubbles and voices).
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnNpcSpeech, int32, PersonId, const FIHNpcSpeech&, Speech);
 
@@ -85,6 +108,10 @@ public:
 	// What this person is saying now; false when they're quiet.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	bool GetSpeech(int32 PersonId, FIHNpcSpeech& Out);
+
+	// Today's journeys (players and babies left out), by departure. Empty without a plan.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
+	void GetJourneys(TArray<FIHNpcJourney>& Out);
 
 	// Fires when someone starts a line. UI binds speech bubbles here; Audio may voice it.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")
