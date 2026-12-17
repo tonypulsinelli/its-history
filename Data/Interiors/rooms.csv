@@ -21,7 +21,19 @@
 #              are SM_Corner_Round (150 x 150): kept clear in keepout.csv.
 #   school     School lot 1800 x 1300, [3,5] = 1500 x 900, portico 240: body x -750..750,
 #              y -330..570; interior x -730..730, y -310..550. The portico's door is at x -150.
-# Until World art builds BP_ITH_Storefront, _Diner and _School, these placements are our reading
+#   workshop   (INT-09) Workplace lot 1300 x 1100, [3,4] = 1200 x 900, no front extra: body x -600..600,
+#              y -450..450; interior x -580..580, y -430..430. One storey. Facade (west to east): solid,
+#              roller door, roller door, window. Lumber Mill and Auto Shop both use it (kit.json
+#              sim_kind_to_recipe); the work floor's slots differ by job_ tag (job_auto_shop or not).
+#   town_hall  (INT-09) TownHall lot 1700 x 1400, [3,4] = 1200 x 900, portico 240: body x -600..600,
+#              y -330..570; interior x -580..580, y -310..550 (kit _fit). The portico (2 cells) is
+#              centred: the door is at x 0. Two storeys; a U stair at the back of the entrance hall.
+#              Upstairs the hall is wider (x -215..215) so the front windows at x -150 and 150 light it.
+#   farmhouse  (INT-09) Hollow Creek Farms, the farm co-op's farmhouse and office. kit.json has no
+#              recipe for it yet (its fallback is the storefront body): this is our proposal to World
+#              art, a farmhouse [2,4] = 1200 x 600 with a porch 200 and house storeys (300), in the
+#              Workplace lot 1300 x 1100: body x -600..600, y -200..400; interior x -580..580, y -180..380.
+# Until World art builds BP_ITH_Storefront, _Diner, _School, _Workshop, _TownHall and a farmhouse, these placements are our reading
 # of kit.json; if World art seats a body differently, shift that recipe's rows by the same offset.
 house,id,floor,x0,y0,x1,y1,kind,label
 house_a,living,0,5,-180,280,290,living,Front room
@@ -52,3 +64,27 @@ school,corridor_up,1,-300,-310,0,550,corridor,Upstairs corridor
 school,class_2,1,-730,-310,-310,550,classroom,Seniors' classroom
 school,staff_room,1,10,-310,730,-10,staff_room,Staff room
 school,class_3,1,10,0,730,550,classroom,Juniors' classroom
+workshop,work_floor,0,-580,-430,295,430,workshop,Workshop floor
+workshop,office,0,305,-430,580,-90,works_office,Office
+workshop,stores,0,305,-80,580,180,parts_store,Stores
+workshop,washroom,0,305,190,580,430,washroom,Washroom
+town_hall,lobby,0,-190,-310,190,550,lobby,Entrance hall
+town_hall,clerks,0,-580,-310,-200,150,council_office,Clerk's office
+town_hall,records,0,-580,160,-200,550,records_room,Records room
+town_hall,chamber,0,200,-310,580,550,council_chamber,Council chamber
+town_hall,landing,1,-215,-310,215,550,upper_hall,Upstairs hall
+town_hall,rates,1,-580,-310,-225,150,council_office,Rates office
+town_hall,archive,1,-580,160,-225,550,archive_store,Archive store
+town_hall,mayor,1,225,-310,580,150,mayor_office,Mayor's office
+town_hall,committee,1,225,160,580,550,committee_room,Committee room
+farmhouse,kitchen,0,-580,-180,-70,130,kitchen,Farm kitchen
+farmhouse,hall,0,-60,-180,150,380,back_hall,Front hall and stairs
+farmhouse,office,0,160,-180,580,130,farm_office,Co-op office
+farmhouse,mud_room,0,-580,140,-70,380,mud_room,Boot room
+farmhouse,feed_store,0,160,140,580,380,feed_store,Feed store
+farmhouse,bunk_room,1,-580,-180,-70,130,bedroom,Hands' bunk room
+farmhouse,landing,1,-60,-180,150,380,landing,Landing
+farmhouse,bed_main,1,160,-180,580,130,bedroom,Manager's bedroom
+farmhouse,bath,1,-580,140,-300,380,bath,Bathroom
+farmhouse,box_room,1,-290,140,-70,380,box_room,Box room
+farmhouse,bed_back,1,160,140,580,380,bedroom,Back bedroom

@@ -165,11 +165,12 @@ World art's `kit.json` `assembly.sim_kind_to_recipe` maps the same keys to body 
 **Kind to recipe: `Data/Interiors/recipes.csv`** (`building_kind,workplace,recipe,job_tag,opens,closes,work_floors,note`).
 The row naming the workplace wins, else the kind's `*` row; recipe `-` = no interior. Today: House
 `house_a`; School `school`; Corner Store, Clinic, Newspaper `storefront`; Diner `diner`; any other
-workplace `storefront` (the kit's fallback); Lumber Mill, Auto Shop (kit `workshop`), Hollow Creek Farms,
-Town Hall and Cemetery none yet. C++: `Data::recipes`, `Workplaces.h` (`recipeRow`, `recipeFor`,
+workplace `storefront` (the kit's fallback); Lumber Mill and Auto Shop `workshop`, Hollow Creek Farms
+`farmhouse`, TownHall `town_hall` (INT-09, see "More recipes" below); Cemetery none. C++: `Data::recipes`, `Workplaces.h` (`recipeRow`, `recipeFor`,
 `workplaceTags`, `openAt`, `workFloor`); the loader refuses unknown kinds, bad hours or floor lists,
 duplicate rows and recipes with no rooms. A test checks every sim workplace name has a row and that
-rows agree with `kit.json` where we have the recipe.
+rows agree with `kit.json` where we have the recipe (and where `kit.json` has the recipe at all: it has
+no `farmhouse` yet).
 
 **Who is inside** (`IHInteriorsSimBridge.cpp`, the table in "Workplaces" above): staff = living people
 whose `Person::workplace` is the building; pupils = every living child of school age (the sim has no
@@ -198,6 +199,42 @@ and world, sill, width, height, azimuth, world azimuth and facing, size, curtain
 **Gaps (asks of Sim).** No per-building "closed on" day or staff snapshot (staff hired elsewhere since
 a closure drop out of `lastTags`; a closed school has none); no owner of a business (the storefront's
 flat dresses from the staff's tags); no teachers; Town's `Shop` lots have no sim building.
+
+## More recipes (INT-09)
+
+Three more recipes from the same files (rows with house `workshop`, `town_hall`, `farmhouse` in
+`rooms.csv`, `storeys.csv`, `keepout.csv`, `slots.csv`, `windows.csv`), each with a kept, worn and
+derelict proof and a plan: [workshop_looks.svg](workshop_looks.svg),
+[town_hall_looks.svg](town_hall_looks.svg), [farmhouse_looks.svg](farmhouse_looks.svg).
+
+- **Workshop** (kit `workshop`, one 300 cm storey): the work floor, a works office, a parts store and a
+  washroom. Two floors in one, chosen by the `job_` tag: the **Lumber Mill** (`job_lumber_mill`, the
+  default: saw bench, wood lathe, joiner's benches, sawhorses, a stack of logs, planks stacked on
+  bearers, racks of planks) or the **Auto Shop** (`job_auto_shop`: a two-post car lift, engine hoist,
+  steel benches, spanner wall, stacks of worn tyres, oil drums, roller tool chest, racks of boxed
+  parts). Both have the pot-bellied stove (with a keep-out round it), coat pegs and a safe. Open 7 to
+  17 (mill) and 8 to 18 (shop).
+- **Town hall** (TownHall kind, kit `town_hall`, two storeys): downstairs the lobby (benches, notice
+  rack, a model of the town under glass, the founder's portrait, a public counter with a brass rail),
+  the clerks' office, the records room and the council chamber (horseshoe table, chairs, the mayor's
+  chair, ballot box); upstairs the rates office, the archive, the mayor's office and a committee
+  room. Open 9 to 17 on both floors. Births, marriages and deaths go into a register on the
+  archive shelves; deeds, wills, newspapers and almanacs go there too when the building has an
+  `archive` surface (`records.csv`; homes have none, so House A is unchanged).
+- **Farmhouse** (Hollow Creek Farms): a farm kitchen with a range and a long table and benches, a
+  back hall, the farm office, a mud room (boot rack) and a feed store (feed sacks, grain bin, sack
+  scale, milk churns) downstairs; bedrooms, a bath, a box room upstairs, dressed by the house rules.
+  The farm works the ground floor from 5 to 19; upstairs is a home. **This is our proposal to World
+  art**: `kit.json` has no farmhouse recipe. We'd ask for a `"Hollow Creek Farms": "farmhouse"` body,
+  about 1200 x 600 inside the walls with a 200 cm porch, storeys 300 (our windows are marked "proposed").
+
+Clutter: sawdust heaps and drifts, offcuts, rags and hand tools on the mill's benches; oil stains,
+oil cans and car parts in the shop; notices pinned and fallen, ledgers, files, a water jug, the
+gavel and rubber stamps in the town hall; mud, straw, boots and eggs at the farm. Worn and
+derelict add old sawdust and oil stains, fallen notices and dust in the archive. Echo: a snapshot
+on a bench in the workshop; your name in the town hall's register; your initials carved in the
+top of the farm kitchen's dresser. New rules only name new room kinds or job tags, so House A, the storefront,
+diner and school proofs keep their hashes.
 
 ## How it reaches the game
 
@@ -232,6 +269,8 @@ flat dresses from the staff's tags); no teachers; Town's `Shop` lots have no sim
   - Slice registers the module: `SourceArt/Interiors/Slice/` (patch and README).
 - INT-04: interiors for the other recipes (storefront, diner, school); see "Workplaces" above.
 - INT-06: the runtime module dresses workplaces and the school too; see "Workplaces in Unreal" below.
+- INT-09: the workshop (Lumber Mill, Auto Shop), town hall and farmhouse (Hollow Creek Farms), 62 more
+  props (317 in all); see "More recipes" below. `ith_int_props` should now import 317 meshes.
 - Asked of World art (WLD-08): interior kit pieces (interior wall, doorway, floor, House A's L stair).
 
 ## Known limits
@@ -239,8 +278,13 @@ flat dresses from the staff's tags); no teachers; Town's `Shop` lots have no sim
 - The storefront, diner and school bodies are our reading of `kit.json` (body plus deepest front
   extra centred in the lot, as House A); World art hasn't built their Blueprints yet. If they seat
   a body differently, shift that recipe's rows. The blockout level and its 13 views are House A only.
-- The storefront's optional third storey stays shut; the workshop (Lumber Mill, Auto Shop), town
-  hall and cemetery have no interiors yet.
+- The storefront's optional third storey stays shut; the cemetery has no interior.
+- The farmhouse is our proposal: `kit.json` has no farmhouse body, so until World art adds one the
+  farm's building is the storefront body (floor 1 at z 460, not our 360). The workshop's and town
+  hall's side windows are estimates.
+- The sim staffs no TownHall, so in the game the town hall always dresses as shut (dark, Wear
+  carrying things off) and its Echo never fires; the proof dresses it as if it had a mayor and clerks.
+- A busy town hall holds more records than its shelves have room for; the overflow isn't shown.
 
 - House A has no interior walls, upper floor or stairs yet; the blockout draws its own until WLD-08.
 - Occupied homes don't yet inherit furniture from the previous household (a new family moving into

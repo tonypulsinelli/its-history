@@ -268,3 +268,65 @@ globe_desk,globe,30,30,45,-,0,0,-,30,0,0,-,plan: own (an old made-up map),Globe
 marking_pile,marking,25,32,15,-,0,0,-,0,0,0,-,plan: own,Pile of books to mark
 ball_rubber,ball,22,22,22,-,0,0,-,0,0,0,-,plan: own,Rubber ball
 echo_initials,echo_carving,15,6,1,-,0,1,-,0,0,0,-,plan: own decal,Initials someone you were carved in the lid
+workbench_wood,workbench,200,75,90,bench,90,0,-,0,0,40,-,own: propgen (INT-09),Joiner's bench with a vice and a tool well
+workbench_steel,workbench,200,75,90,bench,90,0,-,0,0,40,job_auto_shop,own: propgen (INT-09),Steel bench with a big vice
+tool_wall_saws,tool_wall,200,8,120,-,0,0,-,0,0,0,!vacant,own: propgen (INT-09),Tool board of saws and chisels and planes
+tool_wall_spanners,tool_wall,200,8,120,-,0,0,-,0,0,0,job_auto_shop+!vacant,own: propgen (INT-09),Tool board of spanners and wrenches
+tool_wall_bare,tool_wall,200,8,120,-,0,0,-,0,0,0,vacant,own: propgen (INT-09),Tool board with painted outlines where the tools hung
+rack_lumber,stock_rack,180,50,200,rack,190,0,-,0,72,0,job_lumber_mill,own: propgen (INT-09),Steel rack of planks and dowels and offcuts
+rack_auto,stock_rack,180,50,200,rack,190,0,-,0,72,0,job_auto_shop,own: propgen (INT-09),Steel rack of boxed parts and belts and filters
+saw_table,saw_table,120,240,115,saw,90,0,-,0,0,45,-,own: propgen (INT-09),Saw bench with a big circular blade
+log_pile,log_pile,300,120,85,-,0,0,-,0,0,0,-,own: propgen (INT-09),Stack of logs waiting for the saw
+sawhorse,sawhorse,100,45,75,-,0,0,-,55,50,0,-,own: propgen (INT-09),Sawhorse
+wood_lathe,lathe,180,60,120,-,0,0,-,60,0,40,-,own: propgen (INT-09),Wood lathe on a cast-iron stand
+plank_stack,plank_stack,260,100,60,planks,60,0,-,50,0,0,-,own: propgen (INT-09),Planks stacked on bearers to season
+car_lift,car_lift,300,140,280,-,0,0,-,0,0,0,-,own: propgen (INT-09),Two-post car lift with its arms swung out
+tyre_stack,tyre_stack,70,70,110,-,0,0,-,60,45,0,-,own: propgen (INT-09),Stack of worn tyres
+oil_drums,oil_drums,130,65,90,drum,90,0,-,55,0,0,-,own: propgen (INT-09),Two oil drums (plain; no labels)
+engine_hoist,engine_hoist,90,160,200,-,0,0,-,50,0,0,-,own: propgen (INT-09),Engine hoist with a hook and chain
+tool_chest_roller,tool_chest,70,50,100,bench,100,0,-,45,60,0,-,own: propgen (INT-09),Roller tool chest
+shop_stove,shop_stove,60,60,110,-,0,0,-,0,0,0,-,own: propgen (INT-09),Pot-bellied stove (the offcuts go in it)
+safe_iron,safe,70,65,120,shelf,120,0,-,0,0,0,-,own: propgen (INT-09),Iron safe on castors
+council_table,council_table,360,120,76,table,76,0,-,0,0,35,-,own: propgen (INT-09),Long council table
+council_chair,council_chair,50,52,100,-,0,0,-,55,55,0,-,own: propgen (INT-09),Council chair with a leather seat
+mayor_chair,mayor_chair,65,65,125,-,0,0,-,0,60,30,-,own: propgen (INT-09),High-backed mayor's chair
+mayor_desk,mayor_desk,180,90,78,desk,78,0,-,0,0,35,-,own: propgen (INT-09),Mayor's partners' desk with a leather top
+ballot_box,ballot_box,50,40,95,-,0,0,-,40,50,0,-,own: propgen (INT-09),Wooden ballot box with a brass slot on a stand
+notice_rack,notice_rack,90,40,170,-,0,0,-,0,55,0,-,own: propgen (INT-09),Rack of leaflets and forms (made-up notices)
+clerk_counter,clerk_counter,240,70,110,clerk_counter,104,0,-,0,0,30,-,own: propgen (INT-09),Panelled public counter with a brass rail
+plan_chest,plan_chest,130,90,90,table,90,0,-,0,0,35,-,own: propgen (INT-09),Plan chest of town maps
+archive_shelf,archive_shelf,200,50,220,archive,150,0,-,0,70,0,-,own: propgen (INT-09),Shelves of bound registers and record boxes
+lobby_bench,lobby_bench,180,55,90,-,0,0,-,0,0,0,-,own: propgen (INT-09),Oak settle
+town_model,town_model,160,100,110,-,0,0,-,0,0,40,-,own: propgen (INT-09),Model of the town under a glass case (no real places)
+portrait_founder,portrait_founder,70,5,90,-,0,0,-,45,0,0,-,own: propgen (INT-09),Portrait of the town's founder (a made-up face)
+farm_range,farm_range,130,70,150,range,85,0,-,0,0,0,-,own: propgen (INT-09),Cast-iron farm range with a warming shelf
+farm_table,farm_table,220,95,76,table,76,0,-,0,0,35,-,own: propgen (INT-09),Long scrubbed-pine kitchen table
+farm_bench,farm_bench,200,35,46,-,0,0,-,50,55,0,-,own: propgen (INT-09),Pine bench
+farm_dresser,farm_dresser,150,45,200,shelf,90,0,-,0,70,0,-,own: propgen (INT-09),Kitchen dresser with plates on the rack
+boot_rack,boot_rack,120,35,60,-,0,0,-,45,0,0,-,own: propgen (INT-09),Boot rack of rubber boots
+feed_sacks,feed_sacks,120,100,80,-,0,0,-,40,0,0,-,own: propgen (INT-09),Feed sacks on a pallet (no labels)
+grain_bin,grain_bin,120,60,90,table,90,0,-,0,0,0,-,own: propgen (INT-09),Wooden corn bin with a lid
+sack_scale,sack_scale,60,80,120,-,0,0,-,45,50,0,-,own: propgen (INT-09),Platform scale for weighing sacks
+milk_churns,milk_churns,80,45,75,-,0,0,-,50,40,0,-,own: propgen (INT-09),Two milk churns
+sawdust_heap,sawdust,60,50,8,-,0,1,-,0,0,0,-,own: propgen (INT-09),Sawdust swept into a heap
+sawdust_drift,sawdust,90,70,2,-,0,1,-,0,0,0,-,own: propgen (INT-09),Sawdust trodden across the floor
+offcuts_pile,offcuts,40,30,12,-,0,0,-,0,0,0,-,own: propgen (INT-09),Offcuts and shavings
+oil_stain,oil_stain,90,70,1,-,0,1,-,0,0,0,-,own: propgen (INT-09),Oil stain on the concrete
+oil_stain_small,oil_stain,50,40,1,-,0,1,-,0,0,0,-,own: propgen (INT-09),Drips of oil
+rags_oily,rags,30,25,6,-,0,0,-,0,0,0,-,own: propgen (INT-09),Oily rags
+hand_tools,hand_tools,40,25,8,-,0,0,-,0,0,0,-,own: propgen (INT-09),Hand tools laid out (spanners and a hammer)
+oil_can,oil_cans,20,12,25,-,0,0,-,0,0,0,-,own: propgen (INT-09),Oil can and a funnel (no labels)
+car_parts,car_parts,40,30,15,-,0,0,-,0,0,0,-,own: propgen (INT-09),Old parts: a hubcap and a fan belt (no makes)
+notices_pinned,notices,60,1,45,-,0,0,-,0,0,0,-,own: propgen (INT-09),Notices pinned to the wall (made-up; no words)
+notices_fallen,notices_floor,45,35,1,-,0,1,-,0,0,0,-,own: propgen (INT-09),Faded notices fallen to the floor
+ledger_bound,ledgers,30,40,8,-,0,0,-,0,0,0,-,own: propgen (INT-09),Bound ledgers
+dust_drift,dust,80,60,1,-,0,1,-,0,0,0,-,own: propgen (INT-09),Dust drifted against the skirting
+water_jug,water_jug,30,15,25,-,0,0,-,0,0,0,-,own: propgen (INT-09),Water jug and glasses
+gavel_block,gavel,20,10,8,-,0,0,-,0,0,0,-,own: propgen (INT-09),Gavel on its block
+rubber_stamps,stamps,15,10,10,-,0,0,-,0,0,0,-,own: propgen (INT-09),Rubber stamps and an ink pad
+echo_register,echo_register,30,40,6,-,0,0,-,0,0,0,-,own: propgen (INT-09),A register open at the name of someone you were
+egg_basket,eggs,25,25,18,-,0,0,-,0,0,0,-,own: propgen (INT-09),Basket of eggs
+mud_tracks,mud,70,40,1,-,0,1,-,0,0,0,-,own: propgen (INT-09),Mud tracked in from the yard
+straw_scatter,straw,70,60,3,-,0,1,-,0,0,0,-,own: propgen (INT-09),Spilled straw and feed
+record_register,record_register,24,32,5,-,0,0,-,0,0,0,-,own: propgen (INT-09),A register of births or marriages or deaths (readable record)
+record_almanac,record_almanac,20,28,6,-,0,0,-,0,0,0,-,own: propgen (INT-09),The town Almanac (readable record)

@@ -12,3 +12,8 @@ storefront,1,460,280,40 + 400 + slab 20; storey 300 - slab 20
 diner,0,40,300,one storey 300 (SM_Wall_Band_1x1)
 school,0,40,300,plinth 40; storey 300
 school,1,360,280,40 + 300 + slab 20; storey 300 - slab 20
+workshop,0,40,300,one storey 300 (barn-like shed; the gable roof is open above)
+town_hall,0,40,300,plinth 40; storey 300
+town_hall,1,360,280,40 + 300 + slab 20; storey 300 - slab 20
+farmhouse,0,40,300,plinth 40; storey 300 (proposed: kit.json has no farmhouse recipe yet)
+farmhouse,1,360,280,40 + 300 + slab 20; storey 300 - slab 20
