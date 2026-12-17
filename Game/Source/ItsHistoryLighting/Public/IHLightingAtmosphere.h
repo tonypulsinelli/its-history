@@ -70,6 +70,29 @@ public:
 	FIHRoomLight EvaluateRoomLight(FName RoomKind, bool bOccupied, bool bAsleep, float WindowAzimuthDeg,
 		float WindowSize, float Upkeep, int32 HouseId) const;
 
+	/**
+	 * LGT-06: one street lamp now. LampId is stable per lamp (street dressing index);
+	 * Upkeep 0..1 of its street (run-down streets have dead and cycling lamps).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
+	FIHStreetLamp EvaluateStreetLamp(int32 LampId, float Upkeep) const;
+
+	/** LGT-06: many lamps at once (one outdoor evaluation). Out matches LampIds. */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
+	void EvaluateStreetLamps(const TArray<int32>& LampIds, float Upkeep, TArray<FIHStreetLamp>& Out) const;
+
+	/**
+	 * LGT-06: a house from the street at night: lit window share, colour, porch light.
+	 * bOccupied / bAsleep from the sim (who's home); FrontAzimuthDeg = where the front
+	 * windows face out, clockwise from north; Upkeep 0..1. Agrees with EvaluateRoomLight.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
+	FIHHouseWindows EvaluateHouseWindows(int32 HouseId, bool bOccupied, bool bAsleep, float FrontAzimuthDeg, float Upkeep) const;
+
+	/** LGT-06: is window WindowIndex of this house lit tonight (stable per night; more as LitShare rises)? */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Lighting")
+	bool IsHouseWindowLit(const FIHHouseWindows& Windows, int32 HouseId, int32 WindowIndex) const;
+
 	/** LGT-13: Town's water collection (TWN-13); GetWaterState() is pushed into it on every water update. */
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|Lighting")
 	FString WaterMPCPath = TEXT("/Game/ItsHistory/Town/Materials/MPC_ITH_Water.MPC_ITH_Water");

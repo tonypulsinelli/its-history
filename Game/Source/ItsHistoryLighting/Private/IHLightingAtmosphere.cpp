@@ -22,6 +22,7 @@
 IH_LGT_BEGIN
 #include "ItsHistoryLighting/Water.h"
 #include "ItsHistoryLighting/Interior.h"
+#include "ItsHistoryLighting/NightLights.h"
 IH_LGT_END
 
 namespace
@@ -40,6 +41,11 @@ namespace
 	ihl::InteriorConfig& InteriorConfig()
 	{
 		static ihl::InteriorConfig Config = ihl::defaultInteriorConfig();
+		return Config;
+	}
+	ihl::NightLightConfig& NightConfig()
+	{
+		static ihl::NightLightConfig Config = ihl::defaultNightLightConfig();
 		return Config;
 	}
 
@@ -96,6 +102,8 @@ void AIHLightingAtmosphere::ReloadConfig()
 		[](const std::string& T, ihl::WaterConfig& C, std::string& E) { return ihl::loadWaterConfig(T, C, E); });
 	LoadLightingFile(TEXT("interior.json"), InteriorConfig(), ihl::defaultInteriorConfig(),
 		[](const std::string& T, ihl::InteriorConfig& C, std::string& E) { return ihl::loadInteriorConfig(T, C, E); });
+	LoadLightingFile(TEXT("nightlights.json"), NightConfig(), ihl::defaultNightLightConfig(),
+		[](const std::string& T, ihl::NightLightConfig& C, std::string& E) { return ihl::loadNightLightConfig(T, C, E); });
 	LightConfig() = ihl::defaultConfig();
 	// Staged copy first (packaged builds), then the repo's Data/ next to Game/.
 	const FString Candidates[] = {
@@ -447,4 +455,94 @@ void AIHLightingAtmosphere::PushWaterToMPC()
 	}
 	const FName TintName(TEXT("Tint"));
 	if (WaterMPCNames.Contains(TintName)) UKismetMaterialLibrary::SetVectorParameterValue(this, WaterMPC, TintName, Water.Tint);
+}
+
+// --- LGT-06 night lights ------------------------------------------------------
+
+namespace
+{
+	FIHStreetLamp ToStreetLamp(const ihl::StreetLamp& L)
+	{
+		FIHStreetLamp Out;
+		Out.Level = float(L.level);
+		Out.Color = ToLinear(L.color);
+		Out.Candela = float(L.candela);
+		Out.Globe = float(L.globe);
+		Out.bDead = L.dead;
+		Out.bCycling = L.cycling;
+		Out.CyclePeriodSec = float(L.cyclePeriodSec);
+		return Out;
+	}
+}
+
+FIHStreetLamp AIHLightingAtmosphere::EvaluateStreetLamp(int32 LampId, float Upkeep) const
+{
+	TArray<FIHStreetLamp> Out;
+	EvaluateStreetLamps({ LampId }, Upkeep, Out);
+	return Out[0];
+}
+
+void AIHLightingAtmosphere::EvaluateStreetLamps(const TArray<int32>& LampIds, float Upkeep, TArray<FIHStreetLamp>& Out) const
+{
+	ihl::Input In;
+	In.worldSeed = LastSeed;
+	In.playedDay = LastPlayedDay;
+	In.clockHour = GetHour();
+	In.forceSeason = OverrideSeason;
+	In.forceWeather = OverrideWeather;
+	In.simStorm = bSimStorm;
+	In.simFlood = bSimFlood;
+	const ihl::LightState Outdoor = ihl::evaluate(IHLightingConfig(), In);
+	Out.Reset(LampIds.Num());
+	for (const int32 Id : LampIds)
+	{
+		ihl::StreetLampInput L;
+		L.lampId = Id;
+		L.upkeep = FMath::Clamp(Upkeep, 0.f, 1.f);
+		L.worldSeed = LastSeed;
+		L.playedDay = LastPlayedDay;
+		Out.Add(ToStreetLamp(ihl::evaluateStreetLamp(NightConfig(), IHLightingConfig(), Outdoor, L)));
+	}
+}
+
+FIHHouseWindows AIHLightingAtmosphere::EvaluateHouseWindows(int32 HouseId, bool bOccupied, bool bAsleep, float FrontAzimuthDeg, float Upkeep) const
+{
+	ihl::Input In;
+	In.worldSeed = LastSeed;
+	In.playedDay = LastPlayedDay;
+	In.clockHour = GetHour();
+	In.forceSeason = OverrideSeason;
+	In.forceWeather = OverrideWeather;
+	In.simStorm = bSimStorm;
+	In.simFlood = bSimFlood;
+	const ihl::LightState Outdoor = ihl::evaluate(IHLightingConfig(), In);
+
+	ihl::HouseWindowsInput H;
+	H.houseId = HouseId;
+	H.occupied = bOccupied;
+	H.asleep = bAsleep;
+	H.frontAzimuthDeg = FrontAzimuthDeg;
+	H.upkeep = FMath::Clamp(Upkeep, 0.f, 1.f);
+	H.worldSeed = LastSeed;
+	H.playedDay = LastPlayedDay;
+	const ihl::HouseWindows W = ihl::evaluateHouseWindows(NightConfig(), InteriorConfig(), Outdoor, H);
+
+	FIHHouseWindows Out;
+	Out.LitShare = float(W.litShare);
+	Out.Emissive = float(W.emissive);
+	Out.Color = ToLinear(W.color);
+	Out.Flicker = float(W.flicker);
+	Out.Tv = float(W.tv);
+	Out.Porch = float(W.porch);
+	Out.PorchColor = ToLinear(W.porchColor);
+	Out.PorchCandela = float(W.porchCandela);
+	return Out;
+}
+
+bool AIHLightingAtmosphere::IsHouseWindowLit(const FIHHouseWindows& Windows, int32 HouseId, int32 WindowIndex) const
+{
+	ihl::HouseWindows W;
+	W.litShare = Windows.LitShare;
+	W.emissive = Windows.Emissive;
+	return ihl::windowLit(W, LastSeed, HouseId, LastPlayedDay, WindowIndex);
 }
