@@ -183,7 +183,7 @@
     "maintainTarget": 85,
     "ruinBelow": 20,
     "emptyLotBelow": 5,
-    "townHallFireChancePerYear": 0.004,
+    "townHallFireChancePerYear": 0.002,
     "townHallRebuildYears": 6
   },
   "knowledge": {

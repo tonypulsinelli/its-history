@@ -309,7 +309,7 @@ struct BuildingConfig {
   // Almanac is kept safe). The treasury rebuilds it once the site has stood empty
   // for townHallRebuildYears and economy.rebuildTownHallCost is in hand (also
   // when it fell to an empty lot from neglect).
-  double townHallFireChancePerYear = 0.004;
+  double townHallFireChancePerYear = 0.002;
   int townHallRebuildYears = 6;
 };
 

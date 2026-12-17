@@ -365,9 +365,15 @@ static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage
                              simLine(stageLineId(after), {textBuilding("place", int32_t(b.id))}), text, {});
   if (b.occupant != kNone) w.witness(f, w.household(b.occupant).members);
   if (after == BuildingStage::EmptyLot) {
-    if (b.id == w.townHall) w.townHallLostOn = w.today;
+    const bool hall = b.id == w.townHall;
+    if (hall) {
+      w.townHallLostOn = w.today;
+      b.open = false;
+    }
+    // At Town Hall, sealed letters still waiting for their day are in the safe.
     for (auto& r : w.records)
-      if (r.location == b.id && !r.permanent) r.destroyed = true;
+      if (r.location == b.id && !r.permanent && !(hall && r.kind == RecordKind::DeadLetter && !r.delivered))
+        r.destroyed = true;
   }
 }
 
