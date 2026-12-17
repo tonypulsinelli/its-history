@@ -23,7 +23,7 @@ FILES = [
 TOKENS = {
     "name", "first", "surname", "other", "other_first", "teller", "author",
     "player", "age", "year", "born", "died", "cause", "house", "place", "job",
-    "father", "child", "children_count", "gap", "he_she", "him_her", "his_her",
+    "father", "child", "newest_child", "children_count", "gap", "he_she", "him_her", "his_her",
     "He_She", "His_Her", "relation", "deed",
 }
 

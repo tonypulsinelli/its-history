@@ -858,8 +858,9 @@ reach the town) and draws only a few words over the picture, read every frame
 from `GetFrame()`. `Libs/UI` `SkipOverlay` decides them (tests `ui_skip_*`). The HUD and in-game
 panels step aside the way they do under a full-screen menu
 (`UIhUISubsystem::SetCinematicCover`, §17; batch 7 shot 16 had the HUD over
-the sequence), and come back when the screen closes, when a birth choice brings
-the card back, or when the layout is rebuilt:
+the sequence), and come back when the sequence has ended and the screen closes
+(the scene cover, §20, keeps them hidden for as long as Cinematics plays, birth
+choice included), or when the layout is rebuilt:
 
 | On screen | When | From the frame |
 |---|---|---|
@@ -892,3 +893,62 @@ black instead of orbiting. The Settings hint now says so.
 
 To see it on the PC: `ih.ui.open timeskip` then `ih.cine.preview 34` (or
 `ih.cine.preview 0 loop`, `ih.cine.preview 40 end`).
+
+## 20. Letterbox bars and the milestone line (UI-20, Cinematics CIN-02..04)
+
+Cinematics plays three short scenes on its own camera: the death (`Dying`), the first
+look at the new family (`Reborn`) and life milestones (from Gameplay's `OnMoment`).
+The UI draws what the camera can't. `UIhPrimaryLayout` polls
+`UIhUISubsystem::GetSceneBars` every frame:
+
+| On screen | When | From |
+|---|---|---|
+| Black bars, top and bottom, each 12% of the screen's height at weight 1 (about 2.35:1 on 16:9) | while a scene plays; otherwise while the time-skip plays (the death's bars ease out over the first 1.5 s of the lift) | `GetSceneFrame().Letterbox` while `GetSceneKind() != None`, else `GetFrame().Letterbox` while `IsPlaying()` |
+| One line, centred in the lower bar, once the bars are more than half in | a Milestone scene with `bShowText` | the moment's text from Gameplay's `OnMoment` (the same `safeText`'d body as its card), matched by `MilestoneId` |
+
+The bars sit between the GameMenu and Menu layers, so a menu or the time-skip's words
+draw over them. They never take clicks. The code-built tree has them (also used
+when `WBP_PrimaryLayout` is empty); a `WBP_PrimaryLayout` with its own tree draws no
+bars, but the cover below still applies. While a scene or the time-skip sequence plays
+(`GetSceneBars` returns true), the HUD, panels and cards step aside the way they do
+under a menu (`SetSceneCover`, §17), with no gap between the death scene and the
+time-skip screen. Cards are held and come back when it ends, so a milestone's card
+follows its scene and never doubles its line. Reduce motion changes nothing here:
+Cinematics keeps the bars and the line either way.
+
+## 21. Signs in the Notebook, read in the Almanac (UI-21, Gameplay GPL-05)
+
+The Almanac at the town hall is the one way to learn what a life's Signs are.
+Gameplay's `UIHGameplaySubsystem::GetSigns()` gives, per omen of this life, whether
+the player's current self has read it there (`bRead`). When Gameplay is running, it
+drives the Notebook's Omens page and the omen toasts. `Libs/UI` `Signs`
+(`buildSignRows`, `gateOmenToast`, tests `ui_signs_*`) applies these rules:
+
+| Sign | Omens page row | Omen toast |
+|---|---|---|
+| Read (`bRead` and an Almanac line) | the Almanac's line (through `safeText`), its id and kind, "came to pass" or "not yet", "Read in the Almanac at the town hall." | as the sim wrote it |
+| Not read | "Your page is in the Almanac at Town Hall." (Narrative's `notebook_signs_empty`), "came to pass" or "not yet", where to read it. No text, kind, number or progress | dealt: the same line; came to pass: "One of your signs. What it was is written in the Almanac." |
+
+The meter ("Signs come to pass: 2 of 4") and the all-met toast are unchanged.
+`OnSignsChanged` (a Sign changed band at a season's close) re-reads the page and puts a
+dot on the Notebook's Omens tab ("Omens •") until the page is opened
+(`UIhUISubsystem::HasNewSigns`, `MarkSignsSeen`). It never says which Sign. Without
+Gameplay (headless tools) the old path stays: the Almanac record's list. During a
+time skip `GetSigns()` is empty, so the page is empty and the meter off until the
+next life. A birth's unread signs give one "dealt" toast, not one each.
+`IH_UI_USE_RAW_SIM` (a debug switch, off in every build) still shows the soul's
+omens directly and is not gated.
+
+## 22. Brief cards at Demo pace (UI-22, Gameplay GPL-04)
+
+A short preset (Demo, 0.625 h a life) plays with **brief cards**: Gameplay skips the
+stance picker and beat cards. It sets `FIHSeasonSummary::bBrief` and ends a pausing
+milestone moment by itself after `FIHPacingView::MilestoneSeconds`. The UI follows:
+
+- **Season end with `bBrief`:** no dawn card. A season lasts a few seconds, so only
+  career news (promoted, moved down, let go) becomes a HUD news toast
+  ("You · Year N"), through `UIhUISubsystem::ShowBriefNews` and `safeText`.
+- **Milestone card with `bBriefCards`:** it closes by itself MilestoneSeconds
+  (+0.25 s) after it shows, unless the player closes it sooner. A per-card serial
+  makes sure the timer closes only its own card. The UI then never calls
+  `EndMoment` for it, because Gameplay already has.

@@ -349,4 +349,8 @@ private:
 
 };
 
+// True if the soul's current incarnation lives in a home one of its past selves
+// lived in (same building, same generation). Read-only; for game-side signs.
+IH_API bool livesInPastHome(const World& w, SoulId soul);
+
 } // namespace ih
