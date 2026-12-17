@@ -183,7 +183,7 @@ WaterConfig defaultWaterConfig() {
 WaterInput waterInputFor(const Input& in, const Config* lighting) {
   WaterInput w;
   w.worldSeed = in.worldSeed;
-  w.playedDay = in.playedDay;
+  w.playedDay = weatherDayOf(in); // LGT-18: the season segment when seasonPos is set
   w.forceSeason = in.forceSeason;
   w.forceWeather = in.forceWeather;
   w.simFlood = in.simFlood;

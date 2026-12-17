@@ -183,12 +183,24 @@ struct Input {
   // blizzard; a flood is steady rain on soaked ground; both = storm + flood ground.
   bool simStorm = false;
   bool simFlood = false;
+  // LGT-18: seasons lived since the town's founding, with the fraction through the
+  // current one (UE: (FIHDate::SimDay + SimDayAlpha) / 91). When >= 0 it drives the
+  // season, the weather roll, the night blend and the ground instead of playedDay
+  // and the clock: segment = floor(seasonPos) acts as the "day" (season = segment % 4)
+  // and the fraction maps onto that day's 24 hours since dawn. The sun still follows
+  // clockHour. One played day may then hold all four seasons (Gameplay GPL-14: a
+  // played day is a year: spring at dawn, summer by day, autumn at dusk, winter at
+  // night). With 91 sim days per played day it gives exactly the old behaviour.
+  // < 0 (default) = the old one-season-per-played-day keying.
+  double seasonPos = -1.0;
 };
+// The weather "day" an Input uses: floor(seasonPos) when set, else playedDay.
+int64_t weatherDayOf(const Input& in);
 
 struct LightState {
   // Time
-  int64_t playedDay = 0;
-  double hoursSinceDawn = 0.0;
+  int64_t playedDay = 0;     // the weather day used (Input::seasonPos segment when set)
+  double hoursSinceDawn = 0.0; // through that weather day (virtual hours when seasonPos is set)
   Season seasonIndex = Season::Spring;
   double season = 0.0;     // 0..4: integer part = season, fraction = blend to the next (small hours)
   // Sun and moon (unit vectors pointing TO the light, +X east, +Y north, +Z up)

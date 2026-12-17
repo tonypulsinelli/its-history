@@ -14,7 +14,7 @@
 #include "IHLightingTypes.h"
 #include "IHLightingAtmosphere.generated.h"
 
-namespace ihl { struct LightState; }
+namespace ihl { struct LightState; struct Input; }
 class UPostProcessComponent;
 class UDecalComponent;
 class UMaterialInstanceDynamic;
@@ -172,6 +172,9 @@ protected:
 	int32 OverrideSeason = -1;
 	int32 OverrideWeather = -1;
 	int64 LastPlayedDay = 0;
+	double LastSeasonPos = -1.0; // LGT-18: seasons since founding, (SimDay + SimDayAlpha) / 91; < 0 before the first life
+	/** The light Input for now: seed, day, clock, overrides, sim weather and (LGT-18) the season position. */
+	ihl::Input MakeInput() const;
 	float Flash = 0.f;
 	bool bHaveWeather = false;
 };

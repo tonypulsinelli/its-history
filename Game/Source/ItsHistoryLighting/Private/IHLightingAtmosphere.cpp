@@ -262,9 +262,8 @@ void AIHLightingAtmosphere::SetSimWeather(bool bStorm, bool bFlood)
 	bSimFlood = bFlood;
 }
 
-ihl::LightState AIHLightingAtmosphere::OutdoorNow() const
+ihl::Input AIHLightingAtmosphere::MakeInput() const
 {
-	if (LastOutdoor.IsValid()) return *LastOutdoor;
 	ihl::Input In;
 	In.worldSeed = LastSeed;
 	In.playedDay = LastPlayedDay;
@@ -273,20 +272,37 @@ ihl::LightState AIHLightingAtmosphere::OutdoorNow() const
 	In.forceWeather = OverrideWeather;
 	In.simStorm = bSimStorm;
 	In.simFlood = bSimFlood;
+	// LGT-18: season and weather follow the sim's calendar (a played day may hold a whole year).
+	// Pinned shots keep the old keying; the death/skip beats and hour overrides hold the season
+	// segment and take the clock as the hours through it.
+	if (OverrideSeason < 0 && LastSeasonPos >= 0.0)
+	{
+		const UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
+		const bool bLive = Sim && Sim->GetPhase() == EIHPhase::Living && HourOverride < 0.f;
+		if (bLive)
+		{
+			In.seasonPos = LastSeasonPos;
+		}
+		else
+		{
+			const double SinceDawn = FMath::Fmod(double(GetHour()) - IHLightingConfig().dawnClockHour + 48.0, 24.0);
+			In.seasonPos = FMath::FloorToDouble(LastSeasonPos) + FMath::Clamp(SinceDawn / 24.0, 0.0, 0.999999);
+		}
+	}
+	return In;
+}
+
+ihl::LightState AIHLightingAtmosphere::OutdoorNow() const
+{
+	if (LastOutdoor.IsValid()) return *LastOutdoor;
+	const ihl::Input In = MakeInput();
 	return ihl::evaluate(IHLightingConfig(), In);
 }
 
 FIHRoomLight AIHLightingAtmosphere::EvaluateRoomLight(FName RoomKind, bool bOccupied, bool bAsleep, float WindowAzimuthDeg,
 	float WindowSize, float Upkeep, int32 HouseId) const
 {
-	ihl::Input In;
-	In.worldSeed = LastSeed;
-	In.playedDay = LastPlayedDay;
-	In.clockHour = GetHour();
-	In.forceSeason = OverrideSeason;
-	In.forceWeather = OverrideWeather;
-	In.simStorm = bSimStorm;
-	In.simFlood = bSimFlood;
+	const ihl::Input In = MakeInput();
 	// The outdoor state this tick is cached by Tick (rooms are evaluated many times per tick).
 	const ihl::LightState Outdoor = LastOutdoor.IsValid() ? *LastOutdoor : ihl::evaluate(IHLightingConfig(), In);
 
@@ -331,17 +347,15 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 
 	UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
 	const EIHPhase Phase = Sim ? Sim->GetPhase() : EIHPhase::Boot;
-	if (Sim && Phase == EIHPhase::Living && Sim->HasRun()) LastPlayedDay = Sim->GetDate().DayIndex;
-
-	ihl::Input In;
-	In.worldSeed = Sim ? uint64(uint32(Sim->GetSeed())) : 1;
-	In.playedDay = LastPlayedDay;
-	In.clockHour = GetHour();
-	In.forceSeason = OverrideSeason;
-	In.forceWeather = OverrideWeather;
-	In.simStorm = bSimStorm;
-	In.simFlood = bSimFlood;
-	LastSeed = In.worldSeed;
+	if (Sim && Phase == EIHPhase::Living && Sim->HasRun())
+	{
+		const FIHDate D = Sim->GetDate();
+		LastPlayedDay = D.DayIndex;
+		// 364-day year, four 91-day seasons; sim day 0 is the first day of spring (FIHDate::Week / 13).
+		LastSeasonPos = (double(D.SimDay) + double(D.SimDayAlpha)) / 91.0;
+	}
+	LastSeed = Sim ? uint64(uint32(Sim->GetSeed())) : 1;
+	const ihl::Input In = MakeInput();
 	const ihl::Config& C = IHLightingConfig();
 	const ihl::LightState L = ihl::evaluate(C, In);
 	if (!LastOutdoor.IsValid()) LastOutdoor = MakeShared<ihl::LightState>();
