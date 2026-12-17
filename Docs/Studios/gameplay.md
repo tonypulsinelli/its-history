@@ -344,15 +344,15 @@ Buy prices (Build's `Data/Build/catalog.csv`, `cost`) follow tiers agreed with B
 | Big-ticket | 5-10 | sofa, double bed, fridge, TV |
 | Heirloom | 25-50 | grandfather clock, piano, jukebox |
 
-Build re-priced the old furniture from x15. A fridge now costs 120 instead of 375, which is 5 W
-instead of 16. A furnished bedroom (double bed, bookcase, desk, armchair) costs 290 instead of 705,
+Build is re-pricing the old furniture from x15, in its own PR after #249; until that lands, main's catalog still has the x15 prices. A fridge goes from 375 to 120, which is 5 W
+instead of 16. A furnished bedroom (double bed, bookcase, desk, armchair) goes from 705 to 290,
 against 900 for the room itself.
 
 `simrun --economy` now prints each furniture piece in W, with its tier. With `--check`, it fails if
 any of these is missed:
 - a savings target;
 - a piece priced outside 0.25-60 W;
-- a furnished bedroom that costs no more than its room.
+- a furnished bedroom that costs more than its room.
 
 Still open:
 - **No wealth sink.** The median player household holds 44k at 55. That's a question for Sim's

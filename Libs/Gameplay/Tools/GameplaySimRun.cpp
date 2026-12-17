@@ -636,7 +636,7 @@ bool printBuyCatalog(const std::vector<LifeLog>& lives, const Prices& pr) {
   int col = 0;
   for (const auto& f : pr.furniture) {
     const double weeks = double(f.second) / W;
-    const char* tier = weeks < 1.75 ? "everyday" : weeks < 4.5 ? "household" : weeks < 15.0 ? "big" : "heirloom";
+    const char* tier = weeks < 1.75 ? "everyday" : weeks < 4.5 ? "household" : weeks < 17.5 ? "big" : "heirloom";
     const bool in = weeks >= 0.25 && weeks <= 60.0;
     if (!in) ok = false;
     std::printf("  %-18s %5d %5.1f W %-9s%s", f.first.c_str(), f.second, weeks, tier, in ? "" : " OUT");
