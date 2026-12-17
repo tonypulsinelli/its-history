@@ -438,7 +438,8 @@ LightState evaluate(const Config& c, const Input& rawIn) {
   o.fogDensity = k.fogDensity * sp.fogMul * w.fogMul;
   const Rgb fc = mul(k.fogColor, sp.fogTint);
   const double grey = 0.3 * fc.r + 0.55 * fc.g + 0.15 * fc.b;
-  o.fogColor = clampRgb(lerp(fc, Rgb{grey, grey, grey * 1.04}, o.cloudCover * 0.6));
+  const double greyCloud = o.cloudCover * c.fogGreyCloud, greyFog = clamp01(w.fog) * c.fogGreyFog;
+  o.fogColor = clampRgb(lerp(fc, Rgb{grey, grey, grey * 1.04}, greyCloud > greyFog ? greyCloud : greyFog));
   o.exposureBias = k.exposureBias + c.exposureCloud * o.cloudCover * (1.0 - clamp01(k.night));
   o.nightAlpha = clamp01(k.night);
 
@@ -511,6 +512,14 @@ LightState evaluate(const Config& c, const Input& rawIn) {
                         (1.0 - o.cloudCover);
   o.gradeHighlightGain = mul(sp.gradeHighlight, lerp(one, c.gradeGolden, golden));
   o.gradeMidSat = sp.gradeMidSat * (1.0 - c.gradeCloudDesat * o.cloudCover);
+
+  // Volumetric clouds (LGT-14): coverage and density follow the day's cloud, rain greys them,
+  // storms tower.
+  o.cloudCoverageParam = lerp(c.cloudCoverageClear, c.cloudCoverageFull, o.cloudCover);
+  o.cloudDensityParam = lerp(c.cloudDensityClear, c.cloudDensityFull, o.cloudCover);
+  const double wetSky = o.rain > o.snow ? o.rain : o.snow;
+  o.cloudAlbedo = lerp(c.cloudAlbedoClear, c.cloudAlbedoRain, clamp01(wetSky));
+  o.cloudStorm = clamp01(o.lightning * c.cloudStormFromLightning);
   return o;
 }
 

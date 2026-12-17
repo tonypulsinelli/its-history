@@ -72,21 +72,21 @@ struct Rules {
   int maxStoreysHouse = 2;     // floors above ground, counting the ground floor
   int maxStoreysShop = 3;
   // Money and permits
-  int permitFee = 15;
+  int permitFee = 225;
   int permitDays = 7;
   int demolishPct = 10;        // demolishing structure costs this share of its price
   int refundPct = 25;          // selling furniture back refunds this share, scaled by condition
   int minConditionToExtend = 40; // building condition below this: repair before adding structure
   int maxPoolDropCm = 120;     // a pool needs a lot flatter than this (lots.json "slope")
   // Empty lots (BLD-06)
-  int lotPricePerCell = 20;    // price of an empty lot per 3 m cell (shop and civic lots twice that)
+  int lotPricePerCell = 90;    // price of an empty lot per 3 m cell (shop and civic lots twice that)
   int kitDiscountPct = 10;     // a starter house kit costs this much less than its pieces one by one
   // Time-skip: later owners (basis points are chances out of 10000 per owner change)
   int replaceDecorBp = 5500;
   int demolishYardBp = 2500;
   int demolishStructureBp = 800;
   int renovateBp = 3500;         // a well-off owner restores a piece
-  int renovateMinWealth = 300;   // household wealth for "well-off"
+  int renovateMinWealth = 4500;  // household wealth for "well-off"
   int renovatedCondition = 85;   // condition a renovated piece returns to
   int affinityEffectPct = 60;    // how much an owner's feeling for the builder moves removal
   int kinKeepPct = 50;           // a builder's own kin remove this share as often

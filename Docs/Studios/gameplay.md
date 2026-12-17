@@ -428,6 +428,7 @@ compiles and runs with all of them missing.
 | `IHG_SLICE_VERB_PLACE` | Slice `FIHVerbOption::Place` | the sim records no place for a dare death |
 | `IHG_SIM_OMEN_READ` | SIM-26 (PR #188): `bool readInAlmanac` on `ih::OmenState` (Model.h) | read state comes from the Almanac record's facts the player's self knows (see Signs) |
 | `IHG_SIM_PAST_HOME` | SIM-26 (PR #188): public `bool livesInPastHome(const World&, SoulId)` in Simulation.h | `SimSigns.h` keeps its copy of Fate.cpp's rule. Without the define (the sim run) `SimSigns.h` finds the sim's function by argument-dependent lookup when Simulation.h declares it, and its template copy otherwise |
+| `IHG_NPC_WHO_IS_HERE` | NPC-13: `void GetPeopleAt(int32 BuildingId, TArray<int32>& Out)` in `ItsHistoryNPC/Public/IHNpcLife.h` (adds the `ItsHistoryNPC` dependency) | Autopilot's `familyHome` and `companyNearby` are clock windows only. With it, `familyHome` also needs a household member placed at home, and at home `companyNearby` needs someone there (QA-27) |
 | `IHG_SLICE_VERB_DANGER` | Slice `FIHVerbOption::Danger` (`float Danger` in IHTypes.h) | Reckless dares off; Deadly is the plain takeRisk |
 
 Dares go through `DoVerb(TakeRisk)`. With `IHG_SIM_RISK_COOLDOWN == 1` and
