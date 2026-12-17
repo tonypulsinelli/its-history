@@ -1,0 +1,4 @@
+Key,SourceString,Comment,MaxChars
+ui.achievements.data_loop,"A loop the town will keep, if you can close it.",Description of a loop added by a designer without Narrative text.,220
+ui.achievements.hidden_description,A loop you haven't closed yet.,Description of a hidden achievement with no teaser.,220
+ui.achievements.hidden_name,???,Name of an achievement not earned yet (hidden). Keep it short.,220

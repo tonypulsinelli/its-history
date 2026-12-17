@@ -1,0 +1,70 @@
+Key,SourceString,Comment,MaxChars
+ui.cards.activity_almost_done,[{activity} · áļmöšŧ ðöñé~~~~~~],HUD activity line.,220
+ui.cards.activity_autopilot,[{activity} · Áüŧöþíļöŧ~~~~~],HUD activity line when Autopilot chose it.,220
+ui.cards.activity_hours_left,"[{hours}|plural(one={activity} · áböüŧ áñ ĥöüŕ ļéƒŧ,other={activity} · áböüŧ {hours} ĥöüŕš ļéƒŧ)~~~~~~~]",HUD activity line. {activity} = what the character is doing.,220
+ui.cards.beat_at,[Áŧ {deck}~~],"Small label over a moment of the day. {deck} = a place name such as ""the diner"".",220
+ui.cards.beat_at_school,[Áŧ šçĥööļ~~~~],Small label over a moment of the school day.,220
+ui.cards.beat_day_goes_on,[Ŧĥé ðáý ĝöéš öñ.~~~~~~~],After a choice with no result text.,220
+ui.cards.beat_today,[Ŧöðáý~~],Small label over a moment of the day.,220
+ui.cards.carry_on,[Çáŕŕý öñ~~~~],Button that closes a card.,220
+ui.cards.chapter_kicker,[Á ñéŵ çĥáþŧéŕ~~~~~~],"Small label over a chapter card (school starts, first job...).",220
+ui.cards.dare_could_kill,[Ŧĥíš çöüļð ķíļļ ýöü.~~~~~~~~],Dare warning.,220
+ui.cards.dare_could_kill_odds,"[Ŧĥíš çöüļð ķíļļ ýöü. {odds}, áñð ŧĥé ŧöŵñ ðéçíðéš, ñöŧ ýöü.~~~~~~~~~~~~~~~~]","Dare warning. {odds} = ""About 1 in 40"" or ""More likely than not"". The game rolls; the player never picks the outcome.",220
+ui.cards.dare_do_it,[Ðö íŧ~~],Button: take the dare.,220
+ui.cards.dare_harmless,"[Á šçŕáþé, á šŧöŕý, máýbé á bŕüíšé.~~~~~~~~~~~]",A harmless dare.,220
+ui.cards.dare_not_today,[Ñöŧ ŧöðáý~~~~],Button: decline the dare (always the default).,220
+ui.cards.dawn_demoted,[Ýöü ŵéŕé mövéð ðöŵñ.~~~~~~~~],Season summary.,220
+ui.cards.dawn_demoted_to,[Mövéð ðöŵñ ŧö {jobLower}.~~~~~~],{jobLower} = the job title with its first letter lower case (English); {job} = as written.,220
+ui.cards.dawn_hard_season,[Íŧ ŵáš á ĥáŕð šéášöñ.~~~~~~~],Season summary.,220
+ui.cards.dawn_health_slipped,[Ýöüŕ ĥéáļŧĥ šļíþþéð.~~~~~~~~],Season summary.,220
+ui.cards.dawn_healthier,[Ýöü ƒééļ ĥéáļŧĥíéŕ.~~~~~~~~],Season summary.,220
+ui.cards.dawn_kicker,[Ðáŵñ~~],Small label over the start-of-season card.,220
+ui.cards.dawn_let_go,[Ýöü ŵéŕé ļéŧ ĝö.~~~~~~~],Season summary: lost the job.,220
+ui.cards.dawn_promoted,[Ýöü ŵéŕé þŕömöŧéð.~~~~~~~~],Season summary.,220
+ui.cards.dawn_promoted_to,[Þŕömöŧéð: {job}.~~~~~],{job} = the new job title.,220
+ui.cards.dawn_quiet_season,[Á qüíéŧ šéášöñ.~~~~~~],Season summary when nothing else happened.,220
+ui.cards.dawn_report_card,[Ŕéþöŕŧ çáŕð: {grade}.~~~~~~],"{grade} = the school grade, e.g. ""B+"".",220
+ui.cards.dawn_start,[Šŧáŕŧ ŧĥé ðáý~~~~~~],Button.,220
+ui.cards.dawn_still,[Šŧíļļ {jobLower}.~~~],Season summary: same job. {jobLower} as above; {job} = as written.,220
+ui.cards.dawn_title,[Áñöŧĥéŕ šéášöñ béĥíñð ýöü~~~~~~~~],Start-of-season card title.,220
+ui.cards.dawn_work_noticed,[Þéöþļé ñöŧíçéð ýöüŕ ŵöŕķ.~~~~~~~~],Season summary.,220
+ui.cards.dawn_work_slipped,[Ýöüŕ ŵöŕķ šļíþþéð.~~~~~~~~],Season summary.,220
+ui.cards.hint_coast,"[Ðö ŧĥé ļéášŧ ýöü çáñ ĝéŧ áŵáý ŵíŧĥ. Ŕéšŧƒüļ, áñð íŧ šĥöŵš.~~~~~~~~~~~~~~~~~~]",Hint under a season stance choice.,220
+ui.cards.hint_head_down_school,"[Šŧüðý ĥáŕð. Ŧíŕíñĝ, büŧ ŧĥé ĝŕáðéš çömé.~~~~~~~~~~~~]",Hint under a season stance choice.,220
+ui.cards.hint_head_down_work,"[Šŧéáðý, çáŕéƒüļ ŵöŕķ. Ŧíŕíñĝ, büŧ íŧ áððš üþ.~~~~~~~~~~~~~~]",Hint under a season stance choice.,220
+ui.cards.hint_make_friends_school,[Fŕíéñðš ƒíŕšŧ. Ĝŕáðéš šļíþ á ļíŧŧļé.~~~~~~~~~~~],Hint under a season stance choice.,220
+ui.cards.hint_make_friends_work,[Çöŵöŕķéŕš ƒíŕšŧ. Ŧĥé ŵöŕķ šļíþš á ļíŧŧļé.~~~~~~~~~~~~~],Hint under a season stance choice.,220
+ui.cards.hint_shine_school,[Þüŧ ýöüŕ ĥáñð üþ ƒöŕ évéŕýŧĥíñĝ. Bŕíļļíáñŧ öŕ áŵķŵáŕð.~~~~~~~~~~~~~~~~~],Hint under a season stance choice.,220
+ui.cards.hint_shine_work,"[Ĝö ƒöŕ ŧĥé bíĝ möméñŧš. Ýöü'ļļ bé ñöŧíçéð, ƒöŕ béŧŧéŕ öŕ ŵöŕšé.~~~~~~~~~~~~~~~~~~~]",Hint under a season stance choice.,220
+ui.cards.hint_skip_school,"[Möšŧļý ðöñ'ŧ ĝö. Ĝŕáðéš ƒáļļ, áñð þéöþļé ñöŧíçé.~~~~~~~~~~~~~~~]",Hint under a season stance choice.,220
+ui.cards.hint_skip_work,[Möšŧļý šŧáý ĥömé. Ðö íŧ öƒŧéñ áñð ýöü'ļļ bé ļéŧ ĝö.~~~~~~~~~~~~~~~~],Hint under a season stance choice.,220
+ui.cards.job,[{job}.~],The character's job title as a sentence.,220
+ui.cards.job_level,"[{job}, ļévéļ {level}.~~~~]","Job title and its level, e.g. ""Clerk, level 2.""",220
+ui.cards.live_out,[Ļívé öüŧ ŧĥé ýéáŕš~~~~~~~~],Button: let the rest of the life run.,220
+ui.cards.moment_child,[Á çĥíļð~~~],Small label over a life milestone card.,220
+ui.cards.moment_first,[Á ƒíŕšŧ~~~],Small label over a life milestone card.,220
+ui.cards.moment_loss,[Íñ mémöŕý~~~~],Small label over a life milestone card.,220
+ui.cards.moment_other,[Á möméñŧ~~~~],Small label over a life milestone card.,220
+ui.cards.moment_sign,[Á šíĝñ~~~],Small label over a life milestone card.,220
+ui.cards.mood_glowing,[Ĝļöŵíñĝ~~~],Mood on the HUD.,220
+ui.cards.mood_good,[Ĝööð~~],Mood on the HUD.,220
+ui.cards.mood_low,[Ļöŵ~~],Mood on the HUD.,220
+ui.cards.mood_miserable,[Míšéŕábļé~~~~],Mood on the HUD.,220
+ui.cards.mood_okay,[Öķáý~~],Mood on the HUD.,220
+ui.cards.odds_likely,[Möŕé ļíķéļý ŧĥáñ ñöŧ~~~~~~~~],Chance a dare kills the character.,220
+ui.cards.odds_one_in,[Áböüŧ 1 íñ {n}~~~~~],Chance a dare kills the character. {n} = 2 or more.,220
+ui.cards.skip_ahead,[Šķíþ áĥéáð~~~~],Button: jump to the next thing.,220
+ui.cards.skip_to,[Šķíþ ŧö {to}~~~~],"Button. {to} = what comes next, e.g. ""dawn"".",220
+ui.cards.stance_call_in_sick,[Çáļļ íñ šíçķ~~~~~],"As above, at work.",220
+ui.cards.stance_choose_for_me,[Çĥööšé ƒöŕ mé~~~~~~],Button: let the game pick.,220
+ui.cards.stance_coast,[Çöášŧ~~],As above.,220
+ui.cards.stance_head_down,[Ĥéáð ðöŵñ~~~~],How the character spends a school or work season.,220
+ui.cards.stance_kicker,[Ŧĥíš šéášöñ~~~~~],Small label over the stance card. One played day is one season.,220
+ui.cards.stance_make_friends,[Máķé ƒŕíéñðš~~~~~],As above.,220
+ui.cards.stance_same,[Šámé áš ļášŧ šéášöñ~~~~~~~~],Button: keep last season's stance.,220
+ui.cards.stance_school_body,[Ýöü çáñ çĥáñĝé ýöüŕ míñð ñéxŧ šéášöñ.~~~~~~~~~~~~],Stance card body at school.,220
+ui.cards.stance_shine,[Šĥíñé~~],As above.,220
+ui.cards.stance_skip,[Šķíþ~~],"As above, at school.",220
+ui.cards.stance_title_day,[Ĥöŵ ðö ýöü ĝö áböüŧ ŧĥé ðáý?~~~~~~~~~],Stance card title with no school or job.,220
+ui.cards.stance_title_school,[Ĥöŵ ðö ýöü ĝö áböüŧ šçĥööļ?~~~~~~~~~],Stance card title.,220
+ui.cards.stance_title_work,[Ĥöŵ ðö ýöü ĝö áböüŧ ŵöŕķ?~~~~~~~~],Stance card title.,220
