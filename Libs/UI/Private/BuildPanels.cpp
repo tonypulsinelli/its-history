@@ -51,7 +51,8 @@ std::string buildNameOfId(const ihb::Catalog& cat, const std::string& id) {
 std::string buildWealthMoney(double wealth) {
   const double w = wealth < 0 ? 0.0 : wealth;
   // formatBuildMoney says "Free" for nothing; money held reads $0 then.
-  return w * 100.0 + 0.5 < 1.0 ? std::string("$0") : formatBuildMoney(w);
+  // Written as !(>=) so a NaN wealth also reads $0.
+  return !(w * 100.0 + 0.5 >= 1.0) ? std::string("$0") : formatBuildMoney(w);
 }
 
 // "a small pool" / "an upstairs room": the name mid-sentence. The article is a

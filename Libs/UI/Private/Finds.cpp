@@ -60,10 +60,13 @@ std::vector<std::string> recordLines(const FindInput& r) {
   return lines;
 }
 
+// A Narrative row, or blank when that shared table isn't loaded (never the raw key).
+std::string narr(const std::string& key) { return uiPattern(key) ? tr(key) : std::string(); }
+
 }  // namespace
 
 std::string findKindHeading(FindKind kind) {
-  return tr("strings.notebook_record_" + std::string(kKindKeys[kindIndex(kind)]) + ".text");
+  return narr("strings.notebook_record_" + std::string(kKindKeys[kindIndex(kind)]) + ".text");
 }
 
 std::string findKindKey(FindKind kind) { return std::string("notebook_record_") + kKindKeys[kindIndex(kind)]; }
@@ -71,10 +74,10 @@ std::string findKindKey(FindKind kind) { return std::string("notebook_record_") 
 FindsVM buildFinds(const std::vector<FindInput>& records, const std::vector<FoundHomeInput>& homes,
                    const FindsWords& words) {
   FindsVM vm;
-  vm.header = safeText(blank(words.header) ? tr("strings.notebook_finds_header.text") : words.header);
-  vm.empty = safeText(blank(words.empty) ? tr("strings.notebook_finds_empty.text.v0") : words.empty);
-  vm.homesHeader = safeText(blank(words.homesHeader) ? tr("strings.notebook_finds_house_header.text") : words.homesHeader);
-  const std::string echoWords = blank(words.echo) ? tr("strings.notebook_finds_echo.text.v0") : words.echo;
+  vm.header = safeText(blank(words.header) ? narr("strings.notebook_finds_header.text") : words.header);
+  vm.empty = safeText(blank(words.empty) ? narr("strings.notebook_finds_empty.text.v0") : words.empty);
+  vm.homesHeader = safeText(blank(words.homesHeader) ? narr("strings.notebook_finds_house_header.text") : words.homesHeader);
+  const std::string echoWords = blank(words.echo) ? narr("strings.notebook_finds_echo.text.v0") : words.echo;
   const std::string wearWords = blank(words.wear) ? tr("ui.notebook.finds_wear") : words.wear;
   const std::string homeWords = blank(words.homeLine) ? tr("ui.notebook.finds_home_line") : words.homeLine;
 
