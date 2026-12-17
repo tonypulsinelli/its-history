@@ -365,16 +365,23 @@ void UIHAudioDirector::UpdateScenes(float DeltaTime, EIHPhase Phase)
 			bDeathSettled = true;
 		}
 	}
-	// Reborn with no birth scene: land. The wait starts once the time-skip's
-	// descent has finished (it can run into Reborn).
+	// Reborn with no birth motif after the wait: land, unless the skip's
+	// descent is still running (then skip.land, or Living, lands it).
 	const UIHCinematicsSubsystem* Cin = GetCinematics();
-	if (LandWait > 0.f && !(Cin && Cin->IsPlaying()))
+	if (LandWait > 0.f)
 	{
 		LandWait -= DeltaTime;
 		if (LandWait <= 0.f && Phase == EIHPhase::Reborn && !bLandPlayed)
 		{
-			PlayOneShot(TEXT("Skip.Land"));
-			bLandPlayed = true;
+			if (Cin && Cin->IsPlaying())
+			{
+				LandWait = 0.25f; // look again shortly
+			}
+			else
+			{
+				PlayOneShot(TEXT("Skip.Land"));
+				bLandPlayed = true;
+			}
 		}
 	}
 	// A milestone cut short (no milestone.out): lift the dip once no scene plays.
@@ -430,6 +437,12 @@ void UIHAudioDirector::HandleSkipCue(FName Cue, int32 Arg)
 	case iha::SkipAction::Land:
 		// The birth scene's birth.motif plays the thread in this life's key with
 		// the right tail; Skip.Land only if no birth scene comes (see Reborn).
+		// A descent that ran past Reborn lands in Living: no birth scene then.
+		if (!bLandPlayed && Sim && Sim->GetPhase() == EIHPhase::Living)
+		{
+			PlayOneShot(TEXT("Skip.Land"));
+			bLandPlayed = true;
+		}
 		break;
 	case iha::SkipAction::Loop:
 		FadeOutYears(0.5f);
@@ -523,6 +536,12 @@ void UIHAudioDirector::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 		DuckMusicSeconds = float(iha::kSceneDuckSeconds);
 	}
 	if (NewPhase != EIHPhase::Reborn) LandWait = 0.f;
+	if (NewPhase == EIHPhase::Living && OldPhase == EIHPhase::Reborn && !bLandPlayed && !(C && C->IsPlaying()))
+	{
+		// Reborn ended with no birth motif and no descent still running: land now.
+		PlayOneShot(TEXT("Skip.Land"));
+		bLandPlayed = true;
+	}
 	if (NewPhase == EIHPhase::Living || NewPhase == EIHPhase::Boot || NewPhase == EIHPhase::Ended)
 	{
 		FadeOutYears(1.f);
