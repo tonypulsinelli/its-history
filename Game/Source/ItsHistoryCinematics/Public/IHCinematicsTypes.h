@@ -54,6 +54,8 @@ struct ITSHISTORYCINEMATICS_API FIHSkipFrame
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float NewGradeWeight = 0.f;
 	// 0 picture .. 1 black (already applied to the camera manager).
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Fade = 0.f;
+	// Letterbox bars (0..1) carried from the death scene, easing out over the first 1.5 s of the lift.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Letterbox = 0.f;
 	// The headline card on screen: index into FIHTimeSkipView::Headlines, or -1.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") int32 HeadlineIndex = -1;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") int32 HeadlineFact = -1;
@@ -63,4 +65,45 @@ struct ITSHISTORYCINEMATICS_API FIHSkipFrame
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") FVector CameraLocation = FVector::ZeroVector;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") FVector CameraTarget = FVector::ZeroVector;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float CameraFov = 40.f;
+};
+
+// Which scene (other than the time-skip) is playing.
+UENUM(BlueprintType)
+enum class EIHSceneKind : uint8
+{
+	None,
+	Death,      // the Dying beat (CIN-02)
+	Birth,      // the first look at the new family, in Reborn (CIN-03)
+	Milestone   // a short composed moment when a life milestone fires (CIN-04)
+};
+
+// One frame of a death, birth or milestone scene, for UI (letterbox bars, the
+// milestone line), World (Echo accent), VFX and Audio. The camera, its depth of
+// field, saturation, vignette, exposure, fade and world time dilation are
+// already applied by the cinematics subsystem.
+USTRUCT(BlueprintType)
+struct ITSHISTORYCINEMATICS_API FIHSceneFrame
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") EIHSceneKind Kind = EIHSceneKind::None;
+	// The beat's name: death settle/linger/release, birth approach/first_look/faces/handoff,
+	// milestone ease_in/hold/ease_out; "done" on the last frame.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") FName Beat;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Time = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Duration = 0.f;
+	// 0..1 bar weight: UI draws the letterbox bars.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Letterbox = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Saturation = 1.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Vignette = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Fade = 0.f;
+	// 0..1 Echo amber accent (past-life home, your blood, a loop, an omen milestone).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Echo = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float WorldTimeScale = 1.f;
+	// Birth: the person framed now (sim id, -1 none) and per-person Echo highlight (sim id -> 0..1).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") int32 FacePerson = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") TMap<int32, float> EchoHighlight;
+	// Milestone: its id (beats.json) and whether UI should show Narrative's line now.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") FName MilestoneId;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") bool bShowText = false;
 };

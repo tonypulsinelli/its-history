@@ -372,7 +372,7 @@
         { "id": "slip_react_unkind_3", "text": "You've been snooping. That's what this is. Snooping." }
       ],
       "kinOfPastSelf": [
-        { "id": "slip_react_kin_1", "text": "Only {first} ever knew that. {first}'s been gone a long time." },
+        { "id": "slip_react_kin_1", "text": "Only {first} ever knew that. And {first} has been gone a long time." },
         { "id": "slip_react_kin_2", "text": "Say that again. No. Don't. Please don't." },
         { "id": "slip_react_kin_3", "text": "You sound like {relation}. You can't. But you do." }
       ],
@@ -510,7 +510,7 @@
     },
     "requests": {
       "byName": "{surname}? Let me look. Births, deaths, marriages, or the trouble in between?",
-      "bySurnameNoInk": "No first name? Then you get the whole family. Pull up a chair, the {surname}s were busy.",
+      "bySurnameNoInk": "No first name? Then you get the whole family. Pull up a chair, the {surname} family kept busy.",
       "byHouse": "{house}. I've got the deeds. Every name that ever signed for it, in order.",
       "byYear": "{year}? I'll get the Courier volume. Bring it back in the order you found it.",
       "noRecord": [

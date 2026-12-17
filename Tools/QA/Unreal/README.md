@@ -4,6 +4,30 @@
 and its runner queue belongs to Slice: QA never starts a job there itself, it
 asks Slice (through the coordinator) to run the steps below.
 
+## 0. Nightly (QA-11)
+
+Slice's runner runs these at the end of each batch, last in the queue, in this order:
+
+1. **`qa_tests`**: headless `UnrealEditor-Cmd ... -ExecCmds="Automation RunTests ItsHistory.QA;Quit"`, written to
+   `logs\qa-tests.log`. Check it with
+   `python3 Tools/QA/Unreal/automation_report.py qa-tests.log --expect-min 3`. This prints a markdown table and
+   exits 1 on any failure, crash line, or too few tests.
+2. **`smoke`**: the game in `-game` mode (later the packaged build) with `-ihsmoke`, written to `logs\ih-smoke.log`.
+   Check it with `python3 Tools/QA/Unreal/smoke_check.py ih-smoke.log` (see `SmokePlan.md`).
+3. **`qa_perf`**: the CSV profile capture (section 2), checked with `perf_report.py`.
+
+Slice copies the logs to `/mnt/project-files/qa/smoke/<time>/`. QA reads them and files any failure
+as a card with the owning studio, with a cc to Ops.
+
+**Sim budgets** (`budgets.json` → `sim`; `report.py` prints them under "Sim cost"):
+- a time-skip of any length finishes in under 6 s;
+- gaps of 10 years or more run at under 0.1 s per gap year;
+- a whole run costs under 100 ms per simulated year.
+
+These are measured headless on the Linux reference container with `--no-save-check`. The time-skip
+sim runs on a worker during Cinematics' sequence (about 8 s before the descent), which is where the
+6 s figure comes from.
+
 ## 1. Automation tests (`ItsHistory.QA.*`)
 
 Module `Game/Source/ItsHistoryQA/` (editor-only). Slice registers it once:

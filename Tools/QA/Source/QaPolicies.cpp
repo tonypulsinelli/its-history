@@ -147,8 +147,18 @@ void GrandparentPolicy::onDay(PlayerApi& api) {
 }
 
 void HermitPolicy::takeTurn(PlayerApi& api) {
+  if (!api.keepsToSelf()) api.keepToYourself(true); // SIM-22: townsfolk mostly leave you be
   api.takeMedicine();
   api.setLifestyle(1.0);
+}
+
+int HermitPolicy::chooseLifeEvent(const World& w, const LifeEventOffer& offer) {
+  for (size_t i = 0; i < offer.choiceIds.size(); ++i) {
+    const std::string& id = offer.choiceIds[i];
+    if (offer.eventId == "elder_choose_epitaph" && id.size() > 5 && id.compare(id.size() - 5, 5, "_none") == 0)
+      return int(i);
+  }
+  return PlayerAgent::chooseLifeEvent(w, offer);
 }
 
 void OmensPolicy::takeTurn(PlayerApi& api) {

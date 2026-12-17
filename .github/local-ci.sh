@@ -3,7 +3,8 @@
 # won't pay for CI minutes). Run it in your own container before you open or
 # update a PR, and paste its last lines into the PR's Proof section.
 #
-#   .github/local-ci.sh                 # everything (sim on GCC+Clang, all libs/tools, Python tools)
+#   .github/local-ci.sh                 # everything (sim on GCC+Clang, all libs/tools incl. nested standalone
+#                                       #   projects like Tools/QA/LibFuzz, Python tools)
 #   .github/local-ci.sh Libs/UI         # just these libs/tools (plus nothing else)
 #   .github/local-ci.sh --changed       # what your branch changed vs origin/main (PIP-08):
 #                                       #   Sim/, Runner/, Config/, Data/, CMakeLists.txt or .github/ -> everything;
@@ -29,6 +30,19 @@ note() { printf '\n== %s\n' "$*"; }
 launcher=()
 if command -v ccache >/dev/null; then launcher=(-DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache); fi
 
+# Standalone CMake projects nested one level down (e.g. Tools/QA/LibFuzz, PIP-10): built on their own
+# unless their parent already add_subdirectory()s them.
+nested_projects() {
+  local cm d parent
+  for cm in Libs/*/*/CMakeLists.txt Tools/*/*/CMakeLists.txt; do
+    [ -f "$cm" ] || continue
+    d=$(dirname "$cm"); parent=$(dirname "$d")
+    grep -qiE '^[[:space:]]*project[[:space:]]*\(' "$cm" || continue
+    grep -qE "add_subdirectory\([[:space:]]*\"?$(basename "$d")[\"[:space:])]" "$parent/CMakeLists.txt" 2>/dev/null && continue
+    echo "$d"
+  done
+}
+
 full=0
 town=1
 label="LOCAL CI"
@@ -43,11 +57,15 @@ if [ "${1:-}" = "--changed" ]; then
     set --
   else
     dirs=$(echo "$changed" | grep -oE '^(Libs|Tools)/[^/]+' | sort -u)
+    nested=$(nested_projects | tr "\n" " ")
+    for np in $nested; do echo "$changed" | grep -q "^$np/" && dirs="$dirs $np"; done
     # Libs that compile another lib's sources (e.g. UI builds Build/Private) are rebuilt too.
     for d in $dirs; do
       n=${d#*/}
-      for cm in Libs/*/CMakeLists.txt Tools/*/CMakeLists.txt; do
+      for cm in Libs/*/CMakeLists.txt Tools/*/CMakeLists.txt $(for np in $nested; do echo "$np/CMakeLists.txt"; done); do
         grep -qE "(\.\./$n/|Libs/$n[/\"}])" "$cm" && dirs="$dirs $(dirname "$cm")"
+        # Nested QA harnesses name libs bare, e.g. qa_lib(qa_lighting Lighting).
+        case " $nested " in *" $(dirname "$cm") "*) grep -qE "[( ]$n\)" "$cm" && dirs="$dirs $(dirname "$cm")";; esac
       done
     done
     dirs=$(echo $dirs | tr ' ' '\n' | sort -u | while read -r d; do [ -f "$d/CMakeLists.txt" ] && echo "$d"; done)
@@ -104,7 +122,8 @@ if [ $# -eq 0 ]; then
   fi
   rm -f hashes-g++.txt hashes-clang++.txt
   echo "(sim and determinism: $(( $(date +%s) - t0 )) s)"
-  set -- Libs/*/ Tools/*/
+  # shellcheck disable=SC2046
+  set -- Libs/*/ Tools/*/ $(nested_projects)
 fi
 
 # Libs/Tools: several at a time, each with a share of the cores; results printed in order.
