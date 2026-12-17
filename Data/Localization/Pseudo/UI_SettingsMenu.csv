@@ -1,0 +1,21 @@
+Key,SourceString,Comment,MaxChars
+ui.settings.begin_end_run,[Éñð ŧĥíš ŕüñ áñð béĝíñ~~~~~~~],"Same button, armed: it will end the current run.",220
+ui.settings.begin_life,[Béĝíñ ļíƒé~~~~],Button that starts a new run.,220
+ui.settings.hint_auto_pause,"[Ŧímé šŧöþš ƒöŕ öméñš, ðéáŧĥš, éçĥöéš áñð áçĥíévéméñŧš.~~~~~~~~~~~~~~~~~]",Auto pause setting.,220
+ui.settings.hint_flashing_off,"[Ñö ƒļášĥéš öŕ šŧŕöbéš: ļíĝĥŧñíñĝ, ƒíŕéŵöŕķš áñð çáméŕá ƒļášĥéš šŧáý šŧéáðý.~~~~~~~~~~~~~~~~~~~~~~~]",Photosensitivity setting.,220
+ui.settings.hint_high_contrast,[Ðáŕķéŕ þáñéļš áñð bŕíĝĥŧéŕ ŧéxŧ.~~~~~~~~~~],High contrast setting.,220
+ui.settings.hint_hold_to_toggle,[Áñýŧĥíñĝ ýöü ĥöļð ðöŵñ béçöméš á þŕéšš ŧö šŧáŕŧ áñð á þŕéšš ŧö šŧöþ.~~~~~~~~~~~~~~~~~~~~~],Hold to toggle setting.,220
+ui.settings.hint_narration,[Ŕéáðš öüŧ ŧĥé büŧŧöñ öŕ çáŕð ýöü áŕé öñ.~~~~~~~~~~~~],Screen narration setting.,220
+ui.settings.hint_palette,[Çöļöüŕš þíçķéð ŧö šŧáý áþáŕŧ ŵíŧĥ çöļöüŕ bļíñðñéšš.~~~~~~~~~~~~~~~~],Colour palette setting.,220
+ui.settings.hint_plain_notebook_font,[Ýöüŕ ñöŧébööķ íš þŕíñŧéð íñšŧéáð öƒ ĥáñðŵŕíŧŧéñ.~~~~~~~~~~~~~~~],Plain notebook font setting.,220
+ui.settings.hint_reduce_motion,"[Ñöŧíçéš áþþéáŕ ŵíŧĥöüŧ ƒáðíñĝ, áñð ŧĥé ýéáŕš béŧŵééñ ļívéš çüŧ íñšŧéáð öƒ šŵééþíñĝ.~~~~~~~~~~~~~~~~~~~~~~~~~]",Reduce motion setting.,220
+ui.settings.hint_subtitles,[Ŵöŕðš ƒöŕ ŵĥáŧ þéöþļé šáý áñð ƒöŕ ímþöŕŧáñŧ šöüñðš.~~~~~~~~~~~~~~~~],Subtitles setting.,220
+ui.settings.hint_text_scale,"[Évéŕý ŵöŕð íñ ŧĥé ĝámé, ƒŕöm 80% ŧö 200%.~~~~~~~~~~~~~]",Text size slider.,220
+ui.settings.hint_ui_scale,"[Þáñéļš, büŧŧöñš áñð çáŕðš, ƒŕöm 75% ŧö 150%.~~~~~~~~~~~~~~]",Interface size slider.,220
+ui.settings.later_build,[{hint} Çömíñĝ íñ á ļáŧéŕ büíļð.~~~~~~~~],Appended to the hint of a setting that does nothing yet. {hint} = that setting's hint.,220
+ui.settings.new_run_warning,[Á ñéŵ ŕüñ šŧáŕŧš á ñéŵ ŧöŵñ. Ŧĥé ŕüñ ýöü áŕé íñ éñðš áñð çáñ'ŧ bé çöñŧíñüéð.~~~~~~~~~~~~~~~~~~~~~~~],Warning before ending a run.,220
+ui.settings.new_run_warning_who,[Á ñéŵ ŕüñ šŧáŕŧš á ñéŵ ŧöŵñ. Ŧĥé ŕüñ ýöü áŕé íñ ({who}) éñðš áñð çáñ'ŧ bé çöñŧíñüéð.~~~~~~~~~~~~~~~~~~~~~~~~],"{who} = ""life 3"", a name, or ""life 3, Mara Hale"".",220
+ui.settings.status_changes,"[{changes}|plural(one=1 çĥáñĝé ñöŧ áþþļíéð ýéŧ.,other={changes} çĥáñĝéš ñöŧ áþþļíéð ýéŧ.)~~~~~~~~]",Count of unapplied setting changes.,220
+ui.settings.status_discard,[Ñöŧ áþþļíéð. Þŕéšš Báçķ áĝáíñ ŧö ļéávé ŵíŧĥöüŧ áþþļýíñĝ.~~~~~~~~~~~~~~~~~],After Back with unapplied changes.,220
+ui.settings.who_life,[ļíƒé {life}~~],"Which life of the run, lower case, inside brackets.",220
+ui.settings.who_life_name,"[ļíƒé {life}, {name}~~~]",Which life and the character's name.,220

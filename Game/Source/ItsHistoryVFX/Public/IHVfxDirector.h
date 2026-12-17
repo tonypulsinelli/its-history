@@ -83,6 +83,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UMaterialInterface> EchoMaterial;
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UStaticMesh> QuadMesh;
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UMaterialInterface> RainbowMaterial;
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UMaterialInterface> RingMaterial;
 
 	// The Falls (VFX-08). Defaults match Data/Town/landmarks.json the_falls
 	// (anchors.spray, curtain.width); BeginPlay re-reads that file when staged.
@@ -108,6 +109,7 @@ protected:
 		double Season = 0.0, Night = 0.0, Hour = 12.0, Upkeep = 1.0;
 		double Rain = 0.0, Snow = 0.0, Fog = 0.0, Wind = 0.0, WindDirDeg = 0.0;
 		double SnowCover = 0.0, LightningFlash = 0.0, AirTempC = 10.0;
+		double Wet = 0.0, Puddles = 0.0;
 		bool bHasAirTemp = false;
 		// Lighting's FIHWaterState (defaults: a steady pour when Lighting has none).
 		double FallsSpray = 0.6, FallsMist = 0.45, FallsFoam = 0.6, FallsFlow = 1.0, FallsIce = 0.0, FallsRainbow = 0.0;
@@ -127,6 +129,12 @@ protected:
 	int32 UpdateSmoke(const FMoment& M, double Time, bool bSkipping);
 	int32 UpdateFalls(const FMoment& M, double Time);
 	int32 UpdateFootDust(const FMoment& M, double Time, bool bHide);
+	int32 UpdateWet(const FMoment& M, double Time, bool bHide);
+	// Ground height under a world XY (cached per 2 m cell, traced on first use).
+	bool GroundZ(double X, double Y, double CamZ, double& OutZ);
+	TMap<FIntPoint, float> GroundCache;
+	int32 GroundTracesThisFrame = 0;
+	double GroundCacheAt = 0.0;
 	void ReadFallsLandmark();
 	int32 UpdateEchoes(const FMoment& M, double Time); // returns motes drawn
 	void WriteInstances(UInstancedStaticMeshComponent* Ism, const TArray<FTransform>& Xf, const TArray<FLinearColor>& Colour, const TArray<float>& Emissive);
@@ -136,6 +144,9 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> BreathField;
 	// Amber motes off strong echoes (VFX-09).
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> MoteField;
+	// Wet ground (VFX-11): splash, ripple, snow settle (ihv::Impact order), eave drips.
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> WetFields;
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> DripField;
 	// Dust kicked up by walkers on dry ground (VFX-03).
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> DustField;
 	// Spray, mist, foam (ihv::FallsPart order).
@@ -174,6 +185,15 @@ protected:
 		float Condition = 100.f;
 		float HomeShare = -1.f; // residents home now (<0 unknown)
 	};
+	// Eaves for drips, refreshed with the scan: start point, direction along the eave, length.
+	struct FEave
+	{
+		FVector Start = FVector::ZeroVector;
+		FVector Dir = FVector::ForwardVector;
+		float Length = 0.f;
+		uint64 Id = 0;
+	};
+	TArray<FEave> Eaves;
 	TArray<FChimney> Chimneys;
 	void Scan(const FMoment& M);
 	// Who is home, per building id (NPC whereabouts), refreshed every few seconds.

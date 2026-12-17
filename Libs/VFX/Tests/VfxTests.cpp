@@ -585,6 +585,74 @@ static void testSmokeHomeAndDust() {
   for (const Puff& p : a) CHECK(p.x == p.x);
 }
 
+// Every visible puff has a near neighbour a frame later (world positions).
+static int countPops(const std::vector<Puff>& a, const std::vector<Puff>& b, double tol) {
+  int pops = 0;
+  for (const Puff& p : a) {
+    if (p.alpha < 0.02) continue;
+    double best = 1e30;
+    for (const Puff& q : b) {
+      const double d = std::fabs(p.x - q.x) + std::fabs(p.y - q.y) + std::fabs(p.z - q.z);
+      if (d < best) best = d;
+    }
+    if (best > tol) ++pops;
+  }
+  return pops;
+}
+
+static void testWetGround() {
+  const Config& c = defaultConfig();
+  Weather w; w.rain = 1.0;
+  WetLevels L = evaluateWet(c, w, 1.0, 0.5);
+  CHECK(L.impact[0] == 1.0 && std::fabs(L.impact[1] - 0.5) < 1e-12 && L.impact[2] == 0.0 && L.drip == 1.0);
+  Weather after; // rain has stopped, the town is still wet: eaves keep dripping
+  WetLevels La = evaluateWet(c, after, 1.0, 1.0);
+  CHECK(La.impact[0] == 0.0 && La.impact[1] == 0.0 && La.drip > 0.0 && La.drip < 1.0);
+  Weather snowing; snowing.snow = 1.0;
+  CHECK(evaluateWet(c, snowing, 0.0, 0.0).impact[2] == 0.0);      // nothing lies yet
+  snowing.snowCover = 1.0;
+  CHECK(evaluateWet(c, snowing, 0.0, 0.0).impact[2] == 1.0);
+  CHECK(evaluateWet(c, Weather(), std::nan(""), std::nan("")).drip == 0.0);
+
+  std::vector<Puff> a, b;
+  for (int k = 0; k < 3; ++k) {
+    wetImpacts(c, Impact(k), 1.0, 1.0, 5000.0, -3000.0, 4.0, a);
+    wetImpacts(c, Impact(k), 1.0, 1.0, 5000.0, -3000.0, 4.0, b);
+    CHECK(!a.empty() && a.size() == b.size() && int(a.size()) <= c.wet.maxImpacts[k]);
+    for (const Puff& p : a) {
+      CHECK(std::fabs(p.x - 5000.0) <= c.wet.boxCm * 0.5 + 1e-6 && std::fabs(p.y + 3000.0) <= c.wet.boxCm * 0.5 + 1e-6);
+      CHECK(p.alpha >= 0.0 && p.alpha <= c.wet.alpha[k] && p.z >= 0.0);
+    }
+    // World-anchored: a moving camera neither drags nor pops visible impacts.
+    int pops = 0;
+    for (int f = 0; f < 240; ++f) {
+      wetImpacts(c, Impact(k), 0.6, 1.0, 5000.0 + f * 8.0, -3000.0, f / 60.0, a);
+      wetImpacts(c, Impact(k), 0.6, 1.0, 5000.0 + (f + 1) * 8.0, -3000.0, (f + 1) / 60.0, b);
+      pops += countPops(a, b, 4.0);
+    }
+    CHECK(pops == 0);
+  }
+  wetImpacts(c, Impact::Splash, 1.0, 0.2, 0.0, 0.0, 1.0, a);
+  wetImpacts(c, Impact::Splash, 1.0, 1.0, 0.0, 0.0, 1.0, b);
+  CHECK(a.size() < b.size());
+
+  eaveDrips(c, 1.0, 900.0, 77, 3.0, a);
+  CHECK(!a.empty());
+  for (const Puff& p : a) CHECK(std::fabs(p.x) <= 450.0 && p.z < 0.0 && p.alpha <= c.wet.dripAlpha);
+  int pops = 0;
+  for (int f = 0; f < 600; ++f) {
+    eaveDrips(c, 0.7, 900.0, 77, f / 60.0, a);
+    eaveDrips(c, 0.7, 900.0, 77, (f + 1) / 60.0, b);
+    pops += countPops(a, b, 20.0); // a falling drop moves up to ~10 cm a frame
+  }
+  CHECK(pops == 0);
+  eaveDrips(c, 0.0, 900.0, 77, 3.0, a); CHECK(a.empty());
+  wetImpacts(c, Impact::Ripple, std::nan(""), std::nan(""), 1e300, std::nan(""), 1e300, a);
+  for (const Puff& p : a) CHECK(p.x == p.x && p.y == p.y);
+  eaveDrips(c, 1.0, std::nan(""), 1, std::nan(""), a);
+  CHECK(a.empty());
+}
+
 static void testRainLean() {
   const Config& c = defaultConfig();
   std::vector<Particle> still, windy;
@@ -621,6 +689,7 @@ int main(int argc, char** argv) {
     {"falls", testFalls},
     {"echo_motes", testEchoMotes},
     {"smoke_home_and_dust", testSmokeHomeAndDust},
+    {"wet_ground", testWetGround},
   };
   int ran = 0;
   for (const T& t : tests) {

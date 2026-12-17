@@ -64,6 +64,12 @@ FCompactPoseBoneIndex FindBone(const FBoneContainer& BC, const TCHAR* Name)
 	return MeshIdx == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIdx));
 }
 
+// ANM-13 umbrella hold: right arm raised forward, forearm up, hand about shoulder height in front.
+constexpr float kUmbrellaUpperDeg = 45.f;   // upperarm_r swing forward from the idle pose
+constexpr float kUmbrellaLowerDeg = 80.f;   // lowerarm_r bend up
+constexpr float kPropFadePerSec = 3.f;
+const TCHAR* const kRightArm[] = {TEXT("clavicle_r"), TEXT("upperarm_r"), TEXT("lowerarm_r"), TEXT("hand_r")};
+
 // Component-space rotation of a bone, from its local chain.
 FQuat ComponentRotation(const FCompactPose& Pose, FCompactPoseBoneIndex I)
 {
@@ -123,6 +129,9 @@ struct FIHLocoProxy : public FAnimInstanceProxy
 	float Bounce = kAdultBounce;
 	float Wobble = 0.f;
 	float PlayRateScale = 1.f;
+	// ANM-13 held prop, copied from the router.
+	bool bUmbrellaIn = false;
+	float UmbrellaWeight = 0.f;  // worker side
 	// ANM-04 activity clip, copied from the router.
 	const UAnimSequenceBase* ActivityIn = nullptr;
 	float ActivityRate = 1.f;
@@ -181,6 +190,7 @@ protected:
 			Mut->ActivityRetryAt = Now + 2.0;  // misses are cached by the catalog: a retry is cheap
 		}
 		ActivityIn = Mut->Activity;
+		bUmbrellaIn = R && R->GetAnimState().HeldProp == FName(TEXT("umbrella"));
 		const float ActRate = R ? R->GetAnimState().PlayRate : 1.f;
 		ActivityRate = (FMath::IsFinite(ActRate) && ActRate > 0.f) ? FMath::Clamp(ActRate, 0.25f, 3.f) : 1.f;
 		bAgePose = R && CVarAgePose.GetValueOnGameThread() != 0;
@@ -234,6 +244,7 @@ protected:
 			ActivityWeight = FMath::Min(ActivityWeight + Dt * kActivityFadePerSec, 1.f);
 		}
 		if (ActivityPlaying) ActivityTime += Dt * ActivityRate;
+		UmbrellaWeight = FMath::Clamp(UmbrellaWeight + (bUmbrellaIn ? Dt : -Dt) * kPropFadePerSec, 0.f, 1.f);
 	}
 
 	void EvalLoco(FPoseContext& Out)
@@ -324,6 +335,39 @@ protected:
 		}
 	}
 
+	// ANM-13: right arm holds an umbrella up (the body component puts the mesh in hand_r).
+	// From the idle pose (no swing), swing the upper arm forward and bend the forearm up,
+	// as component-space pitches about the lateral axis (same convention as the stoop).
+	void ApplyProp(FPoseContext& Out)
+	{
+		if (UmbrellaWeight <= kEps || Out.Pose.GetNumBones() == 0) return;
+		FCompactPose& Pose = Out.Pose;
+		const FBoneContainer& BC = Pose.GetBoneContainer();
+		if (Idle)
+		{
+			FPoseContext I(this);
+			SampleInto(Idle, IdleTime, I);
+			for (const TCHAR* Name : kRightArm)
+			{
+				const FCompactPoseBoneIndex B = FindBone(BC, Name);
+				if (!B.IsValid()) continue;
+				Pose[B].SetRotation(FQuat::Slerp(Pose[B].GetRotation(), I.Pose[B].GetRotation(), UmbrellaWeight).GetNormalized());
+			}
+		}
+		const FCompactPoseBoneIndex Upper = FindBone(BC, TEXT("upperarm_r"));
+		const FCompactPoseBoneIndex Lower = FindBone(BC, TEXT("lowerarm_r"));
+		if (!Upper.IsValid() || !Lower.IsValid()) return;
+		// Parents from the unmodified chain first (as ApplyAge), then apply.
+		const FCompactPoseBoneIndex UP = Pose.GetParentBoneIndex(Upper);
+		const FQuat PUpper = UP.IsValid() ? ComponentRotation(Pose, UP) : FQuat::Identity;
+		const FQuat PLower = ComponentRotation(Pose, Pose.GetParentBoneIndex(Lower));
+		// Positive pitch about +X swings a hanging arm (-Z) toward +Y, the mannequin's forward.
+		const FQuat QU(kLateral, FMath::DegreesToRadians(kUmbrellaUpperDeg) * UmbrellaWeight);
+		const FQuat QL(kLateral, FMath::DegreesToRadians(kUmbrellaLowerDeg) * UmbrellaWeight);
+		Pose[Upper].SetRotation((PUpper.Inverse() * QU * PUpper * Pose[Upper].GetRotation()).GetNormalized());
+		Pose[Lower].SetRotation((PLower.Inverse() * QL * PLower * Pose[Lower].GetRotation()).GetNormalized());
+	}
+
 	void EvalBase(FPoseContext& Output)
 	{
 		if (!Idle || MoveWeight >= 1.f - kEps)
@@ -366,6 +410,7 @@ protected:
 		}
 		// Age shapes activities too (an elder's stoop stays while they sit or talk).
 		ApplyAge(Output);
+		ApplyProp(Output);
 		return true;
 	}
 };

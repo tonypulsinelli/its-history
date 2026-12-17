@@ -105,8 +105,7 @@ void speechChecks(Report& r, Mix& m, int scale) {
     const size_t cap = maxChars < 8 ? 8 : maxChars;
     const std::string rp = "bubbleText(" + quoted(line) + ", " + std::to_string(maxChars) + ")";
     const size_t chars = charCount(out);
-    r.check(chars <= cap, "a bubble fits maxChars (" + std::to_string(chars) + " > " + std::to_string(cap) + " characters)", rp,
-            out == "Something private happened." || out == "Something private happened...." ? "UI-Q1 bubbleText's safeText fallback (27 bytes) ignores maxChars" : nullptr);
+    r.check(chars <= cap, "a bubble fits maxChars (" + std::to_string(chars) + " > " + std::to_string(cap) + " characters)", rp);
     // Up to 3 uncounted continuation bytes may lead and follow each character: 4n+3.
     r.check(out.size() <= 4 * cap + 3, "a bubble's bytes stay within 4 per allowed character (+3)", rp);
     r.check(clean(out), "a bubble never shows intimate wording", rp);
@@ -135,8 +134,7 @@ void speechChecks(Report& r, Mix& m, int scale) {
         if (s.personId == b.personId && (s.distanceCm != s.distanceCm || dist == 0.0)) dist = s.distanceCm;
       r.check(b.alpha >= 0.35f && b.alpha <= 1.0f, "bubble alpha 0.35..1 (" + fmt(b.alpha) + ")",
               "pickSpeechBubbles({personId " + std::to_string(b.personId) + ", onScreen, distanceCm " + fmt(dist) + ", line \"hi\"}, rules{fade " +
-                  fmt(rules.fadeFromCm) + ", hide " + fmt(rules.hideFromCm) + "})",
-              dist == dist ? nullptr : "UI-Q4 a NaN distance gives a speech bubble alpha of NaN");
+                  fmt(rules.fadeFromCm) + ", hide " + fmt(rules.hideFromCm) + "})");
       if (!b.toPlayer) seenOther = true;
       else r.check(!seenOther, "lines to the player come first", "pickSpeechBubbles");
     }

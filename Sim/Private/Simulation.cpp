@@ -509,10 +509,27 @@ bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn
   return true;
 }
 
-void PlayerApi::takeMedicine() {
-  if (!alive()) return;
+double PlayerApi::medicineCost() const {
+  const World& w = sim_.world();
+  const auto& hc = w.cfg.health;
+  return hc.medicineCourseCost * (w.clinicOpen ? 1.0 : hc.noClinicMedicineCostFactor);
+}
+
+bool PlayerApi::takeMedicine() {
+  if (!alive()) return false;
   World& w = world();
-  self().medicineUntil = w.today + w.cfg.health.playerMedicineDays;
+  const auto& hc = w.cfg.health;
+  Person& me = self();
+  if (me.medicineUntil != kNone && me.medicineUntil - w.today > hc.medicineRenewDays) return false; // still on a course
+  const double cost = medicineCost();
+  if (!std::isfinite(cost) || cost < 0.0) return false; // a broken config never pays the player
+  if (me.household == kNone || me.household >= HouseholdId(w.households.size())) return false;
+  Household& hh = w.household(me.household);
+  if (hh.dissolved || hh.wealth < cost) return false;
+  if (!spend()) return false;
+  hh.wealth -= cost;
+  me.medicineUntil = w.today + hc.playerMedicineDays;
+  return true;
 }
 
 void PlayerApi::die(const std::string& cause, bool bySuicide) {

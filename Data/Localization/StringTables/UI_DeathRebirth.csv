@@ -1,0 +1,26 @@
+Key,SourceString,Comment,MaxChars
+ui.death.cause_accident,An accident,Cause line when the game names no particular accident.,220
+ui.death.cause_caused_by,"{cause}, caused by {name}","Cause line. {cause} = the game's cause, e.g. ""Car accident""; {name} = who caused it.",220
+ui.death.cause_childbirth,Died in childbirth,Cause line.,220
+ui.death.cause_killed_by,Killed by {name},Cause line. {name} = full name of the person who caused the death.,220
+ui.death.cause_suicide,Died by suicide,Cause line. Plain and neutral; never a method.,220
+ui.death.epilogue,Nobody is left for you to be born as. The town lives out its last years without you.,Death screen when no rebirth is possible.,220
+ui.death.house_gone,"gone, rebuilt by someone else","The last home was torn down and rebuilt by others, lower case.",220
+ui.death.house_stage_derelict,derelict,"State of the character's last home, lower case.",220
+ui.death.house_stage_empty_lot,an empty lot,"State of the character's last home, lower case.",220
+ui.death.house_stage_pristine,well kept,"State of the character's last home, lower case.",220
+ui.death.house_stage_ruin,a ruin,"State of the character's last home, lower case.",220
+ui.death.house_stage_shabby,shabby,"State of the character's last home, lower case.",220
+ui.death.house_stage_worn,worn,"State of the character's last home, lower case.",220
+ui.death.kind_accident,Accident,"Kind of death, a label.",220
+ui.death.kind_childbirth,Childbirth,"Kind of death, a label.",220
+ui.death.kind_illness,Illness,"Kind of death, a label.",220
+ui.death.kind_killed,Killed,"Kind of death, a label; also the cause line when the killer is unknown.",220
+ui.death.kind_old_age,Old age,"Kind of death, a label; also the cause line for old age.",220
+ui.death.kind_suicide,Suicide,"Kind of death, a label. Never describe a method anywhere.",220
+ui.death.no_home,No home of their own,A birth candidate family with no house.,220
+ui.death.run_end_extinction,The last resident is gone. There is nobody left to be born as.,Run end text.,220
+ui.death.run_end_extinction_title,Extinction,Run end title (an achievement name).,220
+ui.death.run_end_no_births,Eighty years passed and no child was born. Your soul had nowhere to go.,Run end text.,220
+ui.death.run_end_over,The run is over.,Run end text.,220
+ui.death.run_end_title,The End,Run end title.,220

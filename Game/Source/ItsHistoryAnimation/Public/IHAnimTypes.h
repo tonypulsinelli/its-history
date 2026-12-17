@@ -96,6 +96,8 @@ struct ITSHISTORYANIMATION_API FIHAnimState
 	// WalkSpeedScale; babies crawl at the baby row unscaled). 0 = stand, and always 0 unless
 	// bMotionMatching (only computed while Motion Matching drives the body).
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float DesiredSpeedCmS = 0.f;
+	// Prop in hand (SetHeldProp): "umbrella" or None. The ANM-10 body shows it and holds it up.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") FName HeldProp;
 	// True while UIHLocomotionComponent drives the body from the hidden GASP mannequin.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bMotionMatching = false;
 };

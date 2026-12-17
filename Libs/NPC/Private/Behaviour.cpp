@@ -104,6 +104,13 @@ const char* idleAnim(const Tuning& t, Activity act, Role role, Stage stage, Mood
   return last;
 }
 
+bool carriesUmbrella(const Town& town, const Tuning& t, const Person& p) {
+  if (town.cal.weather.rain < t.umbrellaRain) return false;
+  if (p.stage == Stage::Infant || p.stage == Stage::Child) return false;
+  Roll r(p.seed, uint64_t(uint32_t(town.cal.dayIndex)), kSaltUmbrella);
+  return r.next() < t.umbrellaShare;
+}
+
 const WalkStyle* walkStyle(const Tuning& t, Stage stage, Mood mood, double age, double frailty) {
   for (const WalkStyle& w : t.walks) {
     if (!(w.stages & stageBit(stage))) continue;
@@ -143,6 +150,13 @@ Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& t, I
     bool bags = k > 0 && plan->blocks[k - 1].act == Activity::Errand && p->stage != Stage::Child && p->stage != Stage::Infant;
     w.anim = bags ? "carry_groceries" : (ws ? ws->anim.c_str() : "loco_walk");
     w.walkSpeedMul = ws ? ws->speedMul : 1.0;
+    // Caught in the rain without an umbrella: hurry (not elders, anyone past hurryMaxAge, the grieving, or anyone carrying bags).
+    const double rain = town.cal.weather.rain;
+    if (!bags && rain >= t.hurryRain && !t.hurryAnim.empty() && p->stage != Stage::Infant && p->stage != Stage::Elder &&
+        p->age <= t.hurryMaxAge && plan->mood != Mood::Grieving && !carriesUmbrella(town, t, *p)) {
+      w.anim = t.hurryAnim.c_str();
+      w.walkSpeedMul = t.hurrySpeedMul;
+    }
   } else if (b.act == Activity::Carried) {
     // Wherever the carer is, in their arms or the stroller, walking or not.
     Whereabouts c = b.with != kNone && b.with != person ? whereabouts(day, town, t, b.with, minute) : Whereabouts();
@@ -175,6 +189,7 @@ Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& t, I
       }
     }
   }
+  if (w.outdoors && b.act != Activity::Carried && carriesUmbrella(town, t, *p)) w.prop = "umbrella";
   return w;
 }
 
@@ -406,6 +421,33 @@ Id placeOf(const TownDay& day, const Town& town, const Tuning& t, Id person, int
   for (const Person& p : town.people)
     if (p.id == person && p.player) return kNone;
   return restingPlace(day, town, t, whereabouts(day, town, t, person, minute), minute);
+}
+
+std::vector<HouseState> houseStates(const TownDay& day, const Town& town, const Tuning& t, int minute) {
+  std::vector<HouseState> out;
+  std::map<Id, size_t> at;
+  for (const Place& pl : town.places) {
+    if (pl.role != Role::Home) continue;
+    at.emplace(pl.id, out.size());
+    HouseState h;
+    h.house = pl.id;
+    out.push_back(h);
+  }
+  for (const Person& p : town.people) {
+    if (p.player) continue;
+    const Whereabouts w = whereabouts(day, town, t, p.id, minute);
+    const Id place = restingPlace(day, town, t, w, minute);
+    const auto it = at.find(place);
+    if (it == at.end()) continue;
+    HouseState& h = out[it->second];
+    ++h.occupants;
+    // A baby asleep in its crib, or in the arms of someone asleep, is asleep.
+    const bool sleeping = w.act == Activity::Sleep ||
+                          (w.act == Activity::Carried && w.with != kNone && whereabouts(day, town, t, w.with, minute).act == Activity::Sleep);
+    if (sleeping) ++h.asleep;
+  }
+  std::sort(out.begin(), out.end(), [](const HouseState& a, const HouseState& b) { return a.house < b.house; });
+  return out;
 }
 
 std::vector<Id> peopleAt(const TownDay& day, const Town& town, const Tuning& t, Id place, int minute) {

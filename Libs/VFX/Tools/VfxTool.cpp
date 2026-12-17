@@ -61,6 +61,17 @@ static uint64_t golden() {
     mixd(dryv);
     footDust(c, dryv, 40.0 * s, uint64_t(s), s * 0.61, puffs);
     for (const Puff& p : puffs) { mixd(p.x); mixd(p.y); mixd(p.z); mixd(p.alpha); }
+    // Wet ground.
+    Weather ww; ww.rain = (s % 4) * 0.33; ww.snow = (s % 3) * 0.5; ww.snowCover = (s % 2) * 0.8;
+    const WetLevels wl = evaluateWet(c, ww, s / 15.0, (s % 5) / 4.0);
+    mixd(wl.drip);
+    for (int k = 0; k < 3; ++k) {
+      mixd(wl.impact[k]);
+      wetImpacts(c, Impact(k), wl.impact[k], 0.75, s * 311.0, -s * 97.0, s * 0.41, puffs);
+      for (const Puff& p : puffs) { mixd(p.x); mixd(p.y); mixd(p.z); mixd(p.alpha); }
+    }
+    eaveDrips(c, wl.drip, 600.0 + s * 20.0, uint64_t(s) * 5, s * 0.83, puffs);
+    for (const Puff& p : puffs) { mixd(p.x); mixd(p.z); mixd(p.alpha); }
     // Echo motes.
     EchoInput ei; ei.strength = 60 + s * 3; ei.distanceCm = 200.0 * s; ei.timeSec = s * 0.9; ei.objectId = uint64_t(s) * 31;
     const EchoGlow eg = evaluateEcho(c, ei);

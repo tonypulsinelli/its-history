@@ -38,6 +38,7 @@
 #include "IHGameplaySubsystem.h"
 #include "IhUIConverters.h"
 #include "IhUISettings.h"
+#include "IhUIText.h"
 #include "IhUITheme.h"
 #include "IhViewModels.h"
 #include "InputAction.h"
@@ -298,6 +299,8 @@ UIhUISubsystem::~UIhUISubsystem()
 void UIhUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	// The UI's words (Libs/UI/Strings), before any view model is built.
+	IhUI::LoadUiText();
 	SimSubsystem = Collection.InitializeDependency<UIHSimSubsystem>();
 	if (!Raw)
 	{
