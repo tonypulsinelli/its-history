@@ -4099,6 +4099,47 @@ TEST_CASE(any_household_can_pay_for_building_work) {
   CHECK(w.household(hh).wealth == now);
 }
 
+TEST_CASE(the_gone_forget_but_the_living_and_past_selves_keep_their_ties) {
+  Fixture f(9);
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 40);
+  // A past self, with an opinion of someone who will die before the year turns.
+  const PersonId me = f.me().id;
+  PersonId x = kNone, y = kNone;
+  for (PersonId id : w.living) {
+    if (id == me || w.person(id).soul != kNone) continue;
+    if (x == kNone) x = id;
+    else if (y == kNone) y = id;
+  }
+  CHECK(x != kNone && y != kNone);
+  w.touch(me, x).affinity = -0.5;
+  w.touch(x, y).affinity = 0.4; // two townsfolk who knew each other
+  w.touch(y, x).affinity = 0.4;
+  // Someone alive who knew x: their list must keep its exact order.
+  PersonId z = kNone;
+  for (PersonId id : w.living)
+    if (id != me && id != x && id != y && w.person(id).soul == kNone) z = id;
+  CHECK(z != kNone);
+  w.touch(z, x);
+  sys::kill(w, x, "Fell", DeathKind::Accident);
+  sys::kill(w, y, "Fell", DeathKind::Accident);
+  f.sim.player().die("Fell", false);
+  const std::vector<PersonId> zBefore = w.contacts(z);
+  CHECK(!w.person(x).knowledge.empty());
+  for (int d = 0; d < kDaysPerYear + 7; ++d) f.sim.stepDay();
+  CHECK(w.person(x).knowledge.empty() && w.person(y).knowledge.empty());
+  CHECK(w.opinion(x, y) == nullptr && w.opinion(y, x) == nullptr); // two gone townsfolk
+  CHECK(w.opinion(me, x) != nullptr);                              // a past self keeps hers
+  CHECK(w.person(me).knowledge.empty());                           // (copied into pastLifeFacts at death)
+  CHECK(!w.soul(w.person(me).soul).pastLifeFacts.empty());
+  // The living keep their lists exactly (their order drives the RNG), dead entries included.
+  const std::vector<PersonId>& zAfter = w.contacts(z);
+  CHECK(zAfter.size() >= zBefore.size());
+  CHECK(std::equal(zBefore.begin(), zBefore.end(), zAfter.begin()));
+  for (const Person& p : w.people)
+    if (!p.alive()) CHECK(p.knowledge.empty());
+}
+
 TEST_CASE(the_player_can_ask_for_work_and_gets_first_look_at_openings) {
   Fixture f(9);
   World& w = f.w();

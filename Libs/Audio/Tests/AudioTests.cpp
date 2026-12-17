@@ -254,6 +254,47 @@ static void edgeInputs() {
   for (int i = 0; i < 24; ++i) CHECK(tonicForLife(i) == tonicForLife(i + 12 * 1000));
 }
 
+static void weather() {
+  WeatherInput dry; WeatherMix d = weatherMix(dry);
+  CHECK(d.rainLight == 0 && d.rainHeavy == 0 && d.wind == 0 && d.drips == 0 && d.snow == 0 && d.streetDuck == 1);
+  WeatherInput drizzle; drizzle.rain = 0.25; WeatherMix z = weatherMix(drizzle);
+  CHECK(z.rainLight > 0.5 && z.rainHeavy < 0.2 && z.streetDuck < 1);
+  WeatherInput pour; pour.rain = 1; pour.wind = 0.8; WeatherMix p = weatherMix(pour);
+  CHECK(p.rainHeavy == 1.0 && p.rainLight < 1e-9 && p.streetDuck >= 0.35 && p.streetDuck < 0.5);
+  CHECK(near(z.rainLight * z.rainLight + z.rainHeavy * z.rainHeavy, 1.0, 1e-6)); // equal power once present
+  WeatherInput after; after.wet = 0.8; CHECK(weatherMix(after).drips > 0.9);
+  WeatherInput afterRain = after; afterRain.rain = 0.5; CHECK(weatherMix(afterRain).drips == 0.0);
+  WeatherInput snowy; snowy.snow = 0.6; WeatherMix s = weatherMix(snowy);
+  CHECK(s.snow == 1.0 && s.streetDuck < 0.7 && s.rainLight == 0);
+  WeatherInput blizzard; blizzard.snow = 1; blizzard.rain = 1; blizzard.wind = 1;
+  CHECK(weatherMix(blizzard).streetDuck == 0.35);
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  WeatherInput junk; junk.rain = nan; junk.wind = nan; junk.wet = nan; junk.snow = nan;
+  WeatherMix j = weatherMix(junk); CHECK(std::isfinite(j.streetDuck) && j.rainLight == 0 && j.drips == 0);
+  // Thunder: deterministic, both kinds occur, delay = distance / speed of sound.
+  int nearCount = 0, farCount = 0, v1 = 0, v2 = 0;
+  for (int i = 0; i < 200; ++i) {
+    Thunder a = thunderForStrike(42, i, 0.5), b = thunderForStrike(42, i, 0.5);
+    CHECK(a.isNear == b.isNear && a.delaySeconds == b.delaySeconds && a.variation == b.variation);
+    CHECK(a.delaySeconds > 0.8 && a.delaySeconds < 12.0 && a.gain > 0.6 && a.gain <= 1.0);
+    CHECK(a.isNear == (a.delaySeconds < 1200.0 / 343.0));
+    (a.isNear ? nearCount : farCount)++;
+    (a.variation == 1 ? v1 : v2)++;
+  }
+  CHECK(nearCount > 10 && farCount > 10 && v1 > 50 && v2 > 50);
+  int nearStorm = 0;
+  for (int i = 0; i < 200; ++i) nearStorm += thunderForStrike(42, i, 1.0).isNear ? 1 : 0;
+  CHECK(nearStorm > nearCount); // a fierce storm strikes closer
+  // In the bed mix: weather follows the phase and ducks the street.
+  DirectorInput live; live.phase = Phase::Living; live.hour = 12; live.population = 200; live.weather.rain = 1;
+  BedMix lm = bedMix(live);
+  CHECK(lm.rainHeavy == 1.0 && lm.thrivingDay < 0.5 && lm.thrivingDay >= 0.35 - 1e-9);
+  live.phase = Phase::TimeSkip; CHECK(bedMix(live).rainHeavy == 0.0);
+  live.phase = Phase::Dying; CHECK(near(bedMix(live).rainHeavy, 0.5));
+  DirectorInput fair; fair.phase = Phase::Living; fair.hour = 12; fair.population = 200;
+  CHECK(bedMix(fair).thrivingDay == 1.0 && bedMix(fair).rainLight == 0.0);
+}
+
 int main() {
   headIsInvariant();
   tailsFillOneBar();
@@ -269,6 +310,7 @@ int main() {
   footsteps();
   skipCues();
   edgeInputs();
+  weather();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

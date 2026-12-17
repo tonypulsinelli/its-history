@@ -114,7 +114,7 @@
     180
    ],
    "height_cm": 140,
-   "note": "Parked in the parking lane at the road edge, nose along +X; z is the road under its middle; fields 7 and 8 are rise_x_deg (raises the nose) and rise_y_deg (raises local +Y). Era mix picked by PCG."
+   "note": "A hint only, not in the baked mesh: Vehicles (Libs/Vehicles) parks the real fleet at runtime. Parked in the parking lane at the road edge, nose along +X; z is the road under its middle; fields 7 and 8 are rise_x_deg (raises the nose) and rise_y_deg (raises local +Y)."
   },
   "bus_stop_sign": {
    "footprint_cm": [
