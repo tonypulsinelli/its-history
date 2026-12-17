@@ -107,6 +107,16 @@ public class ItsHistoryUI : ModuleRules
 				RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/UI/" + Path.GetFileName(Csv), Csv, StagedFileType.NonUFS);
 			}
 		}
+		// Narrative's achievement and UI-copy text (Localization's generated tables,
+		// read-only here; ih::ui::uiSharedTextTables()).
+		foreach (string Shared in new string[] { "Narrative_Achievements", "Narrative_UiStrings" })
+		{
+			string SharedCsv = Path.Combine(RepoRoot, "Data", "Localization", "StringTables", Shared + ".csv");
+			if (File.Exists(SharedCsv))
+			{
+				RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/Localization/StringTables/" + Shared + ".csv", SharedCsv, StagedFileType.NonUFS);
+			}
+		}
 
 		bool bRaw = bUseRawSim || System.Environment.GetEnvironmentVariable("IH_UI_USE_RAW_SIM") == "1";
 		PublicDefinitions.Add("IH_UI_USE_RAW_SIM=" + (bRaw ? "1" : "0"));

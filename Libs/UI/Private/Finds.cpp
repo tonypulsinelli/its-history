@@ -1,6 +1,8 @@
 // Notebook "Finds" (UI-26): records this life has read, and homes it has felt.
 #include "ItsHistoryUI/Finds.h"
 
+#include "ItsHistoryUI/UIText.h"
+
 #include <algorithm>
 
 #include "ItsHistoryUI/ContentSafety.h"
@@ -19,11 +21,6 @@ constexpr double kWornBelow = 40.0;
 // Narrative's ui_strings.json ids are lowercase snake_case: "notebook_record_death_record".
 const char* const kKindKeys[] = {"birth_record", "death_record", "marriage_record", "deed", "newspaper", "diary",
                                  "letter", "dead_letter", "headstone", "almanac", "will"};
-const char* const kKindHeadings[] = {
-    "From the Register of Births", "From the Register of Deaths", "From the Register of Marriages",
-    "From the deeds at Town Hall", "From the Marrow Falls Courier", "From a diary",
-    "A letter",                    "A sealed letter from the archive", "Read at the cemetery",
-    "From the Almanac at Town Hall", "From a will on file"};
 constexpr size_t kKinds = sizeof(kKindKeys) / sizeof(kKindKeys[0]);
 
 size_t kindIndex(FindKind k) {
@@ -65,16 +62,21 @@ std::vector<std::string> recordLines(const FindInput& r) {
 
 }  // namespace
 
-std::string findKindHeading(FindKind kind) { return kKindHeadings[kindIndex(kind)]; }
+std::string findKindHeading(FindKind kind) {
+  return tr("strings.notebook_record_" + std::string(kKindKeys[kindIndex(kind)]) + ".text");
+}
 
 std::string findKindKey(FindKind kind) { return std::string("notebook_record_") + kKindKeys[kindIndex(kind)]; }
 
 FindsVM buildFinds(const std::vector<FindInput>& records, const std::vector<FoundHomeInput>& homes,
                    const FindsWords& words) {
   FindsVM vm;
-  vm.header = safeText(words.header);
-  vm.empty = safeText(words.empty);
-  vm.homesHeader = safeText(words.homesHeader);
+  vm.header = safeText(blank(words.header) ? tr("strings.notebook_finds_header.text") : words.header);
+  vm.empty = safeText(blank(words.empty) ? tr("strings.notebook_finds_empty.text.v0") : words.empty);
+  vm.homesHeader = safeText(blank(words.homesHeader) ? tr("strings.notebook_finds_house_header.text") : words.homesHeader);
+  const std::string echoWords = blank(words.echo) ? tr("strings.notebook_finds_echo.text.v0") : words.echo;
+  const std::string wearWords = blank(words.wear) ? tr("ui.notebook.finds_wear") : words.wear;
+  const std::string homeWords = blank(words.homeLine) ? tr("ui.notebook.finds_home_line") : words.homeLine;
 
   std::vector<const FindInput*> order;
   for (const FindInput& r : records) {
@@ -98,13 +100,13 @@ FindsVM buildFinds(const std::vector<FindInput>& records, const std::vector<Foun
     row.title = safeText(clip(r->title, 200));
     row.lines = recordLines(*r);
     std::string meta;
-    if (r->yearWritten > 0) meta = "Year " + std::to_string(r->yearWritten);
+    if (r->yearWritten > 0) meta = tr("ui.skip.year", {{"year", r->yearWritten}});
     const std::string place = safeText(clip(r->place, 120));
-    if (!blank(place)) meta += (meta.empty() ? "" : " \xC2\xB7 ") + place;
+    if (!blank(place)) meta = meta.empty() ? place : tr("ui.notebook.finds_meta", {{"year", meta}, {"place", place}});
     row.meta = meta;
-    if (r->condition < kWornBelow) row.wear = safeText(words.wear);
+    if (r->condition < kWornBelow) row.wear = safeText(wearWords);
     row.echo = r->echo;
-    if (r->echo) row.echoLine = safeText(words.echo);
+    if (r->echo) row.echoLine = safeText(echoWords);
     vm.finds.push_back(std::move(row));
   }
 
@@ -125,7 +127,7 @@ FindsVM buildFinds(const std::vector<FindInput>& records, const std::vector<Foun
     FoundHomeRowVM row;
     row.buildingId = h->buildingId;
     row.name = safeText(clip(h->name, 120));
-    row.line = safeText(words.homeLine);
+    row.line = safeText(homeWords);
     vm.homes.push_back(std::move(row));
   }
   vm.isEmpty = vm.finds.empty() && vm.homes.empty();
