@@ -23,6 +23,21 @@ public:
 		LOCTABLE_FROMFILE_GAME("ItsHistory.Narrative_SimFallbacks", "ItsHistory.Narrative_SimFallbacks", "ItsHistory/Core/Data/Localization/StringTables/Narrative_SimFallbacks.csv");
 		LOCTABLE_FROMFILE_GAME("ItsHistory.Narrative_Town", "ItsHistory.Narrative_Town", "ItsHistory/Core/Data/Localization/StringTables/Narrative_Town.csv");
 		LOCTABLE_FROMFILE_GAME("ItsHistory.Narrative_UiStrings", "ItsHistory.Narrative_UiStrings", "ItsHistory/Core/Data/Localization/StringTables/Narrative_UiStrings.csv");
+		// UI tables (Localization #298, UI-28). IhUI's own loader reads the CSVs for Libs/UI and registers nothing.
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_Common", "ItsHistory.UI_Common", "ItsHistory/Core/Data/Localization/StringTables/UI_Common.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_DayPlan", "ItsHistory.UI_DayPlan", "ItsHistory/Core/Data/Localization/StringTables/UI_DayPlan.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_DeathRebirth", "ItsHistory.UI_DeathRebirth", "ItsHistory/Core/Data/Localization/StringTables/UI_DeathRebirth.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_Echo", "ItsHistory.UI_Echo", "ItsHistory/Core/Data/Localization/StringTables/UI_Echo.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_HouseKit", "ItsHistory.UI_HouseKit", "ItsHistory/Core/Data/Localization/StringTables/UI_HouseKit.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_Hud", "ItsHistory.UI_Hud", "ItsHistory/Core/Data/Localization/StringTables/UI_Hud.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_LifeLength", "ItsHistory.UI_LifeLength", "ItsHistory/Core/Data/Localization/StringTables/UI_LifeLength.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_Notebook", "ItsHistory.UI_Notebook", "ItsHistory/Core/Data/Localization/StringTables/UI_Notebook.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_Omen", "ItsHistory.UI_Omen", "ItsHistory/Core/Data/Localization/StringTables/UI_Omen.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_Safety", "ItsHistory.UI_Safety", "ItsHistory/Core/Data/Localization/StringTables/UI_Safety.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_SettingsMenu", "ItsHistory.UI_SettingsMenu", "ItsHistory/Core/Data/Localization/StringTables/UI_SettingsMenu.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_SkipOverlay", "ItsHistory.UI_SkipOverlay", "ItsHistory/Core/Data/Localization/StringTables/UI_SkipOverlay.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_TimeSkip", "ItsHistory.UI_TimeSkip", "ItsHistory/Core/Data/Localization/StringTables/UI_TimeSkip.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_Wheel", "ItsHistory.UI_Wheel", "ItsHistory/Core/Data/Localization/StringTables/UI_Wheel.csv");
 	}
 };
 
