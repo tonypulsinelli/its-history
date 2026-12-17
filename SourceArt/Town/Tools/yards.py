@@ -107,6 +107,11 @@ SLOTS = {
 for _k, _v in SLOTS.items():
     tm.SLOTS.setdefault(_k, _v)
 
+# TWN-16: only the paving is baked (front walks and driveways, ramped to the sidewalks). World's
+# runtime dressing (AIHStreetDressing, WLD-10) owns fences, mailboxes and back-yard props, and
+# Vehicles the cars; their rows stay in yard_dressing.json as measured position hints.
+BAKED_SLOTS = ("Concrete", "Asphalt")
+
 pick = dist.pick
 GRID = 20.0
 
@@ -587,6 +592,8 @@ class Yards:
         for lot in houses:
             self.lot(lot)
         self.fences()
+        for m in self.meshes.values():  # bake only the paving (TWN-16)
+            m.slots = {k: v for k, v in m.slots.items() if k in BAKED_SLOTS}
         return self
 
     # ------------------------------------------------------------------ output
