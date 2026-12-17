@@ -28,6 +28,23 @@ namespace
 		return FString();
 	}
 
+	// Interiors' props (Data/Interiors/props.csv): packaged copy, then the repo.
+	FString FindPropsCsv()
+	{
+		const FString Candidates[] = {
+			FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Interiors/props.csv"),
+			FPaths::ProjectDir() / TEXT("../Data/Interiors/props.csv"),
+		};
+		for (const FString& C : Candidates)
+		{
+			if (FPaths::FileExists(C))
+			{
+				return FPaths::ConvertRelativePathToFull(C);
+			}
+		}
+		return FString();
+	}
+
 	bool ReadVector(const TArray<TSharedPtr<FJsonValue>>& Values, FVector& Out)
 	{
 		if (Values.Num() != 3) return false;
@@ -62,13 +79,58 @@ void FIHBuildKit::Load()
 		return;
 	}
 	TArray<FString> ModuleFiles;
-	if (!LoadFile(KitPath, &ModuleFiles)) return;
+	if (!LoadFile(KitPath, &ModuleFiles))
+	{
+		LoadInteriorProps();
+		return;
+	}
 	const FString Dir = FPaths::GetPath(KitPath);
 	for (const FString& File : ModuleFiles)
 	{
 		LoadFile(Dir / File, nullptr);
 	}
 	UE_LOG(LogItsHistory, Log, TEXT("Build kit: %d modules from %s (+%d module files)"), Modules.Num(), *KitPath, ModuleFiles.Num());
+	LoadInteriorProps();
+}
+
+void FIHBuildKit::LoadInteriorProps()
+{
+	// Buy-catalog furniture that Interiors already makes (BLD-12): kit_module
+	// "INT:<propId>" draws /Game/ItsHistory/Interiors/Props/SM_INT_<propId> at
+	// its real size (props.csv w across the front, d front to back, h; cm),
+	// never stretched to the catalog footprint.
+	const FString Path = FindPropsCsv();
+	FString Text;
+	if (Path.IsEmpty() || !FFileHelper::LoadFileToString(Text, *Path))
+	{
+		UE_LOG(LogItsHistory, Log, TEXT("Build kit: Data/Interiors/props.csv not found; INT: pieces draw as blocks."));
+		return;
+	}
+	TArray<FString> Lines;
+	Text.ParseIntoArrayLines(Lines, true);
+	int32 IdCol = -1, WCol = -1, DCol = -1, HCol = -1, Added = 0;
+	for (const FString& Line : Lines)
+	{
+		if (Line.StartsWith(TEXT("#"))) continue;
+		TArray<FString> F;
+		Line.ParseIntoArray(F, TEXT(","), false);
+		if (IdCol < 0)
+		{
+			IdCol = F.IndexOfByKey(TEXT("id"));
+			WCol = F.IndexOfByKey(TEXT("w"));
+			DCol = F.IndexOfByKey(TEXT("d"));
+			HCol = F.IndexOfByKey(TEXT("h"));
+			if (IdCol < 0 || WCol < 0 || DCol < 0 || HCol < 0) return;
+			continue;
+		}
+		if (F.Num() <= FMath::Max(FMath::Max(IdCol, WCol), FMath::Max(DCol, HCol)) || F[IdCol].IsEmpty()) continue;
+		FIHBuildKitModule M;
+		M.Id = TEXT("SM_INT_") + F[IdCol];
+		M.Size = FVector(FCString::Atof(*F[DCol]), FCString::Atof(*F[WCol]), FCString::Atof(*F[HCol]));
+		Modules.Add(TEXT("INT:") + F[IdCol], MoveTemp(M));
+		++Added;
+	}
+	UE_LOG(LogItsHistory, Log, TEXT("Build kit: %d Interiors props from %s"), Added, *Path);
 }
 
 bool FIHBuildKit::LoadFile(const FString& Path, TArray<FString>* OutModuleFiles)
@@ -185,5 +247,10 @@ FString FIHBuildKit::VariantMeshName(const FString& ModuleId, const FString& Var
 
 FString FIHBuildKit::MeshObjectPath(const FString& MeshName)
 {
+	// Interiors' props (kit_module "INT:<propId>") live in their own folder.
+	if (MeshName.StartsWith(TEXT("SM_INT_")))
+	{
+		return FString::Printf(TEXT("/Game/ItsHistory/Interiors/Props/%s.%s"), *MeshName, *MeshName);
+	}
 	return FString::Printf(TEXT("/Game/ItsHistory/World/Kit/%s.%s"), *MeshName, *MeshName);
 }

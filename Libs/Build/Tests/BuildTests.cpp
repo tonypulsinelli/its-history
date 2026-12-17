@@ -108,7 +108,16 @@ static void kitModulesExist() {
       q = kit.find('"', e + 1);
     }
   }
+  // "INT:<propId>" pieces use Interiors' prop meshes (BLD-12): the prop must be in props.csv.
+  const std::string props = "\n" + readFile(std::string(IHB_DATA_DIR) + "/../Interiors/props.csv");
+  CHECK(props.size() > 1);
   for (const PieceDef& d : g_cat.pieces) {
+    if (d.kitModule.compare(0, 4, "INT:") == 0) {
+      const bool found = props.find("\n" + d.kitModule.substr(4) + ",") != std::string::npos;
+      if (!found) std::printf("  %s: Interiors prop %s not in Data/Interiors/props.csv\n", d.id.c_str(), d.kitModule.c_str() + 4);
+      CHECK(found);
+      continue;
+    }
     if (d.kitModule.empty() || d.kitModule.compare(0, 4, "TBD:") == 0) continue;
     size_t a = 0;
     while (a <= d.kitModule.size()) {

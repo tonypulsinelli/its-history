@@ -940,7 +940,8 @@ UStaticMesh* AIHBuildPreview::LoadKitMesh(const FString& MeshName)
 	KitMeshCache.Add(Key, Loaded);
 	if (!Loaded)
 	{
-		WarnOnce(MeshName, FString::Printf(TEXT("%s isn't imported (run SourceArt/World/Editor/ith_import_kit.py); drawing a block."), *Path));
+		WarnOnce(MeshName, FString::Printf(TEXT("%s isn't imported (%s); drawing a block."), *Path,
+			MeshName.StartsWith(TEXT("SM_INT_")) ? TEXT("Interiors: Game/Scripts/ith_int_props.py") : TEXT("run SourceArt/World/Editor/ith_import_kit.py")));
 	}
 	return Loaded;
 }
