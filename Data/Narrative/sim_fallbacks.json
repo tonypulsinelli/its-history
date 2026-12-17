@@ -116,6 +116,16 @@
       "text": "{name} was promoted at {place}"
     },
     {
+      "id": "fact.taken_on",
+      "text": "{name} was taken on at {place}",
+      "note": "The player asked for work and got it (SIM-23)."
+    },
+    {
+      "id": "fact.lost_place",
+      "text": "{name} lost a place at {place}",
+      "note": "Displaced when the player was taken on (SIM-23)."
+    },
+    {
       "id": "fact.moved_in",
       "text": "{people} moved into {place}",
       "note": "{people} is a list of residents."

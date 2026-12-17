@@ -104,6 +104,7 @@ void remarkOnLikeness(World& w, PersonId newborn);
 double lifestyleFactor(const World& w, double healthScore);
 int careerLevelOf(const World& w, const Person& p); // 0 without a job
 double performanceOf(const World& w, const Person& p);
+bool applyForJob(World& w, PersonId pid, BuildingId at); // SIM-23
 void yearlyCareers(World& w);
 void yearlyRecognition(World& w);
 void checkExtinction(World& w);
