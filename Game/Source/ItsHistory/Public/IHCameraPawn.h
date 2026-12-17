@@ -60,4 +60,8 @@ protected:
 	float CurrentYaw = -30.f;
 	float CurrentPitch = -42.f;
 	float CurrentDistance = 2400.f;
+	// SLC-32: the follow camera swings round to an open side instead of pulling in against a roof.
+	void KeepLensClear(float DeltaSeconds);
+	float ClearCheckIn = 0.f;
+	float OrbitHoldoff = 0.f; // seconds after a player orbit before we steer the yaw ourselves
 };

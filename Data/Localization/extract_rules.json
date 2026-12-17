@@ -66,6 +66,7 @@
       "file": "beats.json",
       "table": "Narrative_Beats",
       "text": [
+        { "path": "decks[deck].kicker", "context": "Header over every card of a quiet-day deck (shown instead of 'At <workplace>'), e.g. 'In retirement'." },
         { "path": "decks[~].cards[id].text", "context": "Beat card text on a played day at school or work (second person)." },
         { "path": "decks[~].cards[id].choices[#].label", "context": "A choice button on a beat card. Keep it short." },
         { "path": "decks[~].cards[id].choices[#].result", "context": "Result shown after the player picks this choice." },
@@ -75,7 +76,7 @@
         { "path": "darePlaces[place].name", "context": "Display name of a place a dare happens at." },
         { "path": "darePlaces[place].labelOverride", "context": "Label of the dare action at this place (replaces the Gameplay dare label)." }
       ],
-      "internal": [ "designNotes[]", "decks[].deck", "decks[].cards[].stage", "decks[].cards[].choices[].moodlet", "darePlaces[].place", "darePlaces[].landmark", "chapters[].stage" ]
+      "internal": [ "designNotes[]", "decks[].deck", "decks[].quiet", "decks[].cards[].stage", "decks[].cards[].choices[].moodlet", "darePlaces[].place", "darePlaces[].landmark", "chapters[].stage" ]
     },
     {
       "file": "causal_loops.json",
@@ -168,6 +169,7 @@
         { "path": "causeKeys.items[id].diedLine", "context": "The only allowed wording for a death by suicide; never a method." },
         { "path": "templates.*.format", "context": "Layout of a record: fixed header text plus {slot_*} lines the game fills." },
         { "path": "templates.*.body", "context": "Main line of a public record, in the voice of the Town Hall clerk." },
+        { "path": "templates.AdoptionRecord.body.*", "context": "Main line of an adoption record, in the voice of the Town Hall clerk. couple = two parents, single = one parent." },
         { "path": "templates.*.clerkNote", "context": "Clerk's note at the end of a public record." },
         { "path": "templates.*.formatNoEpitaph", "context": "Headstone layout with no epitaph." },
         { "path": "templates.DeathRecord.byCause.*", "context": "Death register line for this cause." },
@@ -296,6 +298,14 @@
       "table": "Narrative_UiStrings",
       "text": [
         { "path": "strings[id].text", "context": "UI copy (title, menus, death card, time skip, rebirth, run end, notebook headers)." }
+      ],
+      "internal": []
+    },
+    {
+      "file": "sim_fallbacks.json",
+      "table": "Narrative_SimFallbacks",
+      "text": [
+        { "path": "lines[id].text", "keyParts": [1], "context": "A fact or record line the sim writes (SIM-27). The sim stores this row's id plus args, and the game renders it in the reader's language. The key is the sim's templateId after 'Narrative_SimFallbacks/'." }
       ],
       "internal": []
     }

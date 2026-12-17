@@ -1,6 +1,7 @@
 #include "ItsHistoryUI/LifeLength.h"
 
 #include "ItsHistory/Types.h"
+#include "ItsHistoryUI/UIText.h"
 
 #include <cmath>
 
@@ -109,8 +110,7 @@ std::vector<LifePresetVM> lifePresets(const SimConfig& cfg) {
     v.isDefault = v.preset == def;
     v.inConfig = lifeFindPreset(cfg, v.name) != nullptr;
     const long rounded = std::lround(v.hoursPerLife);
-    v.hoursText = rounded == 1 ? std::string("About 1 hour a life")
-                               : "About " + std::to_string(rounded < 1 ? 1 : rounded) + " hours a life";
+    v.hoursText = tr("ui.life.hours_a_life", {{"hours", int64_t(rounded < 1 ? 1 : rounded)}});
     out.push_back(v);
   }
   return out;

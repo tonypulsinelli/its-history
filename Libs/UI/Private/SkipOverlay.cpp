@@ -1,14 +1,14 @@
 #include "ItsHistoryUI/SkipOverlay.h"
 
 #include "ItsHistoryUI/ContentSafety.h"
+#include "ItsHistoryUI/UIText.h"
 
 namespace ih {
 namespace ui {
 
 std::string yearsLaterTitle(int gapYears) {
-  if (gapYears <= 0) return "The same day";
-  if (gapYears == 1) return "1 year later";
-  return std::to_string(gapYears) + " years later";
+  if (gapYears <= 0) return tr("ui.skip.same_day");
+  return tr("ui.skip.years_later", {{"years", gapYears}});
 }
 
 std::string groupedNumber(int n) {
@@ -23,6 +23,16 @@ std::string groupedNumber(int n) {
   return negative ? "-" + out : out;
 }
 
+namespace {
+
+// "Year 68": the caller's prefix when it gives one, else the UI's table row.
+std::string skipYearLabel(const std::string& yearPrefix, int year) {
+  if (!yearPrefix.empty()) return yearPrefix + std::to_string(year);
+  return tr("ui.skip.year", {{"year", year}});
+}
+
+}  // namespace
+
 SkipOverlayVM buildSkipOverlay(const SkipFrameIn& frame, const std::vector<SkipHeadline>& headlines,
                                const std::string& loopTitle, const std::string& yearPrefix) {
   SkipOverlayVM vm;
@@ -32,9 +42,10 @@ SkipOverlayVM buildSkipOverlay(const SkipFrameIn& frame, const std::vector<SkipH
   // The counter only while the years roll and under the title; a loop has no years.
   if (!loop && counting && frame.yearShown > 0) {
     vm.showCounter = true;
-    vm.counter = safeText(yearPrefix + std::to_string(frame.yearShown));
+    vm.counter = safeText(skipYearLabel(yearPrefix, frame.yearShown));
     if (frame.populationShown > 0) {
-      vm.population = groupedNumber(frame.populationShown) + (frame.populationShown == 1 ? " person" : " people");
+      vm.population = tr("ui.skip.population",
+                         {{"people", frame.populationShown}, {"count", groupedNumber(frame.populationShown)}});
     }
   }
 
@@ -49,7 +60,7 @@ SkipOverlayVM buildSkipOverlay(const SkipFrameIn& frame, const std::vector<SkipH
       text = text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
       vm.showHeadline = true;
       vm.headline = text;
-      vm.headlineYear = h.year > 0 ? safeText(yearPrefix + std::to_string(h.year)) : std::string();
+      vm.headlineYear = h.year > 0 ? safeText(skipYearLabel(yearPrefix, h.year)) : std::string();
       vm.headlineAlpha = frame.headlineAlpha > 1.0f ? 1.0f : frame.headlineAlpha;
       break;
     }
@@ -58,7 +69,7 @@ SkipOverlayVM buildSkipOverlay(const SkipFrameIn& frame, const std::vector<SkipH
   if (frame.titleVisible) {
     vm.showTitle = true;
     if (frame.kind == SkipKind::RunEnd) {
-      vm.title = "Nobody left to be born as";
+      vm.title = tr("ui.skip.run_end");
     } else if (loop) {
       const std::string name = safeText(loopTitle);
       vm.title = name.empty() ? yearsLaterTitle(0) : name;

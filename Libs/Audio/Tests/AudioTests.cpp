@@ -1,5 +1,6 @@
 // Small self-contained tests for the audio core.
 // Run: cmake -S Libs/Audio -B build/audio && cmake --build build/audio && ctest --test-dir build/audio
+#include <cstring>
 #include "ItsHistoryAudio/AudioState.h"
 #include "ItsHistoryAudio/Director.h"
 #include "ItsHistoryAudio/Motif.h"
@@ -295,6 +296,119 @@ static void weather() {
   CHECK(bedMix(fair).thrivingDay == 1.0 && bedMix(fair).rainLight == 0.0);
 }
 
+static void vehicles() {
+  CHECK(vehicleFamilyFromName("VEH_Car80s") == VehicleFamily::Car80s);
+  CHECK(vehicleFamilyFromName("veh_bus") == VehicleFamily::Bus && vehicleFamilyFromName("EV") == VehicleFamily::EV);
+  CHECK(vehicleFamilyFromName("VEH_Hovercraft") == VehicleFamily::Unknown && vehicleFamilyFromName(nullptr) == VehicleFamily::Unknown);
+  CHECK(std::string(vehicleFamilyName(VehicleFamily::CarModern)) == "CarModern");
+  // Every family's events match the manifest's keys (VEH_<Family>_Idle/_Drive).
+  for (VehicleFamily f : {VehicleFamily::Car80s, VehicleFamily::Car90s, VehicleFamily::CarModern, VehicleFamily::Truck, VehicleFamily::Bus}) {
+    CHECK(std::string(vehicleIdleEvent(f)) == std::string("VEH_") + vehicleFamilyName(f) + "_Idle");
+    CHECK(std::string(vehicleDriveEvent(f)) == std::string("VEH_") + vehicleFamilyName(f) + "_Drive");
+  }
+  CHECK(std::string(vehicleIdleEvent(VehicleFamily::EV)).empty() && std::string(vehicleDriveEvent(VehicleFamily::EV)) == "VEH_EV_Drive");
+  CHECK(std::string(vehicleDriveEvent(VehicleFamily::Bike)) == "VEH_Bike_Freewheel" && std::string(vehicleHornEvent(VehicleFamily::Bike)) == "VEH_Bike_Bell");
+  CHECK(std::string(vehicleHornEvent(VehicleFamily::Bus)) == "VEH_Horn_Bus" && std::string(vehicleHornEvent(VehicleFamily::EV)) == "VEH_Horn_Modern");
+  // Parked is silent; waiting idles; cruising drives; equal power across the change.
+  VehicleVoice parked = vehicleVoice(VehicleFamily::Car80s, 0, false, VehicleMode::Parked, 0.5);
+  CHECK(parked.idle == 0 && parked.drive == 0 && parked.rattle == 0);
+  VehicleVoice wait = vehicleVoice(VehicleFamily::Car80s, 0, false, VehicleMode::Waiting, 0);
+  CHECK(wait.idle == 1 && wait.drive == 0 && near(wait.pitch, 0.8));
+  VehicleVoice cruise = vehicleVoice(VehicleFamily::Car80s, 12, false, VehicleMode::Driving, 0);
+  CHECK(cruise.idle < 1e-9 && cruise.drive == 1 && near(cruise.pitch, 0.8 + 12.0 / 25.0));
+  VehicleVoice mid = vehicleVoice(VehicleFamily::Truck, 3.5, false, VehicleMode::Driving, 0);
+  CHECK(near(mid.idle * mid.idle + mid.drive * mid.drive, 1.0, 1e-9));
+  CHECK(vehicleVoice(VehicleFamily::Bus, 40, false, VehicleMode::Driving, 0).pitch == 1.6);
+  // EV: silent standing, whine when moving. Bike: only while rolling.
+  CHECK(vehicleVoice(VehicleFamily::EV, 0, false, VehicleMode::Waiting, 0).drive == 0);
+  CHECK(vehicleVoice(VehicleFamily::EV, 8, false, VehicleMode::Driving, 0).drive == 1);
+  CHECK(vehicleVoice(VehicleFamily::Bike, 0, false, VehicleMode::Waiting, 0).drive == 0);
+  CHECK(vehicleVoice(VehicleFamily::Bike, 5, false, VehicleMode::Driving, 0).drive == 1);
+  // Rattle follows wear, louder braking; NaN speed is treated as stopped.
+  VehicleVoice worn = vehicleVoice(VehicleFamily::Car80s, 10, false, VehicleMode::Driving, 0.8);
+  VehicleVoice wornBrake = vehicleVoice(VehicleFamily::Car80s, 10, true, VehicleMode::Driving, 0.8);
+  CHECK(worn.rattle > 0.7 && wornBrake.rattle == 1.0 && vehicleVoice(VehicleFamily::Car80s, 10, false, VehicleMode::Driving, 0).rattle == 0);
+  VehicleVoice junk = vehicleVoice(VehicleFamily::Car90s, std::numeric_limits<double>::quiet_NaN(), false, VehicleMode::Driving, std::numeric_limits<double>::quiet_NaN());
+  CHECK(junk.idle == 1 && junk.rattle == 0 && std::isfinite(junk.pitch));
+}
+
+static void scenes() {
+  using namespace iha;
+  CHECK(sceneCueAction("death.settle") == SceneAction::DeathSettle);
+  CHECK(sceneCueAction("death.music_stop") == SceneAction::MusicStop);
+  CHECK(sceneCueAction("Death.Silence") == SceneAction::Silence);
+  CHECK(sceneCueAction("death.release") == SceneAction::Release);
+  CHECK(sceneCueAction("birth.motif") == SceneAction::BirthMotif);
+  CHECK(sceneCueAction("birth.breath") == SceneAction::Breath);
+  CHECK(sceneCueAction("birth.face") == SceneAction::Face);
+  CHECK(sceneCueAction("birth.echo") == SceneAction::Echo);
+  CHECK(sceneCueAction("birth.handoff") == SceneAction::Handoff);
+  CHECK(sceneCueAction("milestone.in") == SceneAction::MilestoneIn);
+  CHECK(sceneCueAction("milestone.out") == SceneAction::MilestoneOut);
+  CHECK(sceneCueAction("milestone.wedding") == SceneAction::MilestoneCue);
+  CHECK(sceneCueAction("milestone.") == SceneAction::None);
+  CHECK(sceneCueAction("skip.land") == SceneAction::None);
+  CHECK(sceneCueAction("") == SceneAction::None);
+  CHECK(sceneCueAction(nullptr) == SceneAction::None);
+
+  CHECK(deathKindFromSceneArg(0) == DeathKind::None);
+  CHECK(deathKindFromSceneArg(1) == DeathKind::Illness);
+  CHECK(deathKindFromSceneArg(2) == DeathKind::OldAge);
+  CHECK(deathKindFromSceneArg(3) == DeathKind::Childbirth);
+  CHECK(deathKindFromSceneArg(4) == DeathKind::Accident);
+  CHECK(deathKindFromSceneArg(5) == DeathKind::Violence);
+  CHECK(deathKindFromSceneArg(6) == DeathKind::Other); // suicide: neutral
+  CHECK(deathKindFromSceneArg(-3) == DeathKind::Other);
+  CHECK(std::strcmp(birthMotifEvent(DeathKind::Other, false), "SCN_Birth_None") == 0);
+  CHECK(std::strcmp(birthMotifEvent(DeathKind::Violence, false), "SCN_Birth_Violence") == 0);
+  CHECK(std::strcmp(birthMotifEvent(DeathKind::OldAge, true), "SCN_Birth_Loop") == 0);
+  // Suicide's tail is the same as no tail at all: the music never marks it.
+  CHECK(motifTail(DeathKind::Other, RebirthKind::Normal) == motifTail(DeathKind::None, RebirthKind::Normal));
+
+  // The motif climbs to each life's key.
+  CHECK(motifPitchForLife(0) == 1.0);
+  for (int i = 0; i < 40; ++i) {
+    const double r = motifPitchForLife(i);
+    const int n = tonicForLife(i) - tonicForLife(0);
+    // r^12 == 2^n (checked by repeated multiplication, no pow)
+    double r12 = 1.0;
+    for (int k = 0; k < 12; ++k) r12 *= r;
+    double two = 1.0;
+    for (int k = 0; k < (n < 0 ? -n : n); ++k) two *= 2.0;
+    if (n < 0) two = 1.0 / two;
+    CHECK(r12 > two * 0.999999 && r12 < two * 1.000001);
+    CHECK(r >= 0.74 && r <= 1.42);
+  }
+  CHECK(motifPitchForLife(-5) == 1.0);
+  CHECK(facePitch(0) == 1.0 && facePitch(1) > 1.0 && facePitch(2) > facePitch(1) && facePitch(3) == 1.0);
+  CHECK(facePitch(-1) == 1.0);
+
+  CHECK(std::strcmp(milestoneEvent("milestone.school_bell"), "Milestone.SchoolBell") == 0);
+  CHECK(std::strcmp(milestoneEvent("graduated"), "Milestone.Proud") == 0);
+  CHECK(std::strcmp(milestoneEvent("milestone.Loss"), "Milestone.Sorrow") == 0);
+  CHECK(std::strcmp(milestoneEvent("milestone.recognize_grave"), "Milestone.Echo") == 0);
+  CHECK(std::strcmp(milestoneEvent("milestone.omen"), "Milestone.Echo") == 0);
+  CHECK(std::strcmp(milestoneEvent("milestone.first_word"), "Milestone.Tender") == 0);
+  CHECK(std::strcmp(milestoneEvent("milestone.something_new"), "Milestone.Tender") == 0);
+  CHECK(std::strcmp(milestoneEvent(nullptr), "Milestone.Tender") == 0);
+
+  SceneDuck d;
+  d = sceneDuckAfter(SceneAction::MusicStop, d);
+  CHECK(d.music == 0.0 && d.street == 1.0);
+  d = sceneDuckAfter(SceneAction::Silence, d);
+  CHECK(d.music == 0.0 && d.street == 0.0);
+  d = sceneDuckAfter(SceneAction::Release, d); // stays silent into the time-skip
+  CHECK(d.music == 0.0 && d.street == 0.0);
+  d = sceneDuckAfter(SceneAction::Handoff, d);
+  CHECK(d.music == 1.0 && d.street == 1.0);
+  d = sceneDuckAfter(SceneAction::MilestoneIn, d);
+  CHECK(d.music == kMilestoneMusic && d.street == kMilestoneStreet);
+  d = sceneDuckAfter(SceneAction::MilestoneCue, d);
+  CHECK(d.music == kMilestoneMusic);
+  d = sceneDuckAfter(SceneAction::MilestoneOut, d);
+  CHECK(d.music == 1.0 && d.street == 1.0);
+}
+
 int main() {
   headIsInvariant();
   tailsFillOneBar();
@@ -311,6 +425,8 @@ int main() {
   skipCues();
   edgeInputs();
   weather();
+  vehicles();
+  scenes();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

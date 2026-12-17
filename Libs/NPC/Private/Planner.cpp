@@ -341,8 +341,17 @@ void planPregnancy(Ctx& c, Sched& s) {
 
 bool stageIn(StageMask m, Stage s) { return (m & stageBit(s)) != 0; }
 
-double weightOf(const Ctx& c, const FreeActivity& f, const Person& p) {
+// Is plan minute `m` after dark (Tuning::darkHour for the season, till dawn)?
+bool darkAt(const Ctx& c, int m) {
+  double h = c.t.dayStartHour + double(m) / 60.0;
+  while (h >= 24.0) h -= 24.0;
+  const double dark = c.t.darkHour.v[size_t(c.town.cal.season) & 3u];
+  return h >= dark || h < c.t.dayStartHour;
+}
+
+double weightOf(const Ctx& c, const FreeActivity& f, const Person& p, int startMinute) {
   double w = f.weight * f.season.v[size_t(c.town.cal.season) & 3u];
+  if (darkAt(c, startMinute)) w *= f.darkMul;
   w *= lerp(1.0, f.rainMul, c.town.cal.weather.rain);
   w *= lerp(1.0, f.snowMul, c.town.cal.weather.snow);
   w *= 1.0 + f.sociability * (p.sociability - 0.5) * 2.0;
@@ -472,7 +481,7 @@ void planFree(Ctx& c, Sched& s) {
         if (f.act == Activity::Mourn && p.grievingFor == kNone && p.stage != Stage::Elder) continue;
         if ((f.role == Role::Home || f.act == Activity::Visit) && s.home == kNone && f.act != Activity::Visit) continue;
         if (f.role != Role::Home && f.role != Role::Street && pickPlace(c, f.role, s) == kNone) continue;
-        double w = weightOf(c, f, p);
+        double w = weightOf(c, f, p, t);
         if (w <= 0.0) continue;
         total += w;
         opts.emplace_back(k, w);

@@ -654,7 +654,8 @@ void AIHTownDirector::DespawnPerson(int32 PersonId)
 	{
 		if (*C) (*C)->Destroy();
 		People.Remove(PersonId);
-	}
+	}	IndoorDoor.Remove(PersonId);
+	GoingIn.Remove(PersonId);
 }
 
 void AIHTownDirector::ClearPeople()
@@ -665,6 +666,8 @@ void AIHTownDirector::ClearPeople()
 	}
 	People.Reset();
 	Agendas.Reset();
+	IndoorDoor.Reset();
+	GoingIn.Reset();
 	EngagedUntil.Reset();
 	if (PlayerCharacter)
 	{
@@ -961,6 +964,8 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 			C->MoveAlong(Route(SpawnAt, W.To), W.bIndoorGoal ? 70.f : 40.f);
 		}
 		C->SetPace(Pace * WalkSpeedMul.FindRef(W.Id, 1.f));
+		GoingIn.Remove(W.Id); // wanted outdoors again
+		if (W.bIndoorGoal) IndoorDoor.Add(W.Id, W.To); else IndoorDoor.Remove(W.Id);
 		if (bEngaged) continue; // a reaction owns the activity until it lapses
 		if (const FIHWhereabouts* WA = Whereabouts.Find(W.Id)) C->SetActivity(WA->AnimId, WA->FaceAnimId);
 		else C->SetActivity(NAME_None, NAME_None);
@@ -971,13 +976,31 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 		}
 		else if (!C->IsMoving() && W.bIndoorGoal && FVector::Dist2D(C->GetActorLocation(), W.To) < 150.f)
 		{
-			Keep.Remove(W.Id); // went inside
+			// At the door. If the plan still has them on the way (early arrival, paused clock, a shot's
+			// HourOverride), wait there; removing them now would respawn them part-way every few seconds.
+			const FIHWhereabouts* WA = Whereabouts.Find(W.Id);
+			if (!(WA && WA->bTravelling)) Keep.Remove(W.Id); // went inside
 		}
 	}
 	TArray<int32> Gone;
 	for (const TPair<int32, TObjectPtr<AIHCharacter>>& P : People)
 	{
-		if (!Keep.Contains(P.Key)) Gone.Add(P.Key);
+		if (Keep.Contains(P.Key)) continue;
+		AIHCharacter* C = P.Value;
+		const FVector* Door = IndoorDoor.Find(P.Key);
+		if (C && Door && !C->IsIndoors() && EngagedUntil.FindRef(P.Key) <= Now)
+		{
+			// The plan says they're inside, but the actor is still walking to that door: let it arrive.
+			const bool bAtDoor = !C->IsMoving() && FVector::Dist2D(C->GetActorLocation(), *Door) < 150.f;
+			FGoingIn* G = GoingIn.Find(P.Key);
+			if (!G)
+			{
+				G = &GoingIn.Add(P.Key, FGoingIn{*Door, Now + WalkInGraceSeconds});
+				if (!bAtDoor && FVector::Dist2D(C->GetMoveGoal(), *Door) > 200.f) C->MoveAlong(Route(C->GetActorLocation(), *Door), 70.f);
+			}
+			if (!bAtDoor && Now < G->Until) continue; // still walking in
+		}
+		Gone.Add(P.Key);
 	}
 	for (int32 Id : Gone) { DespawnPerson(Id); ReactedTo.Remove(Id); EngagedUntil.Remove(Id); }
 	UpdateReactions();

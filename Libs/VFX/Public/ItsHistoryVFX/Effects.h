@@ -114,6 +114,7 @@ EchoGlow evaluateEcho(const Config& c, const EchoInput& in);
 struct SmokeInput {
   uint64_t buildingId = 0;
   bool occupied = false;
+  double homeShare = -1.0; // share of residents home now (NPC whereabouts); <0 unknown = assume home
   bool hasChimney = true;  // from the kit; false for flats, shops without one
   double condition = 100;  // 0..100
   double season = 0.0;     // 0..4
@@ -161,6 +162,42 @@ void breathPuffs(const Config& c, double intensity, uint64_t personId, double t,
 // Puff::scale is the quad scale; colour is EchoDef::colour. `out` is cleared first.
 void echoMotes(const Config& c, const EchoGlow& g, uint64_t objectId, double extentX, double extentY, double extentZ,
                double t, std::vector<Puff>& out);
+
+// ---- Foot dust ------------------------------------------------------------------
+
+// How dry the ground is now, 0..1: summer peaks, rain and snow put it out.
+double groundDryness(const Config& c, double season, const Weather& w);
+
+// Dust behind one walker: a small puff at each step (steady cadence, alternating
+// feet), left where it was kicked up. Frame: x along the walker's facing (puffs
+// trail behind, so x < 0), y to their left, z up from the ground. Amount grows
+// with speed and dryness. World-space wind drift is the caller's
+// (FootDustDef::windCarryCmPerSec * age). `out` is cleared first.
+void footDust(const Config& c, double dryness, double speedCmPerSec, uint64_t personId, double t,
+              std::vector<Puff>& out);
+
+// ---- Wet ground: splashes, ripples, settling snow, eave drips ------------------
+
+enum class Impact { Splash = 0, Ripple = 1, SnowSettle = 2 };
+
+struct WetLevels {
+  double impact[3] = {0.0, 0.0, 0.0}; // splash, ripple, snow settle, 0..1
+  double drip = 0.0;                  // eave drips 0..1
+};
+// wet and puddles are Lighting's surface state (0..1).
+WetLevels evaluateWet(const Config& c, const Weather& w, double wet, double puddles);
+
+// Impacts of one kind in the square around the camera, stateless: slots on a
+// fixed world lattice (they wrap, faded, at the box edge, so nothing slides
+// with the camera), born on a clock, shown when their hash is under the level.
+// Puff::x/y are WORLD cm; z is the lift above the ground (the caller adds the
+// ground height). Ripples lie flat. `out` is cleared first.
+void wetImpacts(const Config& c, Impact kind, double level, double quality, double camX, double camY, double t,
+                std::vector<Puff>& out);
+
+// Drips off one eave of `lengthCm`: x along the eave (centred), z falling below
+// it (negative). Draw stretched (WetDef::dripStretch). `out` is cleared first.
+void eaveDrips(const Config& c, double level, double lengthCm, uint64_t eaveId, double t, std::vector<Puff>& out);
 
 // ---- The Falls ------------------------------------------------------------------
 

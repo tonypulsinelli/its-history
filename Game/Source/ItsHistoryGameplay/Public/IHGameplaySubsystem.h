@@ -171,6 +171,10 @@ private:
 	void LoadBeats();
 	void LoadSignHints();
 	void DealBeat();
+	// Quiet seasons (QA-05): a beat card on a day without school or work, when due
+	// (ihg::dealQuietBeat). True when a card was dealt (Beat holds it).
+	bool DealQuietBeat();
+	void FillBeatView(const FString& Deck); // Beat from State's card, and the deal history
 	int32 CareerLevel() const;
 	// A milestone moment: Narrative's scene text when there is one, else the label.
 	// With = the other person for OnMomentWith (-1 = none).

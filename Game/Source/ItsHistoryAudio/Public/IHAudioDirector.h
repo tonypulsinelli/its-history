@@ -19,6 +19,7 @@ class UIHAudioSet;
 class UIHSimSubsystem;
 class UIHCinematicsSubsystem;
 class AIHLightingAtmosphere;
+class USoundAttenuation;
 
 /**
  * Plays the looping beds of the game and footsteps:
@@ -33,6 +34,9 @@ class AIHLightingAtmosphere;
  *  - weather from the Lighting studio's AIHLightingAtmosphere light state: rain
  *    (light/heavy), wind, drips after rain, snow hush, the street quieting in bad
  *    weather, and thunder after each lightning flash, delayed by its distance.
+ *  - traffic: the nearest vehicles from UIHVehiclesSubsystem::GetAudibleVehicles,
+ *    each with idle/drive engine loops, a wear rattle, horns, bus brakes and doors,
+ *    spatialised in 3D (IHAudioDirectorVehicles.cpp).
  * One-shot events (Fact.*, Verb.*, Phase.*, ...) stay with UIHSimSubsystem.
  * The mix rules are Libs/Audio Director.h (tested there); this class applies them.
  */
@@ -96,11 +100,18 @@ private:
 	void HandleSkipCue(FName Cue, int32 Arg);
 	UFUNCTION()
 	void HandleLightningStrike(float Strength);
+	UFUNCTION()
+	void HandleSceneCue(FName Cue, int32 Arg);
 
 	void BindCinematics(UWorld* World);
 	void PlayOneShot(FName Event, float Pitch = 1.f, float Volume = 1.f);
 	void UpdateWeather(float DeltaTime, iha::WeatherInput& Out);
+	void UpdateVehicles(float DeltaTime, bool bStreet);
+	void StopVehicles();
+	USoundAttenuation* GetVehicleAttenuation();
 	void FadeOutYears(float Seconds);
+	void UpdateScenes(float DeltaTime, EIHPhase Phase);
+	void PlayBirthMotif(bool bLoop);
 	UIHCinematicsSubsystem* GetCinematics() const;
 
 	UPROPERTY()
@@ -135,6 +146,43 @@ private:
 	TArray<FPendingThunder> PendingThunder;
 	TWeakObjectPtr<AIHLightingAtmosphere> Atmo;
 	float AtmoRetry = 0.f;
+
+	// Traffic: one voice per audible vehicle id (engine idle, drive, rattle).
+	struct FVehicleVoice
+	{
+		FName Family;
+		TWeakObjectPtr<UAudioComponent> Idle, Drive, Rattle;
+		float Gain = 0.f;      // fades in on first hearing, out when it leaves
+		float Idle01 = 0.f, Drive01 = 0.f, Rattle01 = 0.f, Pitch = 1.f; // last mix
+		FVector Location = FVector::ZeroVector;
+		int32 Horns = 0;
+		uint8 Mode = 0;
+		bool bBraking = false;
+		bool bSeen = false;
+	};
+	TMap<int32, FVehicleVoice> Vehicles;
+	TMap<FName, iha::VehicleFamily> FamilyCache;
+	iha::VehicleFamily FamilyOf(FName Family);
+	void StopVehicleComponent(UAudioComponent* C);
+	// Components above, kept alive for the garbage collector.
+	UPROPERTY()
+	TArray<TObjectPtr<UAudioComponent>> VehicleComponents;
+	UPROPERTY()
+	TObjectPtr<USoundAttenuation> VehicleAttenuation;
+
+	// Scenes (death, birth, milestones): what the scene asks of the beds, and
+	// the gains easing towards it (multiplied into the music and the street).
+	iha::SceneDuck Duck;
+	float DuckMusicGain = 1.f, DuckStreetGain = 1.f, DuckMusicSeconds = 0.6f;
+	// How the last life ended (the next birth motif's tail); None at a run's start.
+	iha::DeathKind LastDeath = iha::DeathKind::None;
+	// Death.Settle played for this death (cue or fallback), and the wait for the cue.
+	bool bDeathSettled = false;
+	float DeathWait = 0.f;
+	// Reborn without a birth scene: Skip.Land after this wait.
+	float LandWait = 0.f;
+	// birth.face cues heard in this birth scene (each a step higher).
+	int32 FacesHeard = 0;
 
 	TWeakObjectPtr<UIHCinematicsSubsystem> Cine;
 	TWeakObjectPtr<UWorld> BedWorld;
