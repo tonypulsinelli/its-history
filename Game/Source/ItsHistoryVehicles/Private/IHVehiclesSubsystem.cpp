@@ -795,11 +795,15 @@ void UIHVehiclesSubsystem::PullNpcDrives(int32 DayIndex)
 	{
 		if (J.Mode != DriveName && J.Mode != BikeName) continue;
 		if (J.FromName.IsEmpty() || J.ToName.IsEmpty() || J.FromName == J.ToName) continue; // 0 m steps
+		if (J.Mode == DriveName && J.CarAtName == J.ToName) continue;                        // car already there
 		FIHVehNpcDrive D;
 		D.PersonId = J.PersonId;
-		D.FromName = J.FromName;
+		// NPC-14: a driver may first walk back to the car. The car leaves from
+		// where it waits (CarAtName) when they get in (BoardHour).
+		const bool bCar = J.Mode == DriveName && !J.CarAtName.IsEmpty();
+		D.FromName = bCar ? J.CarAtName : J.FromName;
 		D.ToName = J.ToName;
-		D.DepartHour = J.DepartHour;
+		D.DepartHour = J.Mode == DriveName ? J.BoardHour : J.DepartHour;
 		D.bBike = J.Mode == BikeName;
 		D.Purpose = J.Purpose;
 		Drives.Add(D);
