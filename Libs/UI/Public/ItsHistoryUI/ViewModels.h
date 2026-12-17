@@ -195,7 +195,7 @@ struct NotebookVM {
 };
 
 // Hint for turning a pencil fact into ink, chosen from its kind.
-const char* inkHint(FactKind k);
+std::string inkHint(FactKind k);
 NotebookVM buildNotebook(const World& w, SoulId soul);
 
 // --- Interaction wheel --------------------------------------------------------

@@ -19,6 +19,7 @@ IH_UI_LIB_BEGIN
 #include "ItsHistoryUI/Settings.h"
 #include "ItsHistoryUI/Signs.h"
 #include "ItsHistoryUI/Theme.h"
+#include "ItsHistoryUI/UIText.h"
 #include "ItsHistoryUI/ViewModels.h" // types only; builders are called only when IH_UI_USE_RAW_SIM
 IH_UI_LIB_END
 

@@ -1,34 +1,36 @@
 // The Notebook: ink (this life, usable), pencil (past lives only), omens.
 #include "UICommon.h"
 
+#include "ItsHistoryUI/UIText.h"
+
 namespace ih {
 namespace ui {
 
-const char* inkHint(FactKind k) {
+std::string inkHint(FactKind k) {
   switch (k) {
-    case FactKind::Birth: return "Birth records are kept at the town hall.";
-    case FactKind::Death: return "Find the headstone, or the death record at the town hall.";
-    case FactKind::Wedding: return "Marriage records are kept at the town hall.";
+    case FactKind::Birth: return tr("ui.notebook.ink_hint_birth");
+    case FactKind::Death: return tr("ui.notebook.ink_hint_death");
+    case FactKind::Wedding: return tr("ui.notebook.ink_hint_wedding");
     case FactKind::Bond:
     case FactKind::Breakup:
-    case FactKind::Conception: return "Ask someone who knew them. Family remembers.";
+    case FactKind::Conception: return tr("ui.notebook.ink_hint_family");
     case FactKind::Friendship:
-    case FactKind::Feud: return "Ask around. Someone who was there may tell the story.";
+    case FactKind::Feud: return tr("ui.notebook.ink_hint_ask_around_story");
     case FactKind::Sabotage:
-    case FactKind::Insult: return "Scandals travel. Listen to the gossip, or ask the people involved.";
+    case FactKind::Insult: return tr("ui.notebook.ink_hint_scandal");
     case FactKind::MovedIn:
-    case FactKind::MovedOut: return "Deeds are kept at the town hall. Or visit the house.";
-    case FactKind::Building: return "Go and look at the place.";
-    case FactKind::Diary: return "Find the diary. It may still be in the house.";
-    case FactKind::Slip: return "Someone saw it happen. Ask around.";
-    case FactKind::Town: return "Old newspapers at the town hall may mention it.";
-    case FactKind::Killing: return "The whole town heard. Ask around, or look in the old newspapers.";
-    case FactKind::Omen: return "The Almanac at the town hall keeps every sign.";
-    case FactKind::Resemblance: return "People talk about who has whose face. Ask around.";
+    case FactKind::MovedOut: return tr("ui.notebook.ink_hint_deed");
+    case FactKind::Building: return tr("ui.notebook.ink_hint_building");
+    case FactKind::Diary: return tr("ui.notebook.ink_hint_diary");
+    case FactKind::Slip: return tr("ui.notebook.ink_hint_slip");
+    case FactKind::Town: return tr("ui.notebook.ink_hint_town");
+    case FactKind::Killing: return tr("ui.notebook.ink_hint_killing");
+    case FactKind::Omen: return tr("ui.notebook.ink_hint_omen");
+    case FactKind::Resemblance: return tr("ui.notebook.ink_hint_resemblance");
     case FactKind::Achievement:
-    case FactKind::Reincarnation: return "Only you will ever know this.";
+    case FactKind::Reincarnation: return tr("ui.notebook.ink_hint_only_you");
   }
-  return "Find someone, or something, that remembers.";
+  return tr("ui.notebook.ink_hint_other");
 }
 
 std::vector<OmenVM> buildOmens(const World& w, SoulId soul) {
@@ -111,7 +113,7 @@ NotebookVM buildNotebook(const World& w, SoulId soul) {
     e.fact = id;
     e.ink = false;
     e.kind = f.kind;
-    e.stamp = "PAST LIFE";
+    e.stamp = tr("ui.notebook.stamp_past_life");
     e.text = displayFactText(w, f);
     e.learnedOn = f.day;
     e.learnedDate = formatMonthYear(w, f.day);
