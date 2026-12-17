@@ -279,6 +279,7 @@ void AIHTownDirector::BuildGround()
 					L->SetCastShadows(false);
 					L->RegisterComponent();
 					Lamps.Add(L);
+					LampGlobeIndex.Add(LampGlobes.Num() - 1);
 				}
 				else
 				{
@@ -375,6 +376,8 @@ void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add,
 							L->SetCastShadows(false);
 							L->RegisterComponent();
 							Lamps.Add(L);
+							LampGlobeIndex.Add(LampGlobes.Num() - 1);
+					LampGlobeIndex.Add(LampGlobes.Num() - 1);
 						}
 					}
 					else if (!E.bPedestrianOnly)
@@ -1042,27 +1045,63 @@ void AIHTownDirector::UpdateLamps()
 	float Night = 0.f;
 	for (TActorIterator<AIHAtmosphere> It(GetWorld()); It; ++It) { Night = It->GetNightAlpha(); break; }
 	const float On = FMath::SmoothStep(0.2f, 0.7f, Night);
-	// Lighting's atmosphere (LGT-04) owns the lamp look when present: sodium colour and
-	// candela per lamp. Without it, the slice's own white 900 cd.
-	float Candela = On * 900.f;
-	FLinearColor LampColor = FLinearColor::White;
-	if (const AIHLightingAtmosphere* Lgt = AIHLightingAtmosphere::Get(this))
+	const AIHLightingAtmosphere* Lgt = AIHLightingAtmosphere::Get(this);
+	if (!Lgt)
 	{
-		Candela = Lgt->GetLightState().StreetLightCandela;
-		LampColor = Lgt->GetLightState().StreetLightColor;
+		// Without Lighting's atmosphere: the slice's own white 900 cd, all at once.
+		for (UPointLightComponent* L : Lamps)
+		{
+			if (!L) continue;
+			L->SetIntensity(On * 900.f);
+			L->SetLightColor(FLinearColor::White);
+		}
+		for (UStaticMeshComponent* G : LampGlobes)
+		{
+			if (UMaterialInstanceDynamic* Mid = G ? Cast<UMaterialInstanceDynamic>(G->GetMaterial(0)) : nullptr)
+			{
+				Mid->SetVectorParameterValue(ColorParam, FMath::Lerp(Hex(0xE8E2D0), FLinearColor(6.f, 4.2f, 2.2f), On));
+			}
+		}
+		return;
 	}
-	for (UPointLightComponent* L : Lamps)
+
+	// LGT-06/17: every lamp (one per globe, LampId = globe index) has its own photocell,
+	// strikes pink and warms to sodium, and run-down towns have dead and cycling lamps.
+	if (LampIds.Num() != LampGlobes.Num())
 	{
-		if (!L) continue;
-		L->SetIntensity(Candela);
-		L->SetLightColor(LampColor);
+		LampIds.Reset(LampGlobes.Num());
+		for (int32 i = 0; i < LampGlobes.Num(); ++i) LampIds.Add(i);
 	}
-	for (UStaticMeshComponent* G : LampGlobes)
+	const float Upkeep = Sim ? Sim->GetTownUpkeep() : 1.f;
+	TArray<FIHStreetLamp> LampStates;
+	Lgt->EvaluateStreetLamps(LampIds, Upkeep, LampStates);
+	const float Now = GetWorld()->GetTimeSeconds();
+	auto Cycle = [Now](const FIHStreetLamp& S, int32 Id)
 	{
+		// End-of-life sodium: on for most of the period, out, then a dim pink restrike.
+		if (!S.bCycling || S.CyclePeriodSec <= 0.f) return 1.f;
+		const float Phase = FMath::Frac(Now / S.CyclePeriodSec + float(Id) * 0.618f);
+		if (Phase > 0.82f) return 0.f;
+		return FMath::Lerp(0.15f, 1.f, FMath::Clamp(Phase / 0.3f, 0.f, 1.f));
+	};
+	for (int32 i = 0; i < LampGlobes.Num() && i < LampStates.Num(); ++i)
+	{
+		UStaticMeshComponent* G = LampGlobes[i];
 		if (UMaterialInstanceDynamic* Mid = G ? Cast<UMaterialInstanceDynamic>(G->GetMaterial(0)) : nullptr)
 		{
-			Mid->SetVectorParameterValue(ColorParam, FMath::Lerp(Hex(0xE8E2D0), FLinearColor(6.f, 4.2f, 2.2f), On));
+			const FIHStreetLamp& S = LampStates[i];
+			const float Lit = S.Globe * Cycle(S, i);
+			Mid->SetVectorParameterValue(ColorParam, FMath::Lerp(Hex(0xE8E2D0), S.Color * 6.f, Lit));
 		}
+	}
+	for (int32 k = 0; k < Lamps.Num() && k < LampGlobeIndex.Num(); ++k)
+	{
+		UPointLightComponent* L = Lamps[k];
+		const int32 i = LampGlobeIndex[k];
+		if (!L || !LampStates.IsValidIndex(i)) continue;
+		const FIHStreetLamp& S = LampStates[i];
+		L->SetIntensity(S.Candela * Cycle(S, i));
+		L->SetLightColor(S.Color);
 	}
 }
 

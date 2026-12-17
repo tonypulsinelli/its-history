@@ -205,8 +205,14 @@ from `ith_lgt_cloudprobe.py` (runner `run_script`, read-only).
   35-80% of windows lit (per house and night), TV blue share in the evening; asleep: only a hall
   light left on; empty: dark. Porch lights: often left on while the house is empty, some
   switched off at bedtime, 15% yellow bug bulbs, burnt out in run-down houses.
-- Who calls it: Slice's `AIHTownDirector::UpdateLamps` (lamps), building facades and Interiors for
-  windows and porches, with who's home from the sim.
+- Who calls it (LGT-17): `AIHTownDirector::UpdateLamps` evaluates every globe (LampId = globe index)
+  each frame with the town's upkeep and animates cycling lamps. `UIHNightLightsSubsystem` (Lighting)
+  refreshes every house twice a second: who's home from NPC life's `GetHouseStates` (guard
+  `IHL_NPC_HOUSE_STATES` in Build.cs, by the exact text `void GetHouseStates(TArray<FIHNpcHouseState>& Out)`
+  and `struct ITSHISTORYNPC_API FIHNpcHouseState`; else residents and the clock), the player's home
+  counted as lived in, window glass through World's custom data (3 driven, 4 glow, 5..7 RGB on
+  "Window" instances, written only on change) and a porch point light at the front door.
+  Houses Interiors dresses call `SetHouseLitByInteriors(HouseId, true)` and light themselves.
 ## Per-life grade (LGT-16)
 
 The colour grade for a whole life is keyed by the years between lives, not the calendar year.
@@ -235,7 +241,7 @@ water and mist · LGT-06 night lights · LGT-09 storms and floods from the sim �
 LGT-08 indoor light · LGT-10 edge-input fixes · LGT-11 Unreal glue for water,
 rooms and sim weather · LGT-12 season and night grade · LGT-13 water into Town's MPC ·
 LGT-14 clouds follow the weather · LGT-15 room light cost and aliases ·
-LGT-16 per-life grade from years between lives.
+LGT-16 per-life grade from years between lives · LGT-17 night lights wired into the town.
 
 ## Open
 

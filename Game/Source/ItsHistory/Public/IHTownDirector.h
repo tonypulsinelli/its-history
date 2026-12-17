@@ -96,6 +96,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> BaseMaterial;
 	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> Lamps;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> LampGlobes;
+	TArray<int32> LampGlobeIndex;      // per Lamps entry: its globe (= Lighting LampId)
+	TArray<int32> LampIds;             // 0..LampGlobes.Num()-1, for EvaluateStreetLamps
 
 	// Lots: assigned once per building id, so a house never moves between lives.
 	struct FRowCursor { float North = 0.f; float South = 0.f; };
