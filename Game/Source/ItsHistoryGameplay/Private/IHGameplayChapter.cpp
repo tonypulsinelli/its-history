@@ -152,11 +152,15 @@ namespace
 		if (Sum.Obligation == Want)
 		{
 			if (Want == EIHObligation::School)
+			{
 				UE_LOG(LogItsHistory, Display, TEXT("IH_GPL_CHAPTER school pass grade=%s season=%d cards=%d"),
 					*Sum.Grade, Sum.PlayedDay, GChapter.Cards);
+			}
 			else
+			{
 				UE_LOG(LogItsHistory, Display, TEXT("IH_GPL_CHAPTER work pass job=\"%s\" season=%d cards=%d"),
 					*Sum.JobTitle, Sum.PlayedDay, GChapter.Cards);
+			}
 			Enter(Next);
 			return;
 		}
@@ -207,7 +211,7 @@ namespace
 		if (GChapter.Handle.IsValid())
 		{
 			if (bStop) { GChapter.bPass = false; UE_LOG(LogItsHistory, Display, TEXT("IH_GPL_CHAPTER stopped")); Finish(); }
-			else UE_LOG(LogItsHistory, Warning, TEXT("ih.gpl.chapter: already running (ih.gpl.chapter stop)."));
+			else { UE_LOG(LogItsHistory, Warning, TEXT("ih.gpl.chapter: already running (ih.gpl.chapter stop).")); }
 			return;
 		}
 		if (bStop) return;
