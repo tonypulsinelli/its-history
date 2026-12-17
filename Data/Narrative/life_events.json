@@ -1462,49 +1462,46 @@
     {
       "id": "adult_buy_house",
       "stage": "Adult",
-      "ageRange": [20, 55],
+      "ageRange": [18, 90],
       "status": "decided",
-      "trigger": { "when": ["self.household.home == none", "self.household.wealth >= economy.rebuildHouseCost"] },
+      "trigger": { "when": ["deed.boughtBy(self.household) within 30 days"] },
       "weight": 2.0,
-      "cooldownYears": 10,
+      "cooldownYears": 5,
       "location": "town_hall",
-      "text": "The deed is three pages and a signature. The clerk stamps it with the confidence of someone who has seen how these end.",
+      "text": [
+        "The deed is three pages and a signature. The clerk stamps it with the confidence of someone who has seen how these end. {house} is yours.",
+        "Keys to {house}, on a ring with a paper tag. The house smells like somebody else's cooking for one more week, and then it smells like yours."
+      ],
       "choices": [
         {
-          "id": "adult_buy_house_fixer",
-          "label": "The fixer-upper on Mill Road",
-          "effects": {
-            "wealth": -450,
-            "record": { "recordKind": "Deed", "template": "Deed of sale: {house}, to {name}." },
-            "fact": { "factKind": "MovedIn", "significance": 0.35, "text": "{name} bought {house}" }
-          },
-          "resultText": "The porch is deep and the foundation is shallow. Classic Flats. You love it immediately."
+          "id": "adult_buy_house_threshold",
+          "label": "Carry the first box over the threshold",
+          "effects": { "affinity": { "value": 0.04, "with": "household" } },
+          "resultText": "It's mostly cables and one lamp. You carry it like it's precious anyway."
         },
         {
-          "id": "adult_buy_house_split",
-          "label": "The split-level on Oak Avenue",
-          "effects": {
-            "wealth": -900,
-            "record": { "recordKind": "Deed", "template": "Deed of sale: {house}, to {name}." },
-            "fact": { "factKind": "MovedIn", "significance": 0.35, "text": "{name} bought {house}" }
-          },
-          "resultText": "Lawn ornaments are not optional on Oak Avenue. You are handed a flamingo at the closing."
+          "id": "adult_buy_house_rooms",
+          "label": "Walk every room alone first",
+          "effects": { "culture.memory": 0.001 },
+          "resultText": "Every room echoes. By the attic you've decided where everything goes, and which closet you're never opening."
+        },
+        {
+          "id": "adult_buy_house_neighbors",
+          "label": "Meet the neighbors before the truck comes",
+          "effects": { "culture.trust": 0.001 },
+          "resultText": "A casserole arrives before the couch does. You'll be returning that dish for years."
         },
         {
           "id": "adult_buy_house_known",
-          "label": "The old place you somehow know the stairs of",
-          "effects": {
-            "wealth": -700,
-            "uncanny": 0.03,
-            "achievementProgress": { "achievement": "Home Again", "amount": 1 },
-            "record": { "recordKind": "Deed", "template": "Deed of sale: {house}, to {name}." },
-            "fact": { "factKind": "MovedIn", "significance": 0.4, "text": "{name} bought {house}" }
-          },
-          "resultText": "You skip the third stair without looking. The realtor notices. The third stair has always creaked.",
-          "requires": ["{house} in soul.homes"]
+          "label": "Take the stairs you somehow already know",
+          "requires": ["{house} in soul.homes"],
+          "effects": { "uncanny": 0.03, "achievementProgress": { "achievement": "Home Again", "amount": 1 } },
+          "resultText": "You skip the third stair without looking. The realtor notices. The third stair has always creaked."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "needs_sim",
+      "alsoStages": ["Elder"],
+      "note": "QA-31c: 'self.household.home == none' could never hold right after a purchase. Now on SIM-31's deed.boughtBy(self.household) within 30 days (a Deed for a move into a house; not a bare lot or an inheritance). The sim already writes the deed, the money and the MovedIn fact, so the scene adds none of them."
     },
     {
       "id": "adult_calloway_objection",
