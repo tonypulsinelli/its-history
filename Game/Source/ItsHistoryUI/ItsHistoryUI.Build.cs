@@ -111,6 +111,11 @@ public class ItsHistoryUI : ModuleRules
 		ExternalDependencies.Add(GplHeader);
 		PrivateDefinitions.Add("IH_UI_GPL_RISK_CHANCE=" + (HasDeclaration(GplApi, "float GetRiskChance(float") ? "1" : "0"));
 		PrivateDefinitions.Add("IH_UI_GPL_RISK_COOLDOWN=" + (HasDeclaration(GplApi, "int32 GetRiskCooldownSeasons(") ? "1" : "0"));
+		// QA-28: Gameplay flags the season a life was born (or a save loaded) in (#214).
+		string GplTypesHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplayTypes.h");
+		string GplTypes = File.Exists(GplTypesHeader) ? File.ReadAllText(GplTypesHeader) : "";
+		ExternalDependencies.Add(GplTypesHeader);
+		PrivateDefinitions.Add("IH_UI_GPL_SEASON_PARTIAL=" + (HasDeclaration(GplTypes, "bool bPartial") ? "1" : "0"));
 	}
 
 	// A declaration on a line that is not a comment.
