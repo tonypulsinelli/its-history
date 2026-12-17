@@ -100,6 +100,8 @@ private:
 	void HandleSkipCue(FName Cue, int32 Arg);
 	UFUNCTION()
 	void HandleLightningStrike(float Strength);
+	UFUNCTION()
+	void HandleSceneCue(FName Cue, int32 Arg);
 
 	void BindCinematics(UWorld* World);
 	void PlayOneShot(FName Event, float Pitch = 1.f, float Volume = 1.f);
@@ -108,6 +110,8 @@ private:
 	void StopVehicles();
 	USoundAttenuation* GetVehicleAttenuation();
 	void FadeOutYears(float Seconds);
+	void UpdateScenes(float DeltaTime, EIHPhase Phase);
+	void PlayBirthMotif(bool bLoop);
 	UIHCinematicsSubsystem* GetCinematics() const;
 
 	UPROPERTY()
@@ -165,6 +169,18 @@ private:
 	TArray<TObjectPtr<UAudioComponent>> VehicleComponents;
 	UPROPERTY()
 	TObjectPtr<USoundAttenuation> VehicleAttenuation;
+
+	// Scenes (death, birth, milestones): what the scene asks of the beds, and
+	// the gains easing towards it (multiplied into the music and the street).
+	iha::SceneDuck Duck;
+	float DuckMusicGain = 1.f, DuckStreetGain = 1.f, DuckMusicSeconds = 0.6f;
+	// How the last life ended (the next birth motif's tail); None at a run's start.
+	iha::DeathKind LastDeath = iha::DeathKind::None;
+	// Death.Settle played for this death (cue or fallback), and the wait for the cue.
+	bool bDeathSettled = false;
+	float DeathWait = 0.f;
+	// Reborn without a birth scene: Skip.Land after this wait.
+	float LandWait = 0.f;
 
 	TWeakObjectPtr<UIHCinematicsSubsystem> Cine;
 	TWeakObjectPtr<UWorld> BedWorld;

@@ -152,4 +152,61 @@ double bellPitch(int strike);
 // Seconds before the years roll ends at which The Years starts fading out.
 constexpr double kYearsFadeSeconds = 1.5;
 
+// --- Scenes: death, birth and milestones (UIHCinematicsSubsystem::OnSceneCue) ---
+// Events keys in brackets.
+enum class SceneAction : uint8_t {
+  None,
+  DeathSettle,  // death.settle (arg = sim death kind): [Death.Settle], the head bending away; remember the kind
+  MusicStop,    // death.music_stop: the stage music fades out (kSceneMusicStopSeconds)
+  Silence,      // death.silence (arg ms): the street falls silent too
+  Release,      // death.release: [Death.Release], one low breath out
+  BirthMotif,   // birth.motif (arg 1 = loop): the thread for this life, [SCN_Birth_<tail>] at the life's key
+  Breath,       // birth.breath: [Birth.Breath], the eyes open
+  Face,         // birth.face (arg = family index): [Birth.Face], a soft note per face
+  Echo,         // birth.echo: [Birth.Echo], amber shimmer (past-life face or the scene's accent)
+  Handoff,      // birth.handoff: ducks lift; the stage music comes back with Living
+  MilestoneIn,  // milestone.in: music and street dip under the moment
+  MilestoneCue, // milestone.<cue>: [milestoneEvent(cue)]
+  MilestoneOut, // milestone.out: dips lift
+};
+SceneAction sceneCueAction(const char* cue);
+
+// The sim's death kind as the scene's arg (EIHDeathKind order: None, Illness,
+// OldAge, Childbirth, Accident, Killed, Suicide) to the motif's tail kind.
+// Suicide gets the neutral Other tail, as everywhere.
+DeathKind deathKindFromSceneArg(int arg);
+
+// Events key for the birth motif: "SCN_Birth_Loop" for a closed loop, else
+// "SCN_Birth_<tail>" for the last life's ending (None, OldAge, Illness,
+// Accident, Violence, Childbirth; Other shares None's notes).
+const char* birthMotifEvent(DeathKind previousDeath, bool loop);
+
+// Pitch multiplier that moves the birth motif (rendered at life 0's key,
+// tonicForLife(0)) to this life's key: 2^((tonicForLife(i) - tonicForLife(0)) / 12).
+double motifPitchForLife(int lifeIndex);
+
+// Pitch for birth.face: each framed face a step up the head (1, 9/8, 5/4).
+double facePitch(int faceIndex);
+
+// Events key for milestone.<cue> (with or without the "milestone." prefix):
+// Milestone.Tender (first word/steps/friend/love, child born, wedding),
+// Milestone.Proud (coming of age, graduated, first job, promoted, retirement),
+// Milestone.Sorrow (loss, deathbed), Milestone.Echo (omens, recognising a past
+// life), Milestone.SchoolBell (school_bell); anything else Milestone.Tender.
+const char* milestoneEvent(const char* cue);
+
+// What the scene asks of the beds: targets for the stage music and the street
+// (ambience, weather, traffic), multiplied into the bed gains.
+struct SceneDuck {
+  double music = 1.0, street = 1.0;
+};
+// The duck after a cue (others leave it as it was).
+SceneDuck sceneDuckAfter(SceneAction a, SceneDuck current);
+constexpr double kSceneMusicStopSeconds = 1.2; // death.music_stop fade
+constexpr double kSceneDuckSeconds = 0.6;      // other dips and lifts
+constexpr double kMilestoneMusic = 0.35, kMilestoneStreet = 0.6;
+// After birth.motif / skip.land, the other of the two waits this long before
+// it may play, so the landing and the birth motif never sound together.
+constexpr double kLandWaitSeconds = 1.5;
+
 } // namespace iha
