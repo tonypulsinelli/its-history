@@ -1011,6 +1011,18 @@ Object.assign(GAME,{
   {on:'tin',per:[2.8,3.6],jit:.4,f:[2400,2900],pan:.7,a:.35},{on:'pave',per:[.8,1],jit:.5,f:0,pan:-.15,a:.45,dbl:.2},{on:'puddle',per:[4,5],jit:.3,f:[700,900],pan:-.8,a:.5,bt:[.03,.05]},{on:'leaf',per:[1.6,2],jit:.6,f:0,pan:.15,a:.25}],
   shakes:[[6.5,-.35]],gutter:{rate:30,f:[700,1800],bt:[.004,.014],rise:[.3,.8],pan:-.75,w:.06,hf:1100,hiss:-8,dB:-15},hush:-12,far:-30,wet:1.2})),
  WX_Snow:WLOOP(18,wSnow),
+ // AUD-09, heard from inside a house: rain drumming on the roof overhead and running down the gutter, both
+ // through the ceiling (dull, close), and a scatter of drops ticking on the window glass beside you (bright, dry)
+ WX_Rain_Roof:WLOOP(16,l=>{const sr=ctx.sampleRate,n=Math.round(sr*l);
+  const roof=wRain(l,{sway:.2,near:[ws('tile',{rate:520,amp:.8,pan:[-.9,.9]}),ws('splash',{rate:10,amp:.5,pan:[-.8,.8]})],far:[ws('tile',{rate:900,amp:.5})],farLp:1800,farDb:-3,
+   bodyHp:120,bodyLp:1400,bodyDb:-2,fizzDb:-30,low:-5,gutters:[{rate:60,f:[240,700],bt:[.01,.035],rise:[.2,.6],pan:-.7,w:.05,hf:600,hiss:-8,dB:-7}],room:.5,wet:.5});
+  const dull=[vf(vf(roof[0],'lp',1100,.7),'lp',1500,.7),vf(vf(roof[1],'lp',1100,.7),'lp',1500,.7)];
+  const glass=[new Float64Array(n),new Float64Array(n)];wrainOn(glass[0],glass[1],l,{tn:[.0002,.0005],f:[2800,4200],q:[6,10],mix:.15,res:1,body:[[5200,6400],12,.25],pan:[.45,.85],amp:1},vcurve(n,6),.5);
+  return wverb(wmix(n,[[dull,0],[glass,-11]]),.45,.7,.35)}),
+ // wind round the house from inside: low buffets on the walls, a draught whistling thinly at a window frame
+ // on the strongest gusts, the air outside dulled by the glass
+ WX_Wind_House:WLOOP(16,l=>{const n=Math.round(ctx.sampleRate*l),w=wWind(n,l,{gk:.4,f0:150,fs:1.6,q:1.1,base:.2,air:-20,airLp:1800,buff:0,wh:[[760,.6,.55,-17],[1040,.74,.6,-23]]});
+  return wverb([vf(w[0],'lp',1700,.7),vf(w[1],'lp',1700,.7)],.45,.75,.3)}),
  WX_Thunder_Near_01:[7,(t,d)=>wPlay(wThunder({near:true,len:6.5,first:.1,swells:7,decay:2.6,sw:[.2,.55],gap:[.45,.95],pan:[-.7,.7],rate:900,w0:.003,w1:.005,lpStart:2400,lpEnd:180,lpT:1.2,sub:-6,
   tear:.32,cp:-.25,boom:-2,crack:-9,echo:[[.14,.45,.6,3500],[.31,.3,-.6,2600],[.55,.22,.3,1800],[1.1,.14,-.2,1100]],room:.84,wet:.6}),t,d)],
  WX_Thunder_Near_02:[7,(t,d)=>wPlay(wThunder({near:true,len:6,first:.07,swells:6,decay:2.2,sw:[.15,.5],gap:[.4,.9],pan:[-.6,.8],rate:1100,w0:.0025,w1:.005,lpStart:3000,lpEnd:200,lpT:1,sub:-7,

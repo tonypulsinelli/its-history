@@ -5,7 +5,10 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "EngineUtils.h"
+#include "IHCharacter.h"
 #include "IHCinematicsSubsystem.h"
+#include "IHInteriorActor.h"
 #include "IHDataAssets.h"
 #include "IHLightingAtmosphere.h"
 #include "IHSettings.h"
@@ -168,6 +171,8 @@ USoundBase* UIHAudioDirector::BedSound(int32 Bed)
 	case Wind: return EventSound(TEXT("WX_Wind"));
 	case Drips: return EventSound(TEXT("WX_Drips"));
 	case Snow: return EventSound(TEXT("WX_Snow"));
+	case RainRoof: return EventSound(TEXT("WX_Rain_Roof"));
+	case WindHouse: return EventSound(TEXT("WX_Wind_House"));
 	default: return nullptr;
 	}
 }
@@ -184,6 +189,11 @@ void UIHAudioDirector::StopAll()
 	Years = nullptr;
 	PendingThunder.Reset();
 	StopVehicles();
+	InteriorBoxes.Reset(); // the next world's interiors are gathered afresh
+	InteriorRefresh = 0.f;
+	IndoorCheck = 0.f;
+	bPawnInside = false;
+	Indoors = 0.f;
 	if (AIHLightingAtmosphere* A = Atmo.Get()) A->OnLightningStrike.RemoveDynamic(this, &UIHAudioDirector::HandleLightningStrike);
 	Atmo = nullptr;
 	AtmoRetry = 0.f;
@@ -254,7 +264,7 @@ void UIHAudioDirector::UpdateWeather(float DeltaTime, iha::WeatherInput& Out)
 		PendingThunder[I].Seconds -= DeltaTime;
 		if (PendingThunder[I].Seconds <= 0.f)
 		{
-			PlayOneShot(PendingThunder[I].Event, 1.f, PendingThunder[I].Gain * BedVolume * DuckStreetGain);
+			PlayOneShot(PendingThunder[I].Event, 1.f, PendingThunder[I].Gain * BedVolume * DuckStreetGain * float(iha::indoorStreetGain(Indoors)));
 			PendingThunder.RemoveAtSwap(I);
 		}
 	}
@@ -351,6 +361,45 @@ void UIHAudioDirector::PlayBirthMotif(bool bLoop)
 	bLandPlayed = true;
 	const int32 LifeIndex = Sim ? FMath::Max(Sim->GetPlayerLife().LifeNumber - 1, 0) : 0;
 	PlayOneShot(FName(iha::birthMotifEvent(LastDeath, bLoop)), float(iha::motifPitchForLife(LifeIndex)));
+}
+
+void UIHAudioDirector::UpdateIndoors(float DeltaTime)
+{
+	// The player is inside when their character says so (hidden in a building)
+	// or stands within a dressed interior's box. Checked 4 times a second; the
+	// interiors are gathered every 5 s (they're re-dressed, not moved).
+	UWorld* World = BedWorld.Get();
+	IndoorCheck -= DeltaTime;
+	InteriorRefresh -= DeltaTime;
+	if (World && InteriorRefresh <= 0.f)
+	{
+		InteriorRefresh = 5.f;
+		InteriorBoxes.Reset();
+		for (TActorIterator<AIHInteriorActor> It(World); It; ++It)
+		{
+			const FBox Box = It->GetComponentsBoundingBox(/*bNonColliding*/ true);
+			if (Box.IsValid) InteriorBoxes.Add(Box);
+		}
+	}
+	if (World && IndoorCheck <= 0.f)
+	{
+		IndoorCheck = 0.25f;
+		bPawnInside = false;
+		if (const AIHCharacter* Me = Cast<AIHCharacter>(UGameplayStatics::GetPlayerPawn(World, 0)))
+		{
+			bPawnInside = Me->IsIndoors();
+			const FVector P = Me->GetActorLocation();
+			for (const FBox& B : InteriorBoxes)
+			{
+				if (bPawnInside) break;
+				// Inside the walls (a little in from the box), between the floor and well above it.
+				bPawnInside = P.X > B.Min.X + 20.0 && P.X < B.Max.X - 20.0 && P.Y > B.Min.Y + 20.0 && P.Y < B.Max.Y - 20.0
+					&& P.Z > B.Min.Z - 100.0 && P.Z < B.Max.Z + 300.0;
+			}
+		}
+	}
+	// Through a doorway in about a second.
+	Indoors = float(iha::approach(Indoors, bPawnInside ? 1.0 : 0.0, DeltaTime, 0.8));
 }
 
 void UIHAudioDirector::UpdateScenes(float DeltaTime, EIHPhase Phase)
@@ -621,12 +670,15 @@ void UIHAudioDirector::Tick(float DeltaTime)
 	In.paused = Sim->GetSpeed() == EIHSpeed::Paused;
 	UpdateWeather(DeltaTime, In.weather);
 	UpdateScenes(DeltaTime, Phase);
+	UpdateIndoors(DeltaTime);
+	In.indoors = Indoors;
 	UpdateVehicles(DeltaTime, Phase == EIHPhase::Living || Phase == EIHPhase::Reborn);
 	const iha::BedMix Mix = iha::bedMix(In);
 	const double M = DuckMusicGain, St = DuckStreetGain;
 	const double Targets[BedCount] = {
 		Mix.stageMusic * M, Mix.timeSkipMusic, Mix.thrivingDay * St, Mix.thrivingNight * St, Mix.decayedDay * St, Mix.decayedNight * St,
-		Mix.rainLight * St, Mix.rainHeavy * St, Mix.wind * St, Mix.drips * St, Mix.snow * St
+		Mix.rainLight * St, Mix.rainHeavy * St, Mix.wind * St, Mix.drips * St, Mix.snow * St,
+		Mix.rainRoof * St, Mix.windHouse * St
 	};
 
 	for (int32 B = 0; B < BedCount; ++B)
@@ -690,7 +742,7 @@ FString UIHAudioDirector::GetDebugString() const
 {
 	static const TCHAR* Names[BedCount] = {
 		TEXT("music"), TEXT("skip"), TEXT("day"), TEXT("night"), TEXT("worn day"), TEXT("worn night"),
-		TEXT("rain"), TEXT("downpour"), TEXT("wind"), TEXT("drips"), TEXT("snow")
+		TEXT("rain"), TEXT("downpour"), TEXT("wind"), TEXT("drips"), TEXT("snow"), TEXT("roof"), TEXT("house wind")
 	};
 	FString Out = FString::Printf(TEXT("stage %d hour %.1f upkeep %.2f pop %d |"),
 		int32(MusicStage), Hour, Upkeep, Population);
@@ -700,6 +752,7 @@ FString UIHAudioDirector::GetDebugString() const
 	}
 	if (OutgoingMusic) Out += FString::Printf(TEXT(" | out %.2f"), OutgoingGain);
 	Out += FString::Printf(TEXT(" | strikes %d thunder %d | vehicles %d"), Strikes, PendingThunder.Num(), Vehicles.Num());
+	Out += FString::Printf(TEXT(" | indoors %.2f"), Indoors);
 	Out += FString::Printf(TEXT(" | duck music %.2f street %.2f last death %d settled %s"),
 		DuckMusicGain, DuckStreetGain, int32(LastDeath), bDeathSettled ? TEXT("yes") : TEXT("no"));
 	Out += FString::Printf(TEXT(" | cine %s years %s %.1fs land %s"),

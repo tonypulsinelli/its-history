@@ -80,7 +80,7 @@ public:
 
 private:
 	enum EBed : int32 { StageMusic, TimeSkipMusic, ThrivingDay, ThrivingNight, DecayedDay, DecayedNight,
-		RainLight, RainHeavy, Wind, Drips, Snow, BedCount };
+		RainLight, RainHeavy, Wind, Drips, Snow, RainRoof, WindHouse, BedCount };
 
 	const UIHAudioSet* GetSet();
 	USoundBase* LoadSound(const TSoftObjectPtr<USoundBase>& Ptr);
@@ -111,6 +111,7 @@ private:
 	USoundAttenuation* GetVehicleAttenuation();
 	void FadeOutYears(float Seconds);
 	void UpdateScenes(float DeltaTime, EIHPhase Phase);
+	void UpdateIndoors(float DeltaTime);
 	void PlayBirthMotif(bool bLoop);
 	UIHCinematicsSubsystem* GetCinematics() const;
 
@@ -181,6 +182,12 @@ private:
 	float DeathWait = 0.f;
 	// Reborn without a birth scene: Skip.Land after this wait.
 	float LandWait = 0.f;
+	// Indoors (AUD-09): 0 outside .. 1 inside a house, eased; interiors' boxes
+	// (refreshed every few seconds) and when they were last gathered.
+	float Indoors = 0.f;
+	float IndoorCheck = 0.f, InteriorRefresh = 0.f;
+	bool bPawnInside = false;
+	TArray<FBox> InteriorBoxes;
 	// birth.face cues heard in this birth scene (each a step higher).
 	int32 FacesHeard = 0;
 

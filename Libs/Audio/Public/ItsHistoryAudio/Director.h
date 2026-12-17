@@ -27,6 +27,7 @@ struct DirectorInput {
   int population = 150;      // living townsfolk
   bool paused = false;       // clock paused by the player
   WeatherInput weather;      // all zero = fair weather
+  double indoors = 0;        // 0 outside .. 1 inside a house (eased by the caller)
 };
 
 // Target gains, 0..1. Each bed is one looping sound.
@@ -38,7 +39,14 @@ struct BedMix {
   // Weather beds (Events WX_Rain_Light, WX_Rain_Heavy, WX_Wind, WX_Drips, WX_Snow).
   // The street beds above already include weatherMix's streetDuck.
   double rainLight = 0, rainHeavy = 0, wind = 0, drips = 0, snow = 0;
+  // Indoors (AUD-09): rain on the roof and window (WX_Rain_Roof), wind round the house (WX_Wind_House).
+  double rainRoof = 0, windHouse = 0;
 };
+
+// Inside a house the street is heard through the walls: ambience, traffic
+// and thunder scale by this (1 outside, kIndoorStreet fully inside).
+constexpr double kIndoorStreet = 0.35;
+double indoorStreetGain(double indoors);
 
 // 0 = day, 1 = night. Dusk 19:00-21:00 and dawn 5:00-7:00 ramp smoothly.
 double nightAmount(double hour);

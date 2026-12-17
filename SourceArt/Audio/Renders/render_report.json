@@ -1006,5 +1006,23 @@
   "peakDb": -6,
   "rmsDb": -24.38,
   "loop": false
+ },
+ {
+  "id": "WX_Rain_Roof",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Rain_Roof.wav",
+  "seconds": 16.0,
+  "channels": 2,
+  "peakDb": -5.94,
+  "rmsDb": -23,
+  "loop": true
+ },
+ {
+  "id": "WX_Wind_House",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Wind_House.wav",
+  "seconds": 16.0,
+  "channels": 2,
+  "peakDb": -12.16,
+  "rmsDb": -28,
+  "loop": true
  }
 ]
