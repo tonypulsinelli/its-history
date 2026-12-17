@@ -23,7 +23,9 @@ Runner job for a full localize pass (logs\scripts\<job>.txt, one name per line, 
 `"[ES] " + English`. No machine translation, and a real translation is never overwritten. It proves the culture
 switch, staging and fonts before translators start: launch with `-culture=es` and every localized string should
 start with `[ES]`; any line without it is hard-coded English (file it against the owning studio). Remove `es` from
-`PLACEHOLDER_CULTURES` in `ith_loc_pipeline.py` when real Spanish arrives.
+`PLACEHOLDER_CULTURES` in `ith_loc_pipeline.py` when real Spanish arrives, and clear the imported `[ES]` lines
+from `es/Game.po` first: once imported they look like translations, so `only_empty` won't touch them.
+A failed step raises `RuntimeError` inside the editor, so the runner records the job as failed.
 
 ## The pipeline, end to end
 

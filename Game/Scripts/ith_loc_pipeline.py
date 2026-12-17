@@ -22,17 +22,19 @@ What it does, in order (each step can be picked with --steps):
 The dialogue steps (Game_ExportDialogueScript/ImportDialogueScript/ImportDialogue.ini) exist but aren't run
 by default: there is no Dialogue Wave asset yet. Name them in --steps to run them.
 
-Summary: a JSON log (default Game/Saved/Localization/ith_loc_gather.json, or $ITH_RUNNER_OUT/ith_loc_<step>.json)
+Summary: a JSON log (Game/Saved/Localization or $ITH_RUNNER_OUT: ith_loc_gather.json for several steps, ith_loc_<step>.json for one)
 with per-step exit code, seconds, warning/error counts, the commandlet's own log path, and the conflict
 report's entry count. Last line printed:
     IH_LOC_GATHER=OK <n> steps
  or IH_LOC_GATHER=FAIL <step>: <reason>
 
 Run it
-  PC runner: run_script step with ith_loc_gather (inside the editor's Python; the commandlet runs as a child
-             process, as the Localization Dashboard itself does).
-  Anywhere with an engine:  python ith_loc_gather.py --engine "C:/Program Files/Epic Games/UE_5.8"
-  Containers / review:      python3 ith_loc_gather.py --dry-run   (prints the command lines, runs nothing)
+  PC runner: a job_script job listing ith_loc_sync ... ith_loc_reports (one wrapper per step, inside the
+             editor's Python; each commandlet runs as a child process, as the Localization Dashboard does).
+             A failed step raises RuntimeError inside the editor, so the runner records exit != 0.
+  Anywhere with an engine:  python ith_loc_pipeline.py --engine "C:/Program Files/Epic Games/UE_5.8"
+  Containers / review:      python3 ith_loc_pipeline.py --dry-run   (prints the command lines, runs nothing)
+  (The ith_loc_<step>.py wrappers take no arguments.)
 Options: --steps gather,export  --uproject PATH  --engine DIR  --log PATH  --dry-run
 """
 from __future__ import annotations
@@ -97,10 +99,10 @@ def find_engine(arg: str | None) -> str | None:
         return arg
     if unreal is not None:
         try:
-            return os.path.abspath(os.path.join(unreal.Paths.engine_dir(), ".."))
+            return os.path.abspath(os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.engine_dir()), ".."))
         except Exception:  # noqa: BLE001
             pass
-    for key in ("UE_ROOT", "UE_ENGINE_ROOT", "UNREAL_ENGINE_ROOT"):
+    for key in ("UEROOT", "UE_ROOT", "UE_ENGINE_ROOT", "UNREAL_ENGINE_ROOT"):  # UEROOT: the PC runner's _env.bat
         if os.environ.get(key):
             return os.environ[key]
     return None
@@ -164,12 +166,18 @@ def find_pseudo(repo: str):
 _PO_STR = re.compile(r'^(msgid|msgstr|msgctxt) "(.*)"$')
 
 
+_PO_UNESC = {"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\"}
+_PO_ESC_RE = re.compile(r'\\(.)')
+
+
 def _po_unescape(s: str) -> str:
-    return s.replace('\\"', '"').replace("\\n", "\n").replace("\\t", "\t").replace("\\\\", "\\")
+    """One pass, so a literal backslash before n/t/r/quote survives ("C:\\\\new" stays C:\\new)."""
+    return _PO_ESC_RE.sub(lambda m: _PO_UNESC.get(m.group(1), "\\" + m.group(1)), s)
 
 
 def _po_escape(s: str) -> str:
-    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\t", "\\t")
+    return (s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+             .replace("\t", "\\t").replace("\r", "\\r"))
 
 
 def pseudo_po(path: str, fn, only_empty: bool = False) -> int:

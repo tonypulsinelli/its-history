@@ -66,6 +66,14 @@ class PipelineTests(unittest.TestCase):
         n = self.mod.pseudo_po(path, lambda t: "X", only_empty=False)
         self.assertEqual(n, 3)
 
+    def test_escapes_round_trip(self):
+        for raw in ['C:\\new', 'L1\r\nL2', 'say "hi"\tthen', 'back\\slash at end\\']:
+            esc = self.mod._po_escape(raw)
+            self.assertEqual(self.mod._po_unescape(esc), raw, repr(raw))
+        path = self.write('msgid ""\nmsgstr ""\n\nmsgid "C:\\\\new \\"q\\""\nmsgstr ""\n')
+        self.mod.pseudo_po(path, lambda t: "[ES] " + t, only_empty=True)
+        self.assertIn('msgstr "[ES] C:\\\\new \\"q\\""', open(path, encoding="utf-8").read())
+
     def test_steps_and_cultures(self):
         self.assertIn("placeholder", self.mod.DEFAULT_STEPS)
         self.assertEqual(self.mod.PLACEHOLDER_CULTURES, {"es": "[ES] "})

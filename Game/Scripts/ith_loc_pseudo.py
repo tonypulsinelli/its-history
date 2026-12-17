@@ -12,3 +12,6 @@ _spec.loader.exec_module(_mod)
 _code = _mod.main(["--steps", "pseudo"])
 if _mod.unreal is None:
     sys.exit(_code)
+elif _code:
+    # Inside the editor a quiet return would leave UnrealEditor-Cmd at exit 0: fail loudly like other entries.
+    raise RuntimeError("IH_LOC_GATHER=FAIL (see the ith_loc_*.json summary)")
