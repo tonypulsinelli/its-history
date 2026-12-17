@@ -89,6 +89,7 @@ void Simulation::weekly() {
   w.playerActionsUsed = 0;
   w.refreshLiving();
   if (w.runState == RunState::Alive && w.agent && api_->alive()) w.agent->takeTurn(*api_);
+  sys::weeklyTownLife(w); // before the life events: this week's calendar and weather
   sys::weeklyLifeEvents(w);
   sys::weeklyOmens(w);
   sys::weeklyViolence(w);
@@ -304,6 +305,8 @@ bool PlayerApi::readRecord(RecordId id) {
     const HouseholdId occ = w.building(at).occupant;
     if (occ != kNone && occ != self().household) return false;
   }
+  if (id == w.soul(w.playerSoul).almanac) // SIM-26: this life's own Almanac
+    for (auto& o : w.soul(w.playerSoul).omens) o.readInAlmanac = true;
   if (sys::isPastSelf(w, w.playerSoul, r.author)) // written by a hand that was once yours
     w.soul(w.playerSoul).life.pastRecordsRead++;
   const bool publicRecord = r.location == w.townHall || r.kind == RecordKind::Headstone;
@@ -575,14 +578,27 @@ int PlayerApi::careerLevel() const {
   return sys::careerLevelOf(w, w.person(w.soul(w.playerSoul).current));
 }
 
-bool PlayerApi::spendOnBuilding(double amount) {
-  if (!alive() || !std::isfinite(amount) || self().household == kNone) return false;
-  World& w = world();
-  Household& h = w.households[size_t(self().household)];
+namespace {
+// Pay `amount` from a household (negative = a refund). False, and nothing
+// changes, if it is gone, the amount isn't finite, or it can't afford it.
+bool spendFrom(World& w, HouseholdId id, double amount) {
+  if (id < 0 || id >= HouseholdId(w.households.size()) || !std::isfinite(amount)) return false;
+  Household& h = w.households[size_t(id)];
+  if (h.dissolved || h.members.empty()) return false;
   if (amount > 0.0 && h.wealth < amount) return false;
   if (!std::isfinite(h.wealth - amount)) return false; // an absurd refund
   h.wealth -= amount;
   return true;
+}
+} // namespace
+
+bool PlayerApi::spendOnBuilding(double amount) {
+  if (!alive() || self().household == kNone) return false;
+  return spendFrom(world(), self().household, amount);
+}
+
+bool Simulation::spendForHousehold(HouseholdId household, double amount) {
+  return spendFrom(world(), household, amount);
 }
 
 bool PlayerApi::buyLot(BuildingId building, double price) {
@@ -741,6 +757,11 @@ Echoes PlayerApi::echoes() const {
         break;
       }
   return e;
+}
+
+bool livesInPastHome(const World& w, SoulId soul) {
+  if (soul < 0 || soul >= SoulId(w.souls.size())) return false;
+  return sys::livesInPastHome(w, soul);
 }
 
 } // namespace ih

@@ -218,6 +218,20 @@ static void footsteps() {
   CHECK(fromC != fromD); // seeds matter
 }
 
+static void skipCues() {
+  CHECK(skipCueAction("skip.lift") == SkipAction::Lift);
+  CHECK(skipCueAction("skip.years") == SkipAction::StartYears);
+  CHECK(skipCueAction("Skip.Bell") == SkipAction::Bell); // FName may change case
+  CHECK(skipCueAction("skip.title") == SkipAction::Title);
+  CHECK(skipCueAction("skip.descend") == SkipAction::Descend);
+  CHECK(skipCueAction("skip.land") == SkipAction::Land);
+  CHECK(skipCueAction("skip.loop") == SkipAction::Loop);
+  CHECK(skipCueAction("skip.headline") == SkipAction::None);
+  CHECK(skipCueAction("skip.end") == SkipAction::None && skipCueAction(nullptr) == SkipAction::None);
+  CHECK(bellPitch(0) == 1.0 && bellPitch(4) == 1.0 && bellPitch(1) != bellPitch(2) && bellPitch(-3) == 1.0);
+  for (int i = 0; i < 8; ++i) CHECK(bellPitch(i) > 0.95 && bellPitch(i) < 1.05);
+}
+
 int main() {
   headIsInvariant();
   tailsFillOneBar();
@@ -231,6 +245,7 @@ int main() {
   ambienceFollowsTheTown();
   directorBeds();
   footsteps();
+  skipCues();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

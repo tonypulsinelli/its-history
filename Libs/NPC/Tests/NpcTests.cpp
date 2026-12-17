@@ -413,7 +413,7 @@ static void testReactions() {
 static void testChatter() {
   std::printf("conversations: one voice at a time, everyone agrees who it is\n");
   const Tuning tu = Tuning::defaults();
-  int spokenTurns = 0, gossip = 0, quiet = 0, repeats = 0, turns = 0, replies = 0, pairs = 0;
+  int spokenTurns = 0, gossip = 0, quiet = 0, repeats = 0, turns = 0, replies = 0, pairs = 0, farewells = 0;
   for (int day = 0; day < 7; ++day) {
     Town t = town(30, 21, day, Season::Summer, 0.0, 0.0);
     t.people[3].player = true;
@@ -437,6 +437,13 @@ static void testChatter() {
         CHECK(!t.people[size_t(c.listener)].player);
         repeats += c.speaker == lastSpeaker ? 1 : 0;
         lastSpeaker = c.speaker;
+        if (c.topic == Talk::Farewell) {
+          ++farewells;
+          CHECK(!c.reply);
+          bool lastSpoken = true;
+          for (const ChatTurn& later : gath.chat) lastSpoken = lastSpoken && (later.turn <= c.turn || later.topic == Talk::None);
+          CHECK_MSG(lastSpoken, "goodbye before the group's last words");
+        }
         // A reply answers the opener just before it, to the one who said it.
         if (c.reply) {
           ++replies;
@@ -470,6 +477,8 @@ static void testChatter() {
               gossip, replies, pairs, quiet, repeats);
   CHECK(spokenTurns > 50 && gossip > 0 && quiet > 0 && replies > 0 && pairs > 0);
   CHECK(repeats == 0); // nobody speaks two turns running, in pairs too
+  std::printf("  %d goodbyes\n", farewells);
+  CHECK(farewells > 0);
   // The conversation never changes the plan's hash.
   {
     Town t = town(30, 21, 2, Season::Summer, 0.0, 0.0);
@@ -594,6 +603,46 @@ static void testJourneys() {
   std::printf("  with bikeShare 1: %d cycled\n", cycled);
 }
 
+static void testBadInput() {
+  std::printf("bad input is refused or harmless\n");
+  Tuning t;
+  std::string err;
+  // Hours out of a day, durations past a day, and absurd numbers are refused.
+  CHECK(!fromJson("{\"dayStartHour\": -1e12}", t, err) && !err.empty());
+  CHECK(!fromJson("{\"churchHour\": 1e300}", t, err));
+  CHECK(!fromJson("{\"churchHours\": -2}", t, err));
+  CHECK(!fromJson("{\"maxGroup\": 1e12}", t, err));
+  CHECK(fromJson("{\"churchHour\": 9.5}", t, err) && t.churchHour == 9.5);
+  // planMinute never overflows, whatever it's handed.
+  Tuning d = Tuning::defaults();
+  d.dayStartHour = -1e12;
+  CHECK(d.planMinute(10.0) >= 0 && d.planMinute(10.0) < kMinutesPerDay);
+  d = Tuning::defaults();
+  CHECK(d.planMinute(1e300) == 0 && d.planMinute(-1e300) == 0);
+  CHECK(d.planMinute(29.0) == d.planMinute(5.0)); // wraps
+  // Events with no length, or outside the day, are skipped; repeated people plan once.
+  Town town = ::town(4, 9, 1, Season::Summer, 0.0, 0.0);
+  TownEvent e;
+  e.kind = EventKind::Funeral;
+  e.place = town.places[0].id;
+  e.startMin = 300;
+  e.durationMin = 0;
+  e.principals.push_back(town.people[0].id);
+  town.events.push_back(e);
+  e.durationMin = -60;
+  town.events.push_back(e);
+  e.durationMin = 60;
+  e.startMin = kMinutesPerDay + 10;
+  town.events.push_back(e);
+  e.startMin = 600;
+  e.durationMin = 2147483647; // would overflow start + duration
+  town.events.push_back(e);
+  town.people.push_back(town.people[1]);
+  const TownDay day = planDay(town, d);
+  CHECK_MSG(validate(day).empty(), validate(day));
+  CHECK(day.plans.size() == town.people.size() - 1);
+}
+
 static void testSpeech() {
   std::printf("speech: Narrative's talk lines by band, tokens filled or the line skipped\n");
   std::string text;
@@ -682,6 +731,164 @@ static bool segmentHitsBox(const Pt& p, const Pt& q, double cx, double cy, doubl
     else { if (r < t0) return false; if (r < t1) t1 = r; }
   }
   return t0 < t1;
+}
+
+// The first Travel block from `from` to `to` in someone's plan (its length in minutes, or -1).
+static int travelLength(const TownDay& d, Id person, Id from, Id to) {
+  for (const DayPlan& p : d.plans) {
+    if (p.person != person) continue;
+    for (const Block& b : p.blocks)
+      if (b.act == Activity::Travel && b.from == from && b.place == to) return b.end - b.start;
+  }
+  return -1;
+}
+
+static bool sameWalks(const std::vector<WalkDistance>& x, const std::vector<WalkDistance>& y) {
+  if (x.size() != y.size()) return false;
+  for (size_t k = 0; k < x.size(); ++k)
+    if (x[k].a != y[k].a || x[k].b != y[k].b || x[k].metres != y[k].metres) return false;
+  return true;
+}
+
+static void testStreetWalkTimes() {
+  std::printf("streets: with a street graph, walks are timed by the real route\n");
+  const Tuning tu = Tuning::defaults();
+  StreetGraph g;
+  std::string err;
+  // An L of streets, 600 m each way: the route goes round the corner.
+  CHECK(loadStreets("{\"nodes\":[{\"id\":0,\"location\":[0,0,0]},{\"id\":1,\"location\":[60000,0,0]},{\"id\":2,\"location\":[60000,60000,0]}],"
+                    "\"edges\":[{\"from\":0,\"to\":1,\"width\":800,\"sidewalk\":200},{\"from\":1,\"to\":2,\"width\":800,\"sidewalk\":200}]}", g, err));
+  Town t;
+  auto place = [&](Id id, Role r, double x, double y, bool standing) {
+    Place p; p.id = id; p.role = r; p.x = x; p.y = y; p.standing = standing; t.places.push_back(p);
+  };
+  const Id church = kLandmarkIdBase + 1;
+  place(church, Role::Church, 300, -12, true); // a landmark (the game's ids)
+  place(7, Role::Home, 10, 8, true);
+  place(12, Role::Work, 608, 590, true);       // round the corner from home
+  place(3, Role::Store, 590, 12, true);
+  place(5, Role::Home, 300, 8, true);          // nobody lives here: not filled
+  place(9, Role::Store, 400, 12, false);       // a ruin: nobody goes there, not filled
+  Person p; p.id = 1; p.home = 7; p.work = 12; p.seed = 11; t.people.push_back(p);
+  const double straight = std::sqrt(598.0 * 598.0 + 582.0 * 582.0) * tu.detour;
+  const double speed = tu.rhythmFor(Stage::Adult).walkSpeed * 60.0;
+  CHECK(walkMetres(t, tu, 7, 12) == straight); // no graph yet
+  const TownDay before = planDay(t, tu);
+  const int walkBefore = travelLength(before, 1, 7, 12);
+  CHECK(walkBefore > 0);
+
+  // Filled: 3, 7, 12 and the church, sorted by (a, b); never 5 or 9.
+  CHECK(fillWalkDistances(t, g, tu) == 6);
+  const Id want[6][2] = {{3, 7}, {3, 12}, {3, church}, {7, 12}, {7, church}, {12, church}};
+  auto door = [&](Id id) {
+    for (const Place& q : t.places) if (q.id == id) return Pt{q.x, q.y, q.z};
+    return Pt{};
+  };
+  for (size_t k = 0; k < 6 && k < t.walks.size(); ++k) {
+    CHECK(t.walks[k].a == want[k][0] && t.walks[k].b == want[k][1]);
+    CHECK(t.walks[k].metres == routeLength(walkRoute(g, tu, door(t.walks[k].a), door(t.walks[k].b))));
+  }
+  for (const WalkDistance& w : t.walks) CHECK(w.a != 5 && w.b != 5 && w.a != 9 && w.b != 9);
+  const double real = routeLength(walkRoute(g, tu, Pt{10, 8, 0}, Pt{608, 590, 0}));
+  CHECK(real > straight); // round the corner is longer than the planner's guess
+  // A mid-table pair (row 3), either way round.
+  CHECK(walkMetres(t, tu, 12, 7) == t.walks[3].metres && walkMetres(t, tu, 7, 12) == real);
+  CHECK(walkMetres(t, tu, church, 3) == t.walks[2].metres);
+  CHECK(travelMinutes(t, tu, 7, 12, Stage::Adult) == int(real / speed + 0.5));
+  CHECK(travelMinutes(t, tu, 7, 12, Stage::Adult) > int(straight / speed + 0.5));
+  // The plan's walk to work grows with the streets.
+  const TownDay after = planDay(t, tu);
+  CHECK(validate(after).empty());
+  const int walkAfter = travelLength(after, 1, 7, 12);
+  CHECK(walkAfter > walkBefore);
+  // Unfilled pairs keep the straight line x detour.
+  CHECK(walkMetres(t, tu, 7, 5) == (300.0 - 10.0) * tu.detour);
+  CHECK(walkMetres(t, tu, 7, 9) == std::sqrt(390.0 * 390.0 + 4.0 * 4.0) * tu.detour);
+  CHECK(walkMetres(t, tu, 7, 99) < 0); // unknown place
+  // A repeated id: the first place wins, in the table and outside it.
+  Town dup = t;
+  dup.places.push_back(dup.places[2]); // another 12, far away
+  dup.places.back().x = 5000.0;
+  CHECK(fillWalkDistances(dup, g, tu) == 6 && sameWalks(dup.walks, t.walks));
+  dup.places.push_back(dup.places[4]); // another 5 (not filled)
+  dup.places.back().x = 5000.0;
+  CHECK(walkMetres(dup, tu, 7, 5) == (300.0 - 10.0) * tu.detour);
+  // No graph: no table.
+  Town bare = t;
+  CHECK(fillWalkDistances(bare, StreetGraph(), tu) == 0 && bare.walks.empty());
+  CHECK(walkMetres(bare, tu, 7, 12) == straight);
+}
+
+static void testStreetWalkCache() {
+  std::printf("streets: the walk cache fills the same table, and re-routes moved doors\n");
+  const Tuning tu = Tuning::defaults();
+  StreetGraph g;
+  std::string err;
+  CHECK(loadStreets("{\"nodes\":[{\"id\":0,\"location\":[0,0,0]},{\"id\":1,\"location\":[60000,0,0]},{\"id\":2,\"location\":[60000,60000,0]}],"
+                    "\"edges\":[{\"from\":0,\"to\":1,\"width\":800,\"sidewalk\":200},{\"from\":1,\"to\":2,\"width\":800,\"sidewalk\":200}]}", g, err));
+  Town t = synth::makeTown(12, 5, tu);
+  WalkCache cache;
+  Town fresh = t;
+  const int n = fillWalkDistances(fresh, g, tu);
+  CHECK(n > 20);
+  CHECK(fillWalkDistances(t, g, tu, &cache) == n && sameWalks(t.walks, fresh.walks)); // cold
+  CHECK(cache.pairs.size() == size_t(n));
+  CHECK(fillWalkDistances(t, g, tu, &cache) == n && sameWalks(t.walks, fresh.walks)); // warm
+  // Move one door: its pairs are routed again, the rest are kept.
+  const Id moved = t.walks[0].a;
+  std::map<std::pair<Id, Id>, double> old;
+  for (const auto& e : cache.pairs) old[e.first] = e.second.metres;
+  for (Place& p : t.places) if (p.id == moved) { p.x += 250.0; p.y += 400.0; break; }
+  fresh = t;
+  fillWalkDistances(fresh, g, tu);
+  CHECK(fillWalkDistances(t, g, tu, &cache) == n && sameWalks(t.walks, fresh.walks));
+  int changed = 0, kept = 0;
+  for (const auto& e : cache.pairs) {
+    const bool touches = e.first.first == moved || e.first.second == moved;
+    if (e.second.metres != old[e.first]) { ++changed; CHECK(touches); }
+    if (!touches) { ++kept; CHECK(e.second.metres == old[e.first]); }
+  }
+  CHECK(changed > 0 && kept > 0);
+  // Someone moves out of a house nobody else uses: its pairs leave the cache.
+  Id left = kNone;
+  for (Person& p : t.people) if (p.home != kNone) { left = p.home; break; }
+  for (Person& p : t.people) if (p.home == left) p.home = kNone;
+  bool usedElsewhere = false;
+  for (const Person& p : t.people) usedElsewhere = usedElsewhere || p.work == left;
+  fresh = t;
+  const int m = fillWalkDistances(fresh, g, tu);
+  CHECK(fillWalkDistances(t, g, tu, &cache) == m && sameWalks(t.walks, fresh.walks));
+  CHECK(cache.pairs.size() == size_t(m));
+  if (!usedElsewhere) CHECK(m < n);
+  // No graph: the table empties and the cache is left alone.
+  CHECK(fillWalkDistances(t, StreetGraph(), tu, &cache) == 0 && t.walks.empty() && cache.pairs.size() == size_t(m));
+}
+
+static void testStreetWalkHash() {
+  std::printf("streets: a synthetic town on a street grid plans the same everywhere\n");
+  const Tuning tu = Tuning::defaults();
+  // Two east-west streets and four north-south ones over the synthetic town (cm).
+  StreetGraph g;
+  std::string err;
+  CHECK(loadStreets("{\"nodes\":["
+                    "{\"id\":0,\"location\":[-10000,0,0]},{\"id\":1,\"location\":[30000,0,0]},{\"id\":2,\"location\":[60000,0,0]},{\"id\":3,\"location\":[90000,0,0]},"
+                    "{\"id\":4,\"location\":[-10000,40000,0]},{\"id\":5,\"location\":[30000,40000,0]},{\"id\":6,\"location\":[60000,40000,0]},{\"id\":7,\"location\":[90000,40000,0]},"
+                    "{\"id\":8,\"location\":[-10000,-15000,0]},{\"id\":9,\"location\":[30000,-15000,0]}],"
+                    "\"edges\":[{\"from\":0,\"to\":1},{\"from\":1,\"to\":2},{\"from\":2,\"to\":3},"
+                    "{\"from\":4,\"to\":5},{\"from\":5,\"to\":6},{\"from\":6,\"to\":7},"
+                    "{\"from\":0,\"to\":4},{\"from\":1,\"to\":5},{\"from\":2,\"to\":6},{\"from\":3,\"to\":7},"
+                    "{\"from\":8,\"to\":0},{\"from\":9,\"to\":1},{\"from\":8,\"to\":9}]}", g, err));
+  CHECK_MSG(err.empty(), err);
+  Town t = town(30, 7, 1, Season::Summer, 0.0, 0.0);
+  const uint64_t plain = hashTownDay(planDay(t, tu));
+  CHECK(fillWalkDistances(t, g, tu) > 0);
+  const TownDay d = planDay(t, tu);
+  CHECK_MSG(validate(d).empty(), validate(d));
+  const uint64_t h = hashTownDay(d);
+  CHECK(h != plain); // the streets change the day
+  // Fixed across compilers (GCC, Clang, MSVC must agree). Update only on purpose.
+  std::printf("  street day hash %016llx\n", (unsigned long long)h);
+  CHECK_MSG(h == 0x6f86529461f69f2bull, "the street day hash changed: if on purpose, pin the new value here");
 }
 
 static void testStreets() {
@@ -877,8 +1084,12 @@ int main() {
   testReactions();
   testChatter();
   testJourneys();
+  testBadInput();
   testSpeech();
   testStreets();
+  testStreetWalkTimes();
+  testStreetWalkCache();
+  testStreetWalkHash();
   testFormation();
   testWalks();
   testTownLayout();

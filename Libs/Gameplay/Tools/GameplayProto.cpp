@@ -15,34 +15,49 @@
 
 using namespace ihg;
 
-static const double kSecPerSimDay[3] = {12.0 * 3600 / (80 * 364.0), 18.0 * 3600 / (80 * 364.0),
-                                        24.0 * 3600 / (80 * 364.0)};
-static const char* kPreset[3] = {"Brisk", "Standard", "Unhurried"};
-static const double kPresetHours[3] = {12, 18, 24};
+// The sim's pace presets (ih::SimConfig::pacing.presets; Demo is SIM-05's
+// 0.625 h life for the M1 demo, played with brief cards).
+static const int kPresets = 4;
+static const char* kPreset[kPresets] = {"Brisk", "Standard", "Unhurried", "Demo"};
+static const double kPresetHours[kPresets] = {12, 18, 24, 0.625};
+static double secPerSimDay(int p) { return kPresetHours[p] * 3600 / (80 * 364.0); }
 
 static void lifeTable(const GameplayConfig& cfg) {
   const LifeModel life;
   std::printf("Life length for an 80-year life (real hours)\n");
-  std::printf("%-10s %8s %10s %10s %10s %12s\n", "preset", "raw", "lean-back", "skipper", "scale", "calibrated");
-  for (int p = 0; p < 3; ++p) {
+  std::printf("%-10s %8s %10s %10s %10s %12s %14s %6s\n", "preset", "preset", "raw lean", "raw skip", "scale",
+              "calibrated", "shipped", "brief");
+  for (int p = 0; p < kPresets; ++p) {
     GameplayConfig c = cfg;
     c.pacing.normalScale = 1.0;
-    const double raw = kPresetHours[p];
-    const LifeEstimate lean = estimateLife(c, life, kSecPerSimDay[p], 80, PlayStyle::LeanBack);
-    const LifeEstimate skip = estimateLife(c, life, kSecPerSimDay[p], 80, PlayStyle::Skipper);
-    const double scale = calibrateNormalScale(c, life, kSecPerSimDay[p], 80, raw);
-    c.pacing.normalScale = scale;
-    const LifeEstimate cal = estimateLife(c, life, kSecPerSimDay[p], 80, PlayStyle::LeanBack);
-    const LifeEstimate calSkip = estimateLife(c, life, kSecPerSimDay[p], 80, PlayStyle::Skipper);
-    std::printf("%-10s %8.1f %10.1f %10.1f %10.2f %6.1f/%5.1f\n", kPreset[p], raw, lean.realHours, skip.realHours,
-                scale, cal.realHours, calSkip.realHours);
+    c.pacing.brief.normalScale = 1.0;
+    const double raw = kPresetHours[p], sec = secPerSimDay(p);
+    const LifeEstimate lean = estimateLife(c, life, sec, 80, PlayStyle::LeanBack);
+    const LifeEstimate skip = estimateLife(c, life, sec, 80, PlayStyle::Skipper);
+    const double scale = calibrateNormalScale(c, life, sec, 80, raw);
+    c.pacing.normalScale = c.pacing.brief.normalScale = scale;
+    const LifeEstimate cal = estimateLife(c, life, sec, 80, PlayStyle::LeanBack);
+    const LifeEstimate calSkip = estimateLife(c, life, sec, 80, PlayStyle::Skipper);
+    const LifeEstimate shipLean = estimateLife(cfg, life, sec, 80, PlayStyle::LeanBack);
+    const LifeEstimate shipSkip = estimateLife(cfg, life, sec, 80, PlayStyle::Skipper);
+    std::printf("%-10s %8.3g %10.2f %10.2f %10.2f %6.2f/%5.2f %7.2f/%6.2f %6s\n", kPreset[p], raw, lean.realHours,
+                skip.realHours, scale, cal.realHours, calSkip.realHours, shipLean.realHours, shipSkip.realHours,
+                briefCards(cfg.pacing, sec) ? "yes" : "no");
+  }
+  {
+    const double sec = secPerSimDay(3);
+    const LifeEstimate l = estimateLife(cfg, life, sec, 80, PlayStyle::LeanBack);
+    const LifeEstimate k = estimateLife(cfg, life, sec, 80, PlayStyle::Skipper);
+    std::printf("Demo shipped: lean-back %.1f min (cards %.1f min), skipper %.1f min\n", l.realHours * 60,
+                l.cardHours * 60, k.realHours * 60);
   }
   GameplayConfig c = cfg;
   const SeasonClock clock(c.clock);
   std::printf("\nStandard: one played hour at Normal = %.1f real s (raw), one played day = %.1f real min (raw)\n",
-              clock.realSecondsPerPlayedHour(kSecPerSimDay[1]),
-              clock.realSecondsPerPlayedHour(kSecPerSimDay[1]) * 24 / 60);
-  std::printf("calibrated column = lean-back / skipper at the scale that makes lean-back hit the preset\n\n");
+              clock.realSecondsPerPlayedHour(secPerSimDay(1)), clock.realSecondsPerPlayedHour(secPerSimDay(1)) * 24 / 60);
+  std::printf("calibrated = lean-back / skipper at the scale that makes lean-back hit the preset;\n"
+              "shipped = lean-back / skipper with gameplay.json's normalScale (brief.normalScale and brief cards\n"
+              "below pacing.brief.belowHoursPerLife)\n\n");
 }
 
 // Plays one played day for a stage with Autopilot and the pacing director, and

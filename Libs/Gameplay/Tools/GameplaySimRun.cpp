@@ -9,7 +9,9 @@
 // setLifestyle). Dares go through takeRisk(what, danger, place). Every outcome
 // (grades turning into education, promotions, firings, illness, accidents,
 // death) is rolled by the sim, not here. For each life it prints the real
-// hours that life would take at each of the sim's pace presets.
+// hours that life would take at each of the sim's pace presets (a preset under
+// an hour, the sim's Demo, prints in minutes and plays with brief cards: see
+// ihg::paceFor).
 //
 //   its_history_gameplay_simrun [--seeds A-B] [--lives N] [--style lean|diligent|slacker|daredevil|all]
 //                               [--config Data/Gameplay/gameplay.json] [--quiet] [--check]
@@ -19,7 +21,9 @@
 // played twice gives the same State hash) and the wiring shows up: the sim keeps
 // every lever it is given (read back from the Person), every style has school
 // seasons, a lean or diligent worker gets promoted by the sim, the daredevil's
-// dares reach the sim, and every dare death carries its place.
+// dares reach the sim, and every dare death carries its place. Signs (GPL-05):
+// every omen kind in the sim's pool has a gameplay case, and an omen the sim
+// marks met reads as met from the counts too (for kinds that never go back).
 //
 // --economy (GPL-07): per life, the player household's wealth and weekly net
 // income at ages 25, 35, 45 and 55, and how many weeks of the player's wage
@@ -30,6 +34,7 @@
 // spends, so State hashes don't change.
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryGameplay/Gameplay.h"
+#include "ItsHistoryGameplay/SimSigns.h"
 #include "Policies.h"
 #if IHG_WITH_BUILD
 #include "ItsHistoryBuild/Catalog.h"
@@ -56,6 +61,13 @@ const char* toString(Style s) {
   return s == Style::Lean ? "lean" : s == Style::Diligent ? "diligent" : s == Style::Slacker ? "slacker" : "daredevil";
 }
 
+// "12.6 h", or "38 min" under an hour (the Demo preset).
+static std::string hoursText(double h) {
+  char buf[32];
+  if (h < 1.0) std::snprintf(buf, sizeof buf, "%.0f min", h * 60.0);
+  else std::snprintf(buf, sizeof buf, "%.1f h", h);
+  return buf;
+}
 // The economy read (GPL-07) at one age.
 constexpr int kEconAges[] = {25, 35, 45, 55};
 constexpr int kEconAgeCount = 4;
@@ -84,6 +96,11 @@ struct LifeLog {
   double deathAge = 0.0;
   std::string cause, place;
   bool diedOfDare = false;
+  // Signs (GPL-05), read at each season close the way UIHGameplaySubsystem::GetSigns does.
+  int signs = 0, signsMet = 0, signsRead = 0;
+  int bandChanges = 0;   // seasons where some Sign changed band (OnSignsChanged in Unreal)
+  int signMismatches = 0; // the sim says met but the counts disagree (kinds that never go back)
+  std::vector<uint8_t> bands;
   EconSnap econ[kEconAgeCount];
 };
 
@@ -205,8 +222,30 @@ private:
     api.setLifestyle(log.lifestyle);
     if (w.person(meId).lifestyle != log.lifestyle) ++log.leversLost;
 
+    // Signs before the dare: a dare can end this life.
+    readSigns(api.world());
     // The daredevil takes a risky dare now and then; the sim rolls it.
     if (style_ == Style::Daredevil) tryDare(api, age, seed, season);
+  }
+
+  void readSigns(const ih::World& w) {
+    const std::vector<ihg::SimSign> signs = ihg::simSigns(w, cfg_.signs);
+    const ih::Soul& s = w.soul(w.playerSoul);
+    const ihg::OmenCounts c = ihg::omenCountsFromSim(w, s.current);
+    std::vector<uint8_t> bands;
+    log.signs = int(signs.size());
+    log.signsMet = log.signsRead = 0;
+    for (const ihg::SimSign& g : signs) {
+      bands.push_back(uint8_t(g.reading.band));
+      log.signsMet += g.met ? 1 : 0;
+      log.signsRead += g.read ? 1 : 0;
+      // These counts never go back down, so a met omen must read 1 from them too.
+      const bool monotone = g.kind == "age" || g.kind == "diaries" || g.kind == "child" || g.kind == "past_headstone" ||
+                            g.kind == "past_record" || g.kind == "past_story";
+      if (g.met && monotone && ihg::omenProgress(g.kind, g.param, c) < 1.0) ++log.signMismatches;
+    }
+    if (!log.bands.empty() && bands != log.bands) ++log.bandChanges;
+    log.bands = bands;
   }
 
   // Wealth and income at each of kEconAges, the first season start at or past it.
@@ -276,6 +315,7 @@ private:
 struct Totals {
   int lives = 0, schoolLives = 0, workLives = 0, promotions = 0, leversLost = 0;
   int daresAsked = 0, daresTaken = 0, dareDeaths = 0, accidentDareDeaths = 0;
+  int signs = 0, signsMet = 0, signMismatches = 0;
   double years = 0.0;
   std::vector<double> hours; // per preset, lean-back
 };
@@ -558,6 +598,12 @@ int main(int argc, char** argv) {
               cfg.pacing.normalScale);
 
   bool ok = true;
+  // Every omen kind the sim can roll has a gameplay case (Omens.h).
+  for (const ih::OmenDef& d : simCfg.rebirthChoice.omenPool)
+    if (!ihg::isKnownOmenKind(d.kind)) {
+      std::printf("%s omen %s: kind %s has no omenProgress case\n", check ? "FAIL" : "NOTE", d.id.c_str(), d.kind.c_str());
+      if (check) ok = false;
+    }
   std::vector<Totals> totals(styles.size());
   for (size_t si = 0; si < styles.size(); ++si) {
     const Style style = styles[si];
@@ -586,6 +632,9 @@ int main(int argc, char** argv) {
         t.leversLost += l.leversLost;
         t.daresAsked += l.daresAsked;
         t.daresTaken += l.daresTaken;
+        t.signs += l.signs;
+        t.signsMet += l.signsMet;
+        t.signMismatches += l.signMismatches;
         if (l.diedOfDare) {
           ++t.dareDeaths;
           if (!l.place.empty()) ++t.accidentDareDeaths;
@@ -602,12 +651,15 @@ int main(int argc, char** argv) {
                       l.workPerf / l.workSeasons, l.lastLevel, l.maxLevel, l.levelChanges);
         std::printf("    health score %.0f -> lifestyle %.2f; dares %d asked, %d rolled by the sim, %d refused\n",
                     l.healthScore, l.lifestyle, l.daresAsked, l.daresTaken, l.daresRefused);
+        std::printf("    signs %d (%d met, %d read in the Almanac), band changes in %d seasons\n", l.signs, l.signsMet,
+                    l.signsRead, l.bandChanges);
         std::printf("    real hours (lean-back / skipper):");
         for (size_t p = 0; p < presets.size(); ++p) {
           const double sec = ih::realSecondsPerSimDay(simCfg, presets[p].name);
           const auto lean = ihg::estimateLife(cfg, model, sec, l.deathAge, ihg::PlayStyle::LeanBack);
           const auto skip = ihg::estimateLife(cfg, model, sec, l.deathAge, ihg::PlayStyle::Skipper);
-          std::printf("  %s %.1f/%.1f", presets[p].name.c_str(), lean.realHours, skip.realHours);
+          std::printf("  %s %s/%s", presets[p].name.c_str(), hoursText(lean.realHours).c_str(),
+                      hoursText(skip.realHours).c_str());
         }
         std::printf("\n");
         if (economy) printEconomyLife(l, prices);
@@ -632,19 +684,24 @@ int main(int argc, char** argv) {
   std::printf("Summary (mean per life; hours = lean-back real hours for that life's actual length)\n");
   std::printf("%-9s %6s %8s", "style", "lives", "age");
   for (const auto& p : presets) std::printf(" %10s", p.name.c_str());
-  std::printf("  worked  promotions  dares(rolled/asked, deaths)\n");
+  std::printf("  worked  promotions  dares(rolled/asked, deaths)  signs(met/dealt)\n");
   for (size_t si = 0; si < styles.size(); ++si) {
     const Totals& t = totals[si];
     const double n = t.lives > 0 ? double(t.lives) : 1.0;
     std::printf("%-9s %6d %8.1f", toString(styles[si]), t.lives, t.years / n);
-    for (double h : t.hours) std::printf(" %10.1f", h / n);
-    std::printf("  %3d/%-3d %10d  %d/%d, %d\n", t.workLives, t.lives, t.promotions, t.daresTaken, t.daresAsked, t.dareDeaths);
+    for (double h : t.hours) std::printf(" %10s", hoursText(h / n).c_str());
+    std::printf("  %3d/%-3d %10d  %d/%d, %d  %d/%d\n", t.workLives, t.lives, t.promotions, t.daresTaken, t.daresAsked,
+                t.dareDeaths, t.signsMet, t.signs);
   }
-  std::printf("Reference 80-year life (lean-back):");
-  for (const auto& p : presets)
-    std::printf("  %s %.1f h", p.name.c_str(),
-                ihg::estimateLife(cfg, model, ih::realSecondsPerSimDay(simCfg, p.name), simCfg.pacing.referenceLifeYears,
-                                  ihg::PlayStyle::LeanBack).realHours);
+  std::printf("Reference %.0f-year life (lean-back / skipper):", simCfg.pacing.referenceLifeYears);
+  for (const auto& p : presets) {
+    const double sec = ih::realSecondsPerSimDay(simCfg, p.name);
+    const double yrs = simCfg.pacing.referenceLifeYears;
+    std::printf("  %s %s/%s%s", p.name.c_str(),
+                hoursText(ihg::estimateLife(cfg, model, sec, yrs, ihg::PlayStyle::LeanBack).realHours).c_str(),
+                hoursText(ihg::estimateLife(cfg, model, sec, yrs, ihg::PlayStyle::Skipper).realHours).c_str(),
+                ihg::briefCards(cfg.pacing, sec) ? " (brief cards)" : "");
+  }
   std::printf("\n");
   if (economy) printEconomySummary(econLives, prices);
 
@@ -661,6 +718,10 @@ int main(int argc, char** argv) {
       // (a small sample can miss every hire; SIM's player job-market card owns it).
       if (t.workLives == 0) std::printf("NOTE %s: nobody was hired in this sample\n", toString(styles[si]));
       if (t.accidentDareDeaths != t.dareDeaths) { std::printf("FAIL %s: a dare death has no place\n", toString(styles[si])); ok = false; }
+      if (t.signMismatches) {
+        std::printf("FAIL %s: the sim met a Sign the counts don't show %d times\n", toString(styles[si]), t.signMismatches);
+        ok = false;
+      }
       if (styles[si] == Style::Daredevil && t.daresTaken == 0) { std::printf("FAIL daredevil: no dare reached the sim\n"); ok = false; }
     }
     std::printf(ok ? "CHECK PASSED\n" : "CHECK FAILED\n");

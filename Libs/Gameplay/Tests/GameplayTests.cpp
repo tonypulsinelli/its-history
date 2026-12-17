@@ -581,6 +581,69 @@ static void lifeLength() {
   NEAR(estimateLife(cfg, life, standard, 80, PlayStyle::LeanBack).realHours, 18.0, 1e-6);
 }
 
+// GPL-04: the sim's Demo preset (0.625 h per 80-year life) plays with brief
+// cards so a lean-back life lands at 30-45 real minutes; the three player
+// presets keep their numbers (Docs/Studios/gameplay.md).
+static double secPerDay(double presetHours) { return presetHours * 3600 / (80 * 364.0); }
+
+static void demoPaceBriefCards() {
+  const GameplayConfig cfg = C();
+  const LifeModel life;
+  const double demo = secPerDay(0.625);
+  NEAR(presetHoursPerLife(cfg.pacing, demo), 0.625, 1e-9);
+  CHECK(briefCards(cfg.pacing, demo));
+  for (double h : {12.0, 18.0, 24.0}) CHECK(!briefCards(cfg.pacing, secPerDay(h)));
+  // paceFor: the normal presets get the config untouched; Demo gets brief cards.
+  const PacingConfig std18 = paceFor(cfg.pacing, secPerDay(18));
+  CHECK(std18.dawnCardSeconds == cfg.pacing.dawnCardSeconds && std18.beatSeconds == cfg.pacing.beatSeconds);
+  CHECK(std18.milestoneSeconds == cfg.pacing.milestoneSeconds && std18.normalScale == cfg.pacing.normalScale);
+  const PacingConfig d = paceFor(cfg.pacing, demo);
+  CHECK(d.dawnCardSeconds == 0.0 && d.beatSeconds == 0.0);
+  NEAR(d.milestoneSeconds, cfg.pacing.milestoneSeconds * cfg.pacing.brief.cardScale, 1e-12);
+  CHECK(d.normalScale == cfg.pacing.brief.normalScale);
+  // Kept cards scale instead of vanishing.
+  GameplayConfig keep = C();
+  keep.pacing.brief.skipDawnCards = keep.pacing.brief.skipBeats = false;
+  const PacingConfig k = paceFor(keep.pacing, demo);
+  NEAR(k.dawnCardSeconds, keep.pacing.dawnCardSeconds * keep.pacing.brief.cardScale, 1e-12);
+  NEAR(k.beatSeconds, keep.pacing.beatSeconds * keep.pacing.brief.cardScale, 1e-12);
+
+  // The M1 demo's target: one whole lean-back life in 30-45 real minutes.
+  const LifeEstimate lean = estimateLife(cfg, life, demo, 80, PlayStyle::LeanBack);
+  const LifeEstimate skip = estimateLife(cfg, life, demo, 80, PlayStyle::Skipper);
+  CHECK(lean.realHours * 60 >= 30.0 && lean.realHours * 60 <= 45.0);
+  CHECK(skip.realHours < lean.realHours);
+  CHECK(lean.cardHours * 60 < 5.0); // cards no longer dominate
+  // Without brief cards Demo would take well over an hour (the bug this fixes).
+  GameplayConfig off = C();
+  off.pacing.brief.belowHoursPerLife = 0.0;
+  CHECK(estimateLife(off, life, demo, 80, PlayStyle::LeanBack).realHours > 1.5);
+
+  // The three player presets are unchanged (12.6 / 18.2 / 23.8 h lean-back).
+  NEAR(estimateLife(cfg, life, secPerDay(12), 80, PlayStyle::LeanBack).realHours, 12.56, 0.01);
+  NEAR(estimateLife(cfg, life, secPerDay(18), 80, PlayStyle::LeanBack).realHours, 18.20, 0.01);
+  NEAR(estimateLife(cfg, life, secPerDay(24), 80, PlayStyle::LeanBack).realHours, 23.84, 0.01);
+  for (double h : {12.0, 18.0, 24.0})
+    NEAR(estimateLife(cfg, life, secPerDay(h), 80, PlayStyle::LeanBack).realHours,
+         estimateLife(off, life, secPerDay(h), 80, PlayStyle::LeanBack).realHours, 0);
+
+  // Calibration works in brief mode too: brief.normalScale = k hits the target.
+  GameplayConfig cal = C();
+  cal.pacing.brief.normalScale = calibrateNormalScale(cal, life, demo, 80, 0.625);
+  NEAR(estimateLife(cal, life, demo, 80, PlayStyle::LeanBack).realHours, 0.625, 1e-9);
+
+  // JSON and validation.
+  GameplayConfig j = C();
+  std::string err;
+  CHECK(applyGameplayJson("{\"pacing\": {\"brief\": {\"normalScale\": 1.5, \"skipBeats\": false}}}", j, err));
+  CHECK(j.pacing.brief.normalScale == 1.5 && !j.pacing.brief.skipBeats && j.pacing.brief.skipDawnCards);
+  j.pacing.brief.normalScale = 0;
+  CHECK(!validate(j).empty());
+  j = C();
+  j.pacing.brief.cardScale = -1;
+  CHECK(!validate(j).empty());
+}
+
 // --- Signs -----------------------------------------------------------------------------
 
 static void omensAndSigns() {
@@ -600,6 +663,91 @@ static void omensAndSigns() {
   NEAR(signIntensity(s, 0.75), 0.2, 1e-12);
   CHECK(signIntensity(s, 0.9) > 0.2 && signIntensity(s, 0.9) < 1.0);
   CHECK(signIntensity(s, 1.0) == 1.0);
+}
+
+// Every kind the sim's OmenDef can name has a case: 0 with nothing done, 1 when
+// the sim would call it met (Fate.cpp omenMet), and the list matches the sim's.
+static void everyOmenKindHasACase() {
+  OmenCounts none;
+  OmenCounts all;
+  all.friendsNow = 8;
+  all.hasEnemy = all.married = true;
+  all.children = 3;
+  all.ageYears = 80;
+  all.diaries = 25;
+  all.pastHeadstone = all.pastRecord = all.pastStory = all.homeAgain = true;
+  // The sim's default pool (Sim/Public/ItsHistory/Config.h RebirthChoiceConfig::omenPool).
+  const struct { const char* kind; int param; } pool[] = {
+      {"friends", 8}, {"enemy", 0}, {"married", 0}, {"child", 3}, {"age", 80},
+      {"diaries", 25}, {"past_headstone", 0}, {"past_record", 0}, {"past_story", 0}, {"home_again", 0},
+  };
+  CHECK(int(sizeof(pool) / sizeof(pool[0])) == kOmenKindCount);
+  for (const auto& o : pool) {
+    CHECK(isKnownOmenKind(o.kind));
+    CHECK(omenProgress(o.kind, o.param, none) == 0.0);
+    CHECK(omenProgress(o.kind, o.param, all) == 1.0);
+  }
+  for (const char* k : kOmenKinds) CHECK(omenProgress(k, 1, all) == 1.0);
+  CHECK(!isKnownOmenKind("flood"));
+  // Partial counts.
+  OmenCounts c;
+  c.children = 2;
+  NEAR(omenProgress("child", 3, c), 2.0 / 3.0, 1e-12);
+  c.diaries = 5;
+  NEAR(omenProgress("diaries", 25, c), 0.2, 1e-12);
+  // The sim's child omen needs at least one child, even with param 0.
+  CHECK(omenProgress("child", 0, none) == 0.0);
+  c.children = 1;
+  CHECK(omenProgress("child", 0, c) == 1.0);
+  // Yes/no kinds don't half-count.
+  OmenCounts one;
+  one.pastStory = true;
+  CHECK(omenProgress("past_story", 0, one) == 1.0 && omenProgress("past_record", 0, one) == 0.0);
+}
+
+static void signBandsAndReadings() {
+  const SignsConfig s = C().signs;
+  CHECK(signBand(s, 0.0) == SignBand::None);
+  CHECK(signBand(s, signIntensity(s, s.signsFrom)) == SignBand::Faint); // crossing signsFrom: None -> Faint
+  CHECK(signBand(s, s.strongFrom - 1e-9) == SignBand::Faint);
+  CHECK(signBand(s, s.strongFrom) == SignBand::Strong);
+  CHECK(signBand(s, 0.999) == SignBand::Strong);
+  CHECK(signBand(s, 1.0) == SignBand::Peak);
+  CHECK(std::strcmp(toString(SignBand::Strong), "strong") == 0);
+  // Bands only climb as progress climbs.
+  int last = 0;
+  for (int i = 0; i <= 100; ++i) {
+    const int b = int(signBand(s, signIntensity(s, i / 100.0)));
+    CHECK(b >= last);
+    last = b;
+  }
+  CHECK(last == int(SignBand::Peak));
+
+  OmenCounts c;
+  c.friendsNow = 7;
+  SignReading r = readSign(s, "friends", 8, c, false);
+  NEAR(r.progress, 7.0 / 8.0, 1e-12);
+  CHECK(r.intensity > 0.2 && r.intensity < 1.0 && r.band != SignBand::None && r.band != SignBand::Peak);
+  // The sim says met: progress 1 and Peak even after friends drift away.
+  c.friendsNow = 2;
+  r = readSign(s, "friends", 8, c, true);
+  CHECK(r.progress == 1.0 && r.intensity == 1.0 && r.band == SignBand::Peak);
+  // Counts at 1 before the sim's weekly check: Strong, not Peak.
+  c.friendsNow = 8;
+  r = readSign(s, "friends", 8, c, false);
+  CHECK(r.progress == 1.0 && r.band == SignBand::Strong);
+  // Far off: nothing.
+  CHECK(readSign(s, "age", 80, OmenCounts(), false).band == SignBand::None);
+  // An unknown kind never hints unless the sim says met.
+  CHECK(readSign(s, "flood", 1, c, false).band == SignBand::None);
+  CHECK(readSign(s, "flood", 1, c, true).band == SignBand::Peak);
+  // Validation.
+  GameplayConfig bad = C();
+  bad.signs.strongFrom = 1.0;
+  CHECK(!validate(bad).empty());
+  bad = C();
+  bad.signs.signsFrom = 0.0;
+  CHECK(!validate(bad).empty());
 }
 
 static void rollsAreStable() {
@@ -836,7 +984,10 @@ int main(int argc, char** argv) {
       {"skipAndMilestones", skipAndMilestones},
       {"loopDay", loopDay},
       {"lifeLength", lifeLength},
+      {"demoPaceBriefCards", demoPaceBriefCards},
       {"omensAndSigns", omensAndSigns},
+      {"everyOmenKindHasACase", everyOmenKindHasACase},
+      {"signBandsAndReadings", signBandsAndReadings},
       {"rollsAreStable", rollsAreStable},
       {"beatCards", beatCards},
       {"factMilestones", factMilestones},

@@ -77,4 +77,25 @@ private:
   std::array<int, size_t(Surface::Count)> last_{};
 };
 
+// What the director does on each cue of the time-skip cinematic
+// (UIHCinematicsSubsystem::OnSkipCue). Events keys in brackets.
+enum class SkipAction : uint8_t {
+  None,       // skip.headline, skip.nobody_left, skip.end (the sim's Phase.Ended plays)
+  Lift,       // skip.lift: a new sequence; forget the last landing
+  StartYears, // skip.years: [Skip.Years], faded out to end with the roll (arg ms)
+  Bell,       // skip.bell: [Skip.Bell], one per decade
+  Title,      // skip.title: [Skip.Title], "N years later"
+  Descend,    // skip.descend: The Years fades out
+  Land,       // skip.land: [Skip.Land], the rebirth
+  Loop,       // skip.loop: [Skip.Loop], a closed loop's rebirth (no Years)
+};
+SkipAction skipCueAction(const char* cue);
+
+// Bell strikes ring at slightly different pitches so a run of them doesn't
+// sound like one sample repeated: 1.0, 0.97, 1.02, 0.985, then again.
+double bellPitch(int strike);
+
+// Seconds before the years roll ends at which The Years starts fading out.
+constexpr double kYearsFadeSeconds = 1.5;
+
 } // namespace iha
