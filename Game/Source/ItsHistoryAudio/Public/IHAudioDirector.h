@@ -181,6 +181,8 @@ private:
 	float DeathWait = 0.f;
 	// Reborn without a birth scene: Skip.Land after this wait.
 	float LandWait = 0.f;
+	// birth.face cues heard in this birth scene (each a step higher).
+	int32 FacesHeard = 0;
 
 	TWeakObjectPtr<UIHCinematicsSubsystem> Cine;
 	TWeakObjectPtr<UWorld> BedWorld;

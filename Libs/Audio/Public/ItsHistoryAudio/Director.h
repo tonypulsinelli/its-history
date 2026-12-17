@@ -162,7 +162,7 @@ enum class SceneAction : uint8_t {
   Release,      // death.release: [Death.Release], one low breath out
   BirthMotif,   // birth.motif (arg 1 = loop): the thread for this life, [SCN_Birth_<tail>] at the life's key
   Breath,       // birth.breath: [Birth.Breath], the eyes open
-  Face,         // birth.face (arg = family index): [Birth.Face], a soft note per face
+  Face,         // birth.face (arg = sim id): [Birth.Face], a soft note per face, a step up each (facePitch of the count)
   Echo,         // birth.echo: [Birth.Echo], amber shimmer (past-life face or the scene's accent)
   Handoff,      // birth.handoff: ducks lift; the stage music comes back with Living
   MilestoneIn,  // milestone.in: music and street dip under the moment
@@ -185,7 +185,7 @@ const char* birthMotifEvent(DeathKind previousDeath, bool loop);
 // tonicForLife(0)) to this life's key: 2^((tonicForLife(i) - tonicForLife(0)) / 12).
 double motifPitchForLife(int lifeIndex);
 
-// Pitch for birth.face: each framed face a step up the head (1, 9/8, 5/4).
+// Pitch for the n-th birth.face of a scene (from 0): a step up each (1, 9/8, 5/4, then again).
 double facePitch(int faceIndex);
 
 // Events key for milestone.<cue> (with or without the "milestone." prefix):

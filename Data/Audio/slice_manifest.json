@@ -9,11 +9,11 @@
   "Phase.Boot": "Silent",
   "Fact.Diary": "Verb.WriteDiary already plays",
   "Fact.Town": "Silent for now: town news needs its own cue (later card)",
-  "Fact.Reincarnation": "Skip.Land / Skip.Loop already play",
+  "Fact.Reincarnation": "The birth motif / Skip.Land / Skip.Loop already play",
   "Fact.Unknown": "Fallback name, silent",
   "Speed.Ultra": "Debug speed, silent",
   "Phase.TimeSkip": "The audio director plays the time-skip on the cinematic's cues (Skip.*); Skip.Fallback when no cinematic runs",
-  "Phase.Reborn": "The audio director plays Skip.Land on the cinematic's skip.land cue, or on Reborn if it never came",
+  "Phase.Reborn": "The audio director lands the rebirth with the birth scene's motif (birth.motif), or Skip.Land on Reborn when no birth scene plays it",
   "Phase.Dying": "The audio director plays Death.Settle on the cinematic's death.settle cue, or on Dying when no cinematic runs"
  },
  "sounds": [

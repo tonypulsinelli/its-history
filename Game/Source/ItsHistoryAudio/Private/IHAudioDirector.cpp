@@ -321,7 +321,8 @@ void UIHAudioDirector::HandleSceneCue(FName Cue, int32 Arg)
 		PlayOneShot(TEXT("Birth.Breath"));
 		break;
 	case iha::SceneAction::Face:
-		PlayOneShot(TEXT("Birth.Face"), float(iha::facePitch(Arg)));
+		// Arg is the person's sim id: count the faces instead, a step up for each.
+		PlayOneShot(TEXT("Birth.Face"), float(iha::facePitch(FacesHeard++)));
 		break;
 	case iha::SceneAction::Echo:
 		PlayOneShot(TEXT("Birth.Echo"));
@@ -345,6 +346,7 @@ void UIHAudioDirector::PlayBirthMotif(bool bLoop)
 	// Skip.Loop already carries the loop's motif (reversed head, then the
 	// palindrome): never both. Otherwise this is the landing.
 	LandWait = 0.f;
+	FacesHeard = 0;
 	if (bLandPlayed) return;
 	bLandPlayed = true;
 	const int32 LifeIndex = Sim ? FMath::Max(Sim->GetPlayerLife().LifeNumber - 1, 0) : 0;
@@ -363,8 +365,10 @@ void UIHAudioDirector::UpdateScenes(float DeltaTime, EIHPhase Phase)
 			bDeathSettled = true;
 		}
 	}
-	// Reborn with no birth scene (or one too short for its motif): land.
-	if (LandWait > 0.f)
+	// Reborn with no birth scene: land. The wait starts once the time-skip's
+	// descent has finished (it can run into Reborn).
+	const UIHCinematicsSubsystem* Cin = GetCinematics();
+	if (LandWait > 0.f && !(Cin && Cin->IsPlaying()))
 	{
 		LandWait -= DeltaTime;
 		if (LandWait <= 0.f && Phase == EIHPhase::Reborn && !bLandPlayed)
@@ -374,8 +378,7 @@ void UIHAudioDirector::UpdateScenes(float DeltaTime, EIHPhase Phase)
 		}
 	}
 	// A milestone cut short (no milestone.out): lift the dip once no scene plays.
-	const UIHCinematicsSubsystem* C = GetCinematics();
-	if (Phase == EIHPhase::Living && (Duck.music < 1.0 || Duck.street < 1.0) && (!C || C->GetSceneKind() == EIHSceneKind::None))
+	if (Phase == EIHPhase::Living && (Duck.music < 1.0 || Duck.street < 1.0) && (!Cin || Cin->GetSceneKind() == EIHSceneKind::None))
 	{
 		Duck = iha::SceneDuck();
 		DuckMusicSeconds = float(iha::kSceneDuckSeconds);
@@ -495,8 +498,9 @@ void UIHAudioDirector::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 	}
 	else if (NewPhase == EIHPhase::Dying)
 	{
-		// The next birth's tail. The scene's death.settle carries the same kind.
-		LastDeath = iha::deathKindFromSceneArg(int32(Sim ? Sim->GetPlayerLife().DeathKind : EIHDeathKind::None));
+		// The next birth's tail (the life that just ended: the sim has already
+		// moved the player on, so GetPlayerLife() would say None). death.settle carries the same kind.
+		LastDeath = iha::deathKindFromSceneArg(int32(Sim ? Sim->GetLastLife().DeathKind : EIHDeathKind::None));
 		if (!bDeathSettled)
 		{
 			if (!C)
@@ -519,7 +523,7 @@ void UIHAudioDirector::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 		DuckMusicSeconds = float(iha::kSceneDuckSeconds);
 	}
 	if (NewPhase != EIHPhase::Reborn) LandWait = 0.f;
-	else if (NewPhase == EIHPhase::Living || NewPhase == EIHPhase::Boot || NewPhase == EIHPhase::Ended)
+	if (NewPhase == EIHPhase::Living || NewPhase == EIHPhase::Boot || NewPhase == EIHPhase::Ended)
 	{
 		FadeOutYears(1.f);
 	}
