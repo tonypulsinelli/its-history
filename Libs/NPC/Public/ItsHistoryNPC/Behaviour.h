@@ -53,8 +53,9 @@ Band bandOf(const Tuning& tuning, double affinity, double familiarity, bool part
 Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& tuning, Id person, int minute);
 
 // Who is at `place` (a building or landmark id) at `minute`, indoors or out,
-// spawned or not: everyone planned there and not travelling, infants included,
-// players left out (the game knows where they are). Sorted by id.
+// spawned or not: everyone planned there and not on the way (travelling, or a
+// baby carried by someone travelling), infants included, players left out (the
+// game knows where they are). Sorted by id.
 std::vector<Id> peopleAt(const TownDay& day, const Town& town, const Tuning& tuning, Id place, int minute);
 
 // Where `person` is at `minute`: a building or landmark id, or kNone while

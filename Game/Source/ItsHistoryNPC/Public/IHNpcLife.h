@@ -139,7 +139,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	void GetWalkers(float Hour, TArray<FIHNpcWalker>& Out);
 
-	// Who is in building (or landmark) BuildingId right now by the plan, indoors or out,
+	// Who is in building (or landmark) BuildingId right now by the plan (the director's clock), indoors or out,
 	// actor spawned or not: sim person ids, sorted; infants included, the player left out.
 	// Empty without a plan, during a time skip, or for INDEX_NONE.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")

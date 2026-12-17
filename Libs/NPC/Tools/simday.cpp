@@ -256,15 +256,15 @@ int main(int argc, char** argv) {
   }
   {
     // Who is on foot or on a bike on the streets (Vehicles' cars yield to them), and how many are crossing.
-    StreetGraph streets;
+    StreetGraph roads;
     std::string serr;
-    if (!loadStreets(read(dir + "roads.json"), streets, serr)) std::printf("  (roads.json: %s)\n", serr.c_str());
+    if (!loadStreets(read(dir + "roads.json"), roads, serr)) std::printf("  (roads.json: %s)\n", serr.c_str());
     const std::vector<Journey> js = journeys(day, town, tuning);
     WalkerCache cache;
     std::printf("  walkers:");
     for (int hh : {8, 12, 17}) {
       int n = 0, bikes = 0, road = 0;
-      for (const Walker& wk : walkersAt(day, town, streets, tuning, js, tuning.planMinute(double(hh)), &cache)) {
+      for (const Walker& wk : walkersAt(day, town, roads, tuning, js, tuning.planMinute(double(hh)), &cache)) {
         ++n;
         bikes += wk.mode == TravelMode::Bike ? 1 : 0;
         road += wk.onRoad ? 1 : 0;

@@ -1169,6 +1169,21 @@ static void testPeopleAt() {
   Town t = town(30, 23, 2, Season::Winter, 0.0, 0.0);
   t.people[2].player = true;
   const TownDay d = planDay(t, tu);
+  // A baby is never placed while the one carrying them is still on the way.
+  int carriedOnTheWay = 0;
+  for (int minute = 0; minute < 1440; minute += 7) {
+    for (const Person& p : t.people) {
+      if (p.stage != Stage::Infant) continue;
+      const Whereabouts w = whereabouts(d, t, tu, p.id, minute);
+      if (w.act != Activity::Carried || w.with == kNone) continue;
+      if (whereabouts(d, t, tu, w.with, minute).act != Activity::Travel) continue;
+      ++carriedOnTheWay;
+      CHECK_MSG(placeOf(d, t, tu, p.id, minute) == kNone, "carried baby is on the way, not there yet");
+      const std::vector<Id> there = peopleAt(d, t, tu, w.place, minute);
+      CHECK(std::find(there.begin(), there.end(), p.id) == there.end());
+    }
+  }
+  CHECK(carriedOnTheWay > 0); // the case is exercised
   for (int minute : {0, 120, 300, 480, 720, 1000, 1300}) {
     std::map<Id, std::vector<Id>> byPlace;
     size_t placed = 0;
@@ -1176,7 +1191,9 @@ static void testPeopleAt() {
       const Id at = placeOf(d, t, tu, p.id, minute);
       if (p.player) { CHECK(at == kNone); continue; }
       const Whereabouts w = whereabouts(d, t, tu, p.id, minute);
-      CHECK(at == (w.act == Activity::Travel ? kNone : w.place));
+      const bool carriedAlong = w.act == Activity::Carried && w.with != kNone &&
+                                whereabouts(d, t, tu, w.with, minute).act == Activity::Travel;
+      CHECK(at == (!w.planned || w.act == Activity::Travel || carriedAlong ? kNone : w.place));
       if (at != kNone) { byPlace[at].push_back(p.id); ++placed; }
     }
     size_t listed = 0;

@@ -391,12 +391,21 @@ Slot formationSlot(const Tuning& t, int count, int index) {
   return s;
 }
 
+namespace {
+// Where someone is staying put, or kNone while on the way somewhere: travelling
+// themselves, or a baby carried by someone who is (a Carried block's place is
+// where the carer is heading).
+Id restingPlace(const TownDay& day, const Town& town, const Tuning& t, const Whereabouts& w, int minute) {
+  if (!w.planned || w.act == Activity::Travel) return kNone;
+  if (w.act == Activity::Carried && w.with != kNone && whereabouts(day, town, t, w.with, minute).act == Activity::Travel) return kNone;
+  return w.place;
+}
+} // namespace
+
 Id placeOf(const TownDay& day, const Town& town, const Tuning& t, Id person, int minute) {
   for (const Person& p : town.people)
     if (p.id == person && p.player) return kNone;
-  const Whereabouts w = whereabouts(day, town, t, person, minute);
-  if (!w.planned || w.act == Activity::Travel) return kNone;
-  return w.place;
+  return restingPlace(day, town, t, whereabouts(day, town, t, person, minute), minute);
 }
 
 std::vector<Id> peopleAt(const TownDay& day, const Town& town, const Tuning& t, Id place, int minute) {
@@ -404,8 +413,7 @@ std::vector<Id> peopleAt(const TownDay& day, const Town& town, const Tuning& t, 
   if (place == kNone) return out;
   for (const Person& p : town.people) {
     if (p.player) continue;
-    const Whereabouts w = whereabouts(day, town, t, p.id, minute);
-    if (w.planned && w.act != Activity::Travel && w.place == place) out.push_back(p.id);
+    if (restingPlace(day, town, t, whereabouts(day, town, t, p.id, minute), minute) == place) out.push_back(p.id);
   }
   std::sort(out.begin(), out.end());
   return out;
