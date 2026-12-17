@@ -186,6 +186,12 @@ struct Building {
   // population that day (Boom Town). kNone = the town's own.
   PersonId foundedBy = kNone;
   int foundedPopulation = 0;
+  // Heritage listing (SIM-17): a rare civic event puts an old, well-kept house on
+  // the town's historic register. It has a permanent plaque (RecordKind::HeritagePlaque),
+  // the treasury helps keep it up, and build mode's later owners mostly keep what's
+  // there (ihb::GapInput::listed). A rebuilt empty lot is a new house, not listed.
+  bool listed = false;
+  Day listedOn = kNone;
   BuildingStage stage(double ruinBelow, double lotBelow) const;
 };
 

@@ -308,6 +308,12 @@ struct BuildingConfig {
   double maintainTarget = 85.0;
   double ruinBelow = 20.0;
   double emptyLotBelow = 5.0;
+  // Heritage listing (SIM-17), rolled yearly: one occupied house at least
+  // heritageMinAgeYears old and no worse than Worn is listed, picked at random.
+  double heritageListChancePerYear = 0.03;
+  int heritageMinAgeYears = 60;
+  // The treasury pays a listed house's repairs when its household can't (or it stands empty).
+  bool treasuryKeepsListed = true;
 };
 
 struct KnowledgeConfig {

@@ -404,12 +404,22 @@ void weeklyBuildings(World& w) {
       diligence = 0.4 + w.culture.prosperity * 0.6;
     }
     b.condition -= used ? bc.decayOccupiedPerWeek : bc.decayEmptyPerWeek;
+    bool repaired = false;
     if (used && purse && b.condition < bc.maintainTarget) {
       const double points = bc.repairPerWeek * (0.5 + diligence);
       repairBudget = points * costPerPoint;
       if (*purse >= repairBudget) {
         *purse -= repairBudget;
         b.condition += points;
+        repaired = true;
+      }
+    }
+    // A listed house (SIM-17): the town keeps it up when its people can't, or it stands empty.
+    if (!repaired && b.listed && bc.treasuryKeepsListed && w.population() > 0 && b.condition < bc.maintainTarget) {
+      const double cost = bc.repairPerWeek * ec.publicRepairCostPerPoint;
+      if (w.treasury >= cost) {
+        w.treasury -= cost;
+        b.condition += bc.repairPerWeek;
       }
     }
     if (b.condition < 0) b.condition = 0;
@@ -631,6 +641,8 @@ static BuildingId buildOrRebuildHouse(World& w) {
       b.generation++;
       b.pastOwners.clear();
       b.builtOn = w.today;
+      b.listed = false; // a new house on the lot
+      b.listedOn = kNone;
     }
     b.condition = 80;
     emitStage(w, b, before, stageOf(w, b));
@@ -812,6 +824,53 @@ static void emigration(World& w) {
     if (w.rng.chance(chance)) emigrate(w, id);
   }
   w.refreshLiving();
+}
+
+// The house's longest resident, as near as the town can tell: the eldest of the
+// household living there, else whoever lived there last.
+static PersonId longestResident(const World& w, const Building& b) {
+  PersonId best = kNone;
+  if (b.occupant != kNone)
+    for (PersonId m : w.household(b.occupant).members)
+      if (w.person(m).alive() && (best == kNone || w.person(m).birthDay < w.person(best).birthDay)) best = m;
+  if (best == kNone && !b.pastOwners.empty()) best = b.pastOwners.back();
+  return best;
+}
+
+// Heritage listing (SIM-17): now and then the town puts one old, well-kept,
+// lived-in house on its historic register, with a permanent plaque by the door.
+void heritageListing(World& w) {
+  const auto& bc = w.cfg.buildings;
+  if (w.population() == 0 || bc.heritageListChancePerYear <= 0) return;
+  if (!w.rng.chance(bc.heritageListChancePerYear)) return;
+  std::vector<BuildingId> eligible;
+  for (const Building& b : w.buildings) {
+    if (b.kind != BuildingKind::House || b.listed || b.occupant == kNone) continue;
+    if (stageOf(w, b) > BuildingStage::Worn) continue;
+    if (w.today - b.builtOn < Day(bc.heritageMinAgeYears) * kDaysPerYear) continue;
+    eligible.push_back(b.id);
+  }
+  if (eligible.empty()) return;
+  const BuildingId id = w.rng.pick(eligible);
+  Building& b = w.building(id);
+  b.listed = true;
+  b.listedOn = w.today;
+  const PersonId resident = longestResident(w, b);
+  const std::vector<PersonId>& home = w.household(b.occupant).members;
+  const FactId f = w.addFact(FactKind::Building, 0.45, simLine("fact.heritage_listed", {textBuilding("place", int32_t(id))}),
+                             b.name + " was put on the town's historic register", home);
+  w.witness(f);
+  std::string text;
+  if (!narrHeritagePlaque(w, id, resident, text)) {
+    TextCtx c;
+    c.subject = resident;
+    c.house = id;
+    c.yearDay = w.today;
+    c.bornDay = b.builtOn;
+    text = expandText(w, "HISTORIC REGISTER\n{house}. Built {born}. Listed {year}. Longest at home here: {name}.", c);
+  }
+  const RecordId r = w.addRecord(RecordKind::HeritagePlaque, resident, kNone, id, text, {f});
+  w.record(r).permanent = true;
 }
 
 void yearlyTown(World& w) {

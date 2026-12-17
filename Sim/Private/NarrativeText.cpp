@@ -248,7 +248,7 @@ std::string expandText(World& w, const std::string& tmpl, const TextCtx& c) {
                                      ? w.person(w.soul(w.playerSoul).current).firstName : "you";
     else if (t == "age") v = std::to_string(ageOf());
     else if (t == "year") v = c.yearDay != kNone ? w.yearLabel(c.yearDay) : w.yearLabel();
-    else if (t == "born") v = s ? w.yearLabel(s->birthDay) : w.yearLabel();
+    else if (t == "born") v = c.bornDay != kNone ? w.yearLabel(c.bornDay) : s ? w.yearLabel(s->birthDay) : w.yearLabel();
     else if (t == "died") v = s && s->deathDay != kNone ? w.yearLabel(s->deathDay) : w.yearLabel();
     else if (t == "cause") v = !c.cause.empty() ? c.cause : (s ? causePhrase(w, *s, false) : "");
     else if (t == "house") v = houseName();
@@ -395,6 +395,20 @@ bool narrWill(World& w, PersonId testator, const std::vector<WillClause>& clause
   const std::string format =
       expandText(w, pickOr(w, t->get("format"), "THE LAST WILL OF {name}\n[[opening]]\n[[clauses]]\n[[closing]]"), c);
   out = fillSlots(format, {{"opening", expandText(w, opening, c)}, {"clauses", body}, {"closing", expandText(w, closing, c)}});
+  return true;
+}
+
+bool narrHeritagePlaque(World& w, BuildingId house, PersonId resident, std::string& out) {
+  const JVal* t = legacyT(w, "HeritagePlaque");
+  if (!t) return false;
+  std::string body;
+  if (!pick(w, t->get("body"), body)) return false;
+  TextCtx c;
+  c.subject = resident;
+  c.house = house;
+  c.yearDay = w.today;
+  c.bornDay = w.building(house).builtOn;
+  out = expandText(w, fillSlots(pickOr(w, t->get("format"), "[[body]]"), {{"body", body}}), c);
   return true;
 }
 

@@ -1317,8 +1317,12 @@ int main(int argc, char** argv) {
       // GPL-12: the player asks for work (applyForJob, SIM-23), so every style
       // but the slacker (who rarely asks) must hold a job in some life.
       if (t.workLives == 0) {
-        const bool must = styles[si] != Style::Slacker;
-        std::printf("%s %s: nobody was hired in this sample\n", must ? "FAIL" : "NOTE", toString(styles[si]));
+        // A sample where every life of this style ended before adulthood says nothing about hiring.
+        const bool must = styles[si] != Style::Slacker && t.adultLives > 0;
+        if (t.adultLives == 0)
+          std::printf("NOTE %s: no life reached adulthood in this sample (hiring not checked)\n", toString(styles[si]));
+        else
+          std::printf("%s %s: nobody was hired in this sample\n", must ? "FAIL" : "NOTE", toString(styles[si]));
         if (must) ok = false;
       }
       if (t.accidentDareDeaths != t.dareDeaths) { std::printf("FAIL %s: a dare death has no place\n", toString(styles[si])); ok = false; }

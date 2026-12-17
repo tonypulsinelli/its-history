@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 19; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 20; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
                                   // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
@@ -36,6 +36,8 @@ constexpr uint32_t kVersion = 19; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   // 17: TextRef on Fact and Record (SIM-27)
                                   // 18: health.medicineCourseCost, noClinicMedicineCostFactor, medicineRenewDays (QA-08)
                                   // 19: reincarnation.hauntKinDepth, rebirthChoice.offerWrongDoor in the config (SIM-16)
+                                  // 20: Building::listed/listedOn, RecordKind::HeritagePlaque; buildings.heritage*,
+                                  //     treasuryKeepsListed in the config (SIM-17)
 } // namespace
 
 struct Access {
@@ -182,6 +184,8 @@ template <class A> void io(A& a, Building& b) {
   a.ref(b.owner, Ref::Household);
   a.ref(b.foundedBy, Ref::Person);
   a.i32(b.foundedPopulation);
+  a.b(b.listed);
+  a.day(b.listedOn);
 }
 
 template <class A> void i64(A& a, int64_t& v) {
@@ -208,7 +212,7 @@ template <class A> void io(A& a, TextRef& t) {
 template <class A> void io(A& a, Record& r) {
   a.ref(r.id, Ref::Record);
   a.b(r.permanent);
-  a.e(r.kind, RecordKind::Will);
+  a.e(r.kind, RecordKind::HeritagePlaque);
   a.ref(r.subject, Ref::Person);
   a.ref(r.author, Ref::Person);
   a.ref(r.location, Ref::Building);
