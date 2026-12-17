@@ -218,6 +218,7 @@ struct Tuning {
   double griefGrieving = 0.45;   // grief at or above this: the Grieving mood
   double griefSad = 0.15;        // above this: Sad
   double griefSimDays = 728.0;   // the game's grief fill: fades to nothing over this many sim days
+  int gossipSimDays = 364;       // gossip and chat news: facts from this many sim days back (a sim year)
   double griefKin = 1.0;         // grief scale for close kin; others by how fond they were
   double griefFriend = 0.7;
   double sickTired = 1.0;        // the sick are Tired

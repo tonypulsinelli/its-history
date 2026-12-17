@@ -129,11 +129,22 @@ seeds); the tests pin a week hash, so CI fails if MSVC ever disagrees.
 
 ## The calendar
 
-A played day is a whole season (Gameplay's season-day clock): a typical
-working day with weekends averaged in. So by default there is no week:
+A played day is a whole **year** since GPL-14 (Tony, 17 Dec; it was a season
+before): a typical working day with weekends averaged in, and the seasons pass
+inside it, spring at dawn (05:00-11:00), summer to 17:00, autumn to 23:00,
+winter through the night. `Calendar::simDaysPerDay` / `firstYearDay` and
+`seasonAt(cal, minute)` give the season at each plan minute (0 = one season all
+day, the old clock and the tests' default); the free-time weights, `darkHour`
+and greetings read it at the minute in question, a school break at the hour
+school opens. In Unreal `fromsim::setPlayedDay` fills them from
+`UIHSettings::VisualDaySimDays`; `ihnpc_simday --day-sim-days 91` shows the old
+season day. A year's events land in one day: funerals, weddings and new-baby
+visits (up to ~8 a day in a 200-person town) are staggered by the planner.
+Gossip and chat news reach back `gossipSimDays` (364). So by default there is no week:
 everyone works and goes to school every played day, and church is a short
 morning service. Tuning switches: `schoolSeasons` (e.g. `"1011"` for a
-summer break, agreed with Gameplay first so the player's schedule matches)
+summer break, agreed with Gameplay first so the player's schedule matches;
+on a year-long day a break only bites when school opens in that season)
 and `weekdays` (a 7-day week with a rest day, if Tony picks week-per-day).
 
 ## Where things are
@@ -176,7 +187,7 @@ returns false (no plan yet, a baby born today, the time-skip), the director
 falls back to its old agenda.
 
 - **One plan per played day** (`FIHDate::DayIndex`), built from the sim with
-  `fromsim::town` and the events of the 91 sim days ending today. Data/Town
+  `fromsim::town` and the events of the VisualDaySimDays (364) sim days ending today. Data/Town
   places the people; the director's real doors (`DoorOf`) take precedence.
 - **Where and what:** `whereabouts` covers the place, the walk, whether the
   person goes in at the end of it, their gathering slot, body and face anims,

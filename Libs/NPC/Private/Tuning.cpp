@@ -38,6 +38,17 @@ bool parseName(const char* (&names)[N], size_t count, const std::string& s, E& o
 const char* toString(Role r) { return kRoleNames[size_t(r) <= size_t(Role::Count) ? size_t(r) : size_t(Role::Count)]; }
 const char* toString(Stage s) { return size_t(s) < 5 ? kStageNames[size_t(s)] : "?"; }
 const char* toString(Season s) { return size_t(s) < 4 ? kSeasonNames[size_t(s)] : "?"; }
+
+Season seasonAt(const Calendar& cal, int minute) {
+  if (cal.simDaysPerDay <= 0) return cal.season;
+  const int64_t kYear = 364, kQuarter = 91; // ih::kDaysPerYear, one season
+  if (minute < 0) minute = 0;
+  if (minute >= kMinutesPerDay) minute = kMinutesPerDay - 1;
+  int64_t day = int64_t(cal.firstYearDay) + int64_t(minute) * int64_t(cal.simDaysPerDay) / int64_t(kMinutesPerDay);
+  day %= kYear;
+  if (day < 0) day += kYear;
+  return Season((day / kQuarter) & 3);
+}
 const char* toString(Activity a) { return size_t(a) < size_t(Activity::Count) ? kActivityNames[size_t(a)] : "?"; }
 const char* toString(Mood m) { return kMoodNames[size_t(m) <= size_t(Mood::Count) ? size_t(m) : size_t(Mood::Count)]; }
 const char* toString(EventKind k) { return size_t(k) < 4 ? kEventNames[size_t(k)] : "?"; }
@@ -577,6 +588,7 @@ void visit(V& v, Tuning& t) {
   v.f("griefGrieving", t.griefGrieving);
   v.f("griefSad", t.griefSad);
   v.f("griefSimDays", t.griefSimDays);
+  v.i("gossipSimDays", t.gossipSimDays);
   v.f("griefKin", t.griefKin);
   v.f("griefFriend", t.griefFriend);
   v.f("sickTired", t.sickTired);

@@ -1227,6 +1227,63 @@ static int checkWalkers(const TownDay& d, const Town& t, const StreetGraph& g, c
   return seen;
 }
 
+static void testYearDay() {
+  std::printf("year-long played day (GPL-14): seasons pass inside the day\n");
+  Calendar c;
+  c.season = Season::Autumn;
+  CHECK(seasonAt(c, 0) == Season::Autumn && seasonAt(c, 1439) == Season::Autumn); // 0 = one season all day
+  c.simDaysPerDay = 364;
+  c.firstYearDay = 0;
+  CHECK(seasonAt(c, 0) == Season::Spring && seasonAt(c, 359) == Season::Spring);
+  CHECK(seasonAt(c, 360) == Season::Summer && seasonAt(c, 720) == Season::Autumn);
+  CHECK(seasonAt(c, 1080) == Season::Winter && seasonAt(c, 1439) == Season::Winter);
+  CHECK(seasonAt(c, -5) == Season::Spring && seasonAt(c, 99999) == Season::Winter); // clamped to the day
+  c.simDaysPerDay = 91; // the old played day: one season, whichever the day starts in
+  c.firstYearDay = 182;
+  CHECK(seasonAt(c, 0) == Season::Autumn && seasonAt(c, 1439) == Season::Autumn);
+  c.firstYearDay = 273;
+  CHECK(seasonAt(c, 1439) == Season::Winter);
+  // Evenings are autumn (dark from 18:00), not spring (19:30): fewer strolls and games
+  // start between the two than on a day that's spring throughout.
+  const Tuning tu = Tuning::defaults();
+  const int from = tu.planMinute(18.0), to = tu.planMinute(19.5);
+  int spring = 0, year = 0;
+  for (int seed = 0; seed < 6; ++seed) {
+    Town a = town(40, 300 + seed, 3, Season::Spring, 0.0, 0.0);
+    Town b = a;
+    b.cal.simDaysPerDay = 364;
+    b.cal.firstYearDay = 0;
+    CHECK(seasonAt(b.cal, 0) == Season::Spring);
+    auto count = [&](const Town& t) {
+      int n = 0;
+      for (const DayPlan& p : planDay(t, tu).plans)
+        for (const Block& bl : p.blocks)
+          if ((bl.act == Activity::Stroll || bl.act == Activity::Play || bl.act == Activity::Yard) && bl.start >= from && bl.start < to) ++n;
+      return n;
+    };
+    spring += count(a);
+    year += count(b);
+    CHECK(planDay(b, tu).plans.size() == planDay(a, tu).plans.size());
+  }
+  std::printf("  outdoor free time starting 18:00-19:30: %d on a spring day, %d with autumn evenings\n", spring, year);
+  CHECK(year < spring);
+  // Seasonal school breaks go by the season when school opens (spring at 08:00).
+  Tuning off = tu;
+  off.schoolSeasons = "0111";
+  Town y = town(40, 310, 3, Season::Spring, 0.0, 0.0);
+  y.cal.simDaysPerDay = 364;
+  int atSchool = 0;
+  for (const DayPlan& p : planDay(y, off).plans)
+    for (const Block& bl : p.blocks) atSchool += bl.act == Activity::School ? 1 : 0;
+  CHECK(atSchool == 0);
+  y.cal.firstYearDay = 91 * 2 + 10; // a played day from mid-autumn: still autumn at 08:00 (45 sim days on), so school's in
+  CHECK(seasonAt(y.cal, tu.planMinute(8.0)) == Season::Autumn);
+  atSchool = 0;
+  for (const DayPlan& p : planDay(y, off).plans)
+    for (const Block& bl : p.blocks) atSchool += bl.act == Activity::School ? 1 : 0;
+  CHECK(atSchool > 0);
+}
+
 static void testWeatherNight() {
   std::printf("weather and night: fewer out after dark, umbrellas and hurrying in rain, lit-window house states\n");
   const Tuning tu = Tuning::defaults();
@@ -1556,6 +1613,7 @@ int main() {
   testWalkers();
   testPeopleAt();
   testWeatherNight();
+  testYearDay();
   testStreetWalkTimes();
   testStreetWalkCache();
   testStreetWalkHash();

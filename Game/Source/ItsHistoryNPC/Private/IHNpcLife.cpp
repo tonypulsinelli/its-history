@@ -267,7 +267,10 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 	ihnpc::Calendar Cal;
 	Cal.dayIndex = Date.DayIndex;
 	Cal.weekday = Date.DayIndex % 7; // only read when the tuning turns weekdays on
-	Cal.season = ihnpc::fromsim::seasonOfWeek(Date.Week);
+	// One played day spans VisualDaySimDays sim days (364 since GPL-14: a year, the
+	// seasons passing inside the day, spring at dawn, winter late at night).
+	const int32 Cycle = FMath::Max(1, UIHSettings::Get()->VisualDaySimDays);
+	ihnpc::fromsim::setPlayedDay(Cal, ih::Day(Date.DayIndex) * Cycle, Cycle);
 	if (UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr)
 	{
 		for (TActorIterator<AIHAtmosphere> It(World); It; ++It)
@@ -277,9 +280,8 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 			break;
 		}
 	}
-	// Events from the season just lived (one played day spans VisualDaySimDays sim days):
-	// the Cycle days ending today, so consecutive played days never share a day.
-	const int32 Cycle = FMath::Max(1, UIHSettings::Get()->VisualDaySimDays);
+	// Events from the played day just lived: the Cycle sim days ending today, so
+	// consecutive played days never share a day.
 	S.Town = ihnpc::fromsim::town(W, S.Tuning, Cal, S.Layout.landmarks, W.today - Cycle + 1, W.today + 1);
 	ihnpc::applyLayout(S.Town.places, S.Layout);
 	// The director's real doors win over the plan's lots (they're what people walk between).
@@ -531,9 +533,8 @@ void UIHNpcLife::MakeWords(FIHNpcSpeech& Speech)
 	if (!Simulation || !S.Day.gatherings.size() || Speech.Gathering < 0 || size_t(Speech.Gathering) >= S.Day.gatherings.size()) return;
 	const ihnpc::Gathering& G = S.Day.gatherings[size_t(Speech.Gathering)];
 	if (Speech.Turn < 0 || size_t(Speech.Turn) >= G.chat.size()) return;
-	const int32 Cycle = FMath::Max(1, UIHSettings::Get()->VisualDaySimDays);
 	const std::string Line = ihnpc::fromsim::chatLine(*Simulation, S.Town, S.Day, S.Tuning, S.Talk, S.Lines, Speech.Gathering,
-		G.chat[size_t(Speech.Turn)], 4 * Cycle);
+		G.chat[size_t(Speech.Turn)], S.Tuning.gossipSimDays);
 	Speech.Line = UTF8_TO_TCHAR(Line.c_str());
 }
 
@@ -667,7 +668,7 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 			if (R.say == ihnpc::Talk::Greet)
 			{
 				const int ClockMinute = (Minute + int(S.Tuning.dayStartHour * 60.0 + 0.5)) % 1440;
-				Line = ihnpc::fromsim::greetLine(World, S.Tuning, S.Talk, S.Lines, R.band, Npc.Id, Me, ClockMinute, S.Town.cal.season, Salt);
+				Line = ihnpc::fromsim::greetLine(World, S.Tuning, S.Talk, S.Lines, R.band, Npc.Id, Me, ClockMinute, ihnpc::seasonAt(S.Town.cal, Minute), Salt);
 			}
 			else if (R.say == ihnpc::Talk::Condole || R.say == ihnpc::Talk::Congratulate)
 			{

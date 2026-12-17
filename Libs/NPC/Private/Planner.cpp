@@ -103,7 +103,8 @@ void addAround(Sched& s, Block b, int minBlock) {
 bool openOn(const Ctx& c, const RoleHours* h) {
   if (!h) return true; // roles without hours (Home, Street) are always open
   if (h->role == Role::School) {
-    size_t s = size_t(c.town.cal.season) & 3u;
+    // The season when it opens (seasons pass inside a year-long played day).
+    size_t s = size_t(seasonAt(c.town.cal, c.t.planMinute(h->open))) & 3u;
     if (s < c.t.schoolSeasons.size() && c.t.schoolSeasons[s] != '1') return false;
   }
   if (!c.t.weekdays) return true;
@@ -345,12 +346,12 @@ bool stageIn(StageMask m, Stage s) { return (m & stageBit(s)) != 0; }
 bool darkAt(const Ctx& c, int m) {
   double h = c.t.dayStartHour + double(m) / 60.0;
   while (h >= 24.0) h -= 24.0;
-  const double dark = c.t.darkHour.v[size_t(c.town.cal.season) & 3u];
+  const double dark = c.t.darkHour.v[size_t(seasonAt(c.town.cal, m)) & 3u];
   return h >= dark || h < c.t.dayStartHour;
 }
 
 double weightOf(const Ctx& c, const FreeActivity& f, const Person& p, int startMinute) {
-  double w = f.weight * f.season.v[size_t(c.town.cal.season) & 3u];
+  double w = f.weight * f.season.v[size_t(seasonAt(c.town.cal, startMinute)) & 3u];
   if (darkAt(c, startMinute)) w *= f.darkMul;
   w *= lerp(1.0, f.rainMul, c.town.cal.weather.rain);
   w *= lerp(1.0, f.snowMul, c.town.cal.weather.snow);

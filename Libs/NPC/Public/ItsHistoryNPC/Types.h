@@ -164,9 +164,18 @@ struct Calendar {
   int dayIndex = 0;   // the visual day (FIHDate::DayIndex)
   int weekday = 0;    // 0..6; Tuning::restWeekday is the day off
   uint64_t townSeed = 0; // the sim world's seed: different towns, different talk
-  Season season = Season::Spring;
+  Season season = Season::Spring; // the season at dawn; the whole day unless simDaysPerDay is set
+  // Seasons that pass inside the day (GPL-14: a played day is a sim year, spring
+  // at dawn, winter late at night): plan minute m stands for sim day
+  // firstYearDay + m * simDaysPerDay / kMinutesPerDay of the 364-day year, and
+  // its season is that day's quarter (91 days each). 0 = cal.season all day.
+  int simDaysPerDay = 0;
+  int firstYearDay = 0; // 0..363: the year day at dawn (plan minute 0)
   Weather weather;
 };
+
+// The season at plan minute `minute` (see Calendar::simDaysPerDay).
+Season seasonAt(const Calendar& cal, int minute);
 
 // How far it really is to walk between two places, on the streets
 // (fillWalkDistances in Streets.h). One entry per pair, either way round.

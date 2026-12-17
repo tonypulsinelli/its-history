@@ -473,5 +473,16 @@ inline std::string honourLine(const ih::World& w, const Tuning& t, const NpcLine
 // The season from the sim's week (13 weeks each, spring first).
 inline Season seasonOfWeek(int week) { return Season((week / 13) & 3); }
 
+// The played day's calendar: it starts at sim day firstSimDay and covers
+// simDaysPerDay sim days (UIHSettings::VisualDaySimDays; 364 since GPL-14, a
+// year, so the seasons pass inside the day; 91 = one season all day).
+inline void setPlayedDay(Calendar& cal, ih::Day firstSimDay, int simDaysPerDay) {
+  int yd = int(firstSimDay % ih::kDaysPerYear);
+  if (yd < 0) yd += ih::kDaysPerYear;
+  cal.firstYearDay = yd;
+  cal.simDaysPerDay = simDaysPerDay > 0 ? simDaysPerDay : 1;
+  cal.season = seasonAt(cal, 0);
+}
+
 } // namespace fromsim
 } // namespace ihnpc
