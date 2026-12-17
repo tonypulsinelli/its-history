@@ -25,7 +25,13 @@ refs = {"/Game/G/T1": ["/Game/G/T2", "/Game/X/Montage", "/Script/Engine"],
         "/Game/G/T2": ["/Game/X/Montage", "/Game/X/ABP"]}
 out = P.outside(refs, ["/Game/G/T1", "/Game/G/T2"])
 check(out == {"/Game/X/ABP": ["/Game/G/T2"], "/Game/X/Montage": ["/Game/G/T1", "/Game/G/T2"]}, "outside: %s" % out)
-check(P.fragile({"/Game/X/ABP": "AnimBlueprint", "/Game/X/Montage": "AnimMontage"}) == ["/Game/X/ABP"], "fragile")
+cls = {"/Game/X/ABP": "AnimBlueprint", "/Game/X/Montage": "AnimMontage"}
+# T1 is a notify BP, T2 a Ragdoll sequence: the montage uses both -> it would lose animation -> blocks.
+check(P.fragile(out, cls, ["/Game/G/T1"]) == ["/Game/X/ABP", "/Game/X/Montage"], "clip using a sequence blocks")
+check(P.fragile({"/Game/X/Montage": ["/Game/G/T1"]}, cls, ["/Game/G/T1"]) == [], "clip carrying only the notify is safe")
+check(P.fragile({"/Game/__ExternalActors__/A": ["/Game/G/T2"]}, {}, []) == ["/Game/__ExternalActors__/A"],
+      "unknown class blocks")
+check(P.fragile({"/Game/X/Lvl": ["/Game/G/T2"]}, {"/Game/X/Lvl": "World"}, []) == ["/Game/X/Lvl"], "level blocks")
 check(all(f.startswith(P.GASP + "/") for f in P.FOLDERS), "folders stay inside GASP")
 check("BP_AnimNotify_TriggerRagdoll" in P.NAMES and "GM_Sandbox" in P.NAMES, "names")
 # Never prune what the game uses: the MM driver, the mannequin, its locomotion loops.
