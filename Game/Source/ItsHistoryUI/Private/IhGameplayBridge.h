@@ -37,6 +37,8 @@ public:
 	void Start(UIhUISubsystem* InOwner, UIHGameplaySubsystem* InGameplay);
 	void Stop();
 	bool IsRunning() const { return Gameplay != nullptr; }
+	// Gameplay's Signs for this life (UI-21). False when Gameplay isn't running.
+	bool GetSigns(TArray<FIHSignView>& Out) const;
 	// The safe one-line text of the last moment with this id (Cinematics' milestone line, UI-20).
 	FText GetMomentLine(FName Id) const { return Id == LastMomentId ? LastMomentLine : FText::GetEmpty(); }
 
@@ -82,6 +84,7 @@ private:
 	UFUNCTION() void HandleStanceRequested(const FIHObligationView& Obligation);
 	UFUNCTION() void HandleBeatRequested(const FIHObligationView& Obligation, const FIHBeatView& Beat);
 	UFUNCTION() void HandleSeasonEnded(const FIHSeasonSummary& Summary);
+	UFUNCTION() void HandleSignsChanged(const TArray<FIHSignView>& Signs);
 	UFUNCTION() void HandleActivityChanged(const FIHActivityView& Activity);
 	UFUNCTION() void HandleMoment(FName Id, FText Label);
 
