@@ -688,6 +688,33 @@ TEST_CASE(medicine_and_frailty_change_how_long_you_live) {
   CHECK(on < off);
 }
 
+// SIM-34: the action budget refills once per action period (the game's played day).
+TEST_CASE(the_action_budget_refills_once_per_period) {
+  SimConfig cfg;
+  cfg.player.actionsPerPeriod = 6;
+  cfg.player.actionPeriodDays = kDaysPerYear;
+  Fixture f(50, cfg);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  CHECK(w.playerActionPeriodDays() == kDaysPerYear);
+  // Run to the start of a period: the budget is full.
+  while (w.today % kDaysPerYear != 0 || w.today == 0) f.sim.stepDay();
+  CHECK(api.actionsLeft() == 6);
+  CHECK(api.actionsRefillInDays() == kDaysPerYear);
+  w.playerActionsUsed = 6;
+  for (int i = 0; i < kWeeksPerYear - 1; ++i) f.sim.step(); // weeks pass, no refill
+  CHECK(api.actionsLeft() == 0);
+  CHECK(api.actionsRefillInDays() == kDaysPerWeek);
+  f.sim.step(); // the next period
+  CHECK(api.actionsLeft() == 6);
+  // Periods round up to whole weeks; anything below a week is a week.
+  w.cfg.player.actionPeriodDays = 10;
+  CHECK(w.playerActionPeriodDays() == 14);
+  w.cfg.player.actionPeriodDays = 0;
+  CHECK(w.playerActionPeriodDays() == kDaysPerWeek);
+}
+
 TEST_CASE(medicine_costs_an_action_and_money_and_cannot_be_stacked) {
   Fixture f(50);
   f.makeAdult(Sex::Female, 60);
@@ -719,10 +746,10 @@ TEST_CASE(medicine_costs_an_action_and_money_and_cannot_be_stacked) {
   hh.wealth = 1;
   w.playerActionsUsed = 0;
   CHECK(!api.takeMedicine());
-  CHECK(hh.wealth == 1 && api.actionsLeft() == w.cfg.player.actionsPerWeek);
+  CHECK(hh.wealth == 1 && api.actionsLeft() == w.cfg.player.actionsPerPeriod);
   // No actions left this week: refused, nothing taken.
   hh.wealth = 1000;
-  w.playerActionsUsed = w.cfg.player.actionsPerWeek;
+  w.playerActionsUsed = w.cfg.player.actionsPerPeriod;
   CHECK(!api.takeMedicine());
   CHECK(hh.wealth == 1000);
   // A broken config never pays the player.

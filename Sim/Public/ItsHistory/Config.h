@@ -452,7 +452,12 @@ struct NameConfig {
 };
 
 struct PlayerConfig {
-  int actionsPerWeek = 3;
+  // SIM-34: the player's action budget refills every actionPeriodDays (rounded up to
+  // whole weeks; the budget refills at the week when today % period == 0). Headless
+  // runs keep 3 a week; the game sets the period to its played day (Gameplay GPL-14:
+  // 364 days, one year) and the budget to a few actions per played day.
+  int actionsPerPeriod = 3;
+  int actionPeriodDays = 7;
   double sabotageRomanceHit = 0.2;
   double sabotageAffinityHit = 0.12;
   double sabotageCaughtBase = 0.08; // scaled by the victims' intelligence

@@ -458,7 +458,8 @@
     "family": ["Abernathy", "Bell", "Calloway", "Dunn", "Ellery", "Finch", "Garrow", "Hale", "Ives", "Jessop", "Kettle", "Lowry", "Marsh", "Nash", "Ortiz", "Pike", "Quill", "Reyes", "Sutter", "Thorne", "Udall", "Vance", "Whitlock", "Yoder"]
   },
   "player": {
-    "actionsPerWeek": 3,
+    "actionsPerPeriod": 3,
+    "actionPeriodDays": 7,
     "sabotageRomanceHit": 0.2,
     "sabotageAffinityHit": 0.12,
     "sabotageCaughtBase": 0.08,

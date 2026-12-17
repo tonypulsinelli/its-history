@@ -127,9 +127,9 @@ std::vector<ProbeResult> runProbes(const SimConfig& cfg) {
       int ok = 0;
       for (PersonId t : w.living)
         if (t != me && ok < 10) ok += r.api().befriend(t) ? 1 : 0;
-      p.detail = std::to_string(ok) + " befriend calls succeeded in one week (budget " +
-                 std::to_string(w.cfg.player.actionsPerWeek) + ").";
-      if (ok != w.cfg.player.actionsPerWeek) p.status = "FAIL";
+      p.detail = std::to_string(ok) + " befriend calls succeeded in one week (budget per week " +
+                 std::to_string(w.cfg.player.actionsPerPeriod) + ").";
+      if (ok != w.cfg.player.actionsPerPeriod) p.status = "FAIL";
       // Which verbs are free (cost no action)? Fresh week, fresh baseline per verb.
       std::string free;
       r.sim->step();

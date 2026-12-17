@@ -110,7 +110,10 @@ public:
   World& world();
   Person& self();
   bool alive() const;
+  // Actions left in this action period (player.actionsPerPeriod, refilled every
+  // player.actionPeriodDays; SIM-34), and days until the next refill.
   int actionsLeft() const;
+  int actionsRefillInDays() const;
 
   // --- social verbs (each costs one action) ------------------------------
   bool befriend(PersonId target);

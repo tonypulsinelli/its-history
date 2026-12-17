@@ -81,7 +81,7 @@ WheelVM buildWheel(const World& w, SoulId soul, PersonId target, int topicPage) 
   vm.targetName = detail::fullNameOf(w, target);
   vm.label = relationLabel(w, me, target);
   vm.labelText = w.opinion(me, target) ? relationLabelText(vm.label) : tr("ui.common.stranger");
-  vm.actionsLeft = std::max(0, w.cfg.player.actionsPerWeek - w.playerActionsUsed);
+  vm.actionsLeft = std::max(0, w.cfg.player.actionsPerPeriod - w.playerActionsUsed);
   {
     const detail::EchoIndex echoes = detail::buildEchoIndex(w, soul);
     auto it = echoes.find(target);
