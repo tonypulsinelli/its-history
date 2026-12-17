@@ -19,68 +19,68 @@ picture_portrait_you,picture_large,60,4,75,-,0,0,-,0,0,0,echo,plan: own frame,Po
 sofa_floral,sofa,200,90,85,-,0,0,sofa,0,0,25,elder|poor,plan: Poly Haven CC0 sofa + floral fabric,Floral sofa with antimacassars
 sofa_corduroy,sofa,200,90,82,-,0,0,sofa,0,0,25,-,plan: Poly Haven CC0 sofa + corduroy,Brown corduroy sofa
 sofa_leather,sofa,210,92,80,-,0,0,sofa,0,0,25,wealthy,plan: Poly Haven CC0 sofa,Leather sofa
-coffee_table_wood,coffee_table,100,55,42,table,42,0,-,0,55,0,-,plan: Poly Haven CC0,Oak coffee table
+coffee_table_wood,coffee_table,100,55,42,table,42,0,coffee_table,0,55,0,-,plan: Poly Haven CC0,Oak coffee table
 coffee_table_glass,coffee_table,100,55,40,table,40,0,-,0,50,0,wealthy,plan: own model,Glass-topped coffee table
 rug_oriental,rug,240,200,1,-,0,1,-,0,0,0,-,plan: own mesh + Megascans fabric,Worn oriental rug
 rug_shag,rug,220,180,2,-,0,1,-,0,0,0,young_home,plan: own mesh,Shag rug
 armchair_wingback,armchair,85,85,105,-,0,0,armchair,0,70,25,elder|reader,plan: Poly Haven CC0,Wingback armchair
 armchair_recliner,armchair,90,95,100,-,0,0,armchair,0,0,25,-,plan: own model,Recliner
-side_table_round,side_table,50,50,55,table,55,0,-,50,60,0,-,plan: Poly Haven CC0,Round side table
+side_table_round,side_table,50,50,55,table,55,0,side_table,50,60,0,-,plan: Poly Haven CC0,Round side table
 table_lamp_brass,table_lamp,30,30,55,-,0,0,-,45,55,0,-,plan: Poly Haven CC0,Brass lamp with a pleated shade
 tv_crt_cabinet,tv,75,55,95,table,95,0,tv_crt,45,0,0,!wealthy,plan: Poly Haven CC0 CRT,Wood-cased CRT on a stand
 tv_crt_big,tv,90,55,110,table,110,0,tv_crt,45,0,0,wealthy,plan: own model,Big-screen CRT console
 bookcase_pine,bookcase,80,32,180,shelf,150,0,bookcase,0,70,0,-,plan: own model,Pine bookcase
-floor_lamp_arc,floor_lamp,40,40,165,-,0,0,-,50,55,0,-,plan: Poly Haven CC0,Floor lamp
-coat_rack_bentwood,coat_rack,50,50,180,-,0,0,-,60,55,0,-,plan: own model,Bentwood coat rack
+floor_lamp_arc,floor_lamp,40,40,165,-,0,0,floor_lamp,50,55,0,-,plan: Poly Haven CC0,Floor lamp
+coat_rack_bentwood,coat_rack,50,50,180,-,0,0,coat_rack,60,55,0,-,plan: own model,Bentwood coat rack
 door_mat_coir,door_mat,80,50,2,-,0,1,-,0,0,0,!vacant,plan: Megascans fabric,Coir door mat
 door_mat_welcome,door_mat,80,50,2,-,0,1,-,0,0,0,social+!vacant,plan: own,Welcome mat (no words: a sun motif)
 curtains_lace,curtains,160,10,220,-,0,0,-,0,0,0,elder,plan: own cloth sim,Lace curtains
 curtains_plain,curtains,160,10,220,-,0,0,-,0,0,0,-,plan: own cloth sim,Lined curtains
 curtains_cafe_gingham,curtains_cafe,100,8,60,-,0,0,-,0,0,0,-,plan: own cloth sim,Gingham cafe curtain
-house_plant_fern,house_plant,45,45,90,-,0,0,-,0,0,0,-,plan: Megascans plant,Fern in a pot
+house_plant_fern,house_plant,45,45,90,-,0,0,house_plant,0,0,0,-,plan: Megascans plant,Fern in a pot
 house_plant_rubber,house_plant,45,45,130,-,0,0,-,0,0,0,tidy,plan: Megascans plant,Rubber plant
 ceiling_light_shade,ceiling_light,45,45,30,-,0,0,-,0,0,0,-,plan: Poly Haven CC0,Fabric pendant shade
 ceiling_light_glass,ceiling_light,35,35,20,-,0,0,-,0,0,0,!poor,plan: own model,Frosted glass ceiling light
 pendant_chrome,ceiling_light,40,40,35,-,0,0,-,45,0,0,workplace+job_diner,plan: own model on Megascans metal,Chrome dome pendant
-playpen_wood,playpen,110,110,70,-,0,0,-,0,0,0,-,plan: own model,Wooden playpen
+playpen_wood,playpen,110,110,70,-,0,0,playpen,0,0,0,-,plan: own model,Wooden playpen
 dining_table_oak,dining_table,90,150,75,table,75,0,table_dining,0,0,30,-,plan: Poly Haven CC0,Oak dining table
 dining_table_formica,dining_table,90,150,75,table,75,0,table_dining,0,0,30,young_home|poor,plan: own model,Formica table with chrome legs
-dining_chair_spindle,dining_chair,45,45,90,-,0,0,-,55,60,0,-,plan: Poly Haven CC0,Spindle-back chair
+dining_chair_spindle,dining_chair,45,45,90,-,0,0,dining_chair,55,60,0,-,plan: Poly Haven CC0,Spindle-back chair
 dining_chair_vinyl,dining_chair,45,45,88,-,0,0,-,55,60,0,young_home|poor,plan: own model,Chrome and vinyl chair
-sideboard_walnut,sideboard,150,40,85,shelf,85,0,-,0,0,30,-,plan: own model,Walnut sideboard
+sideboard_walnut,sideboard,150,40,85,shelf,85,0,sideboard,0,0,30,-,plan: own model,Walnut sideboard
 wall_clock_sunburst,wall_clock,40,6,40,-,0,0,-,40,0,0,!elder,plan: own model,Sunburst wall clock
 wall_clock_regulator,wall_clock,30,10,70,-,0,0,-,40,0,0,elder,plan: own model,Pendulum wall clock
-high_chair_wood,high_chair,50,55,95,-,0,0,-,0,60,0,-,plan: own model,High chair
-sink_unit_steel,sink_unit,100,60,90,counter,90,0,-,0,0,0,-,plan: own model on Megascans metal,Steel sink unit
-counter_laminate,counter,90,60,90,counter,90,0,-,0,0,0,-,plan: own model,Laminate counter
+high_chair_wood,high_chair,50,55,95,-,0,0,high_chair,0,60,0,-,plan: own model,High chair
+sink_unit_steel,sink_unit,100,60,90,counter,90,0,sink_unit,0,0,0,-,plan: own model on Megascans metal,Steel sink unit
+counter_laminate,counter,90,60,90,counter,90,0,counter,0,0,0,-,plan: own model,Laminate counter
 counter_laminate_w,counter,95,60,90,counter,90,0,-,0,0,0,-,plan: own model,Laminate counter
 stove_enamel,stove,76,65,92,counter,92,0,stove,0,0,0,-,plan: own model,Enamel stove
 fridge_almond,fridge,75,70,170,shelf,170,0,fridge,70,0,0,-,plan: own model,Almond fridge with magnets
-kitchen_table_small,kitchen_table,70,70,75,table,75,0,-,0,0,0,-,plan: own model,Small kitchen table
-kitchen_chair_wood,kitchen_chair,42,42,88,-,0,0,-,55,60,0,-,plan: Poly Haven CC0,Kitchen chair
+kitchen_table_small,kitchen_table,70,70,75,table,75,0,kitchen_table,0,0,0,-,plan: own model,Small kitchen table
+kitchen_chair_wood,kitchen_chair,42,42,88,-,0,0,kitchen_chair,55,60,0,-,plan: Poly Haven CC0,Kitchen chair
 wall_phone_rotary,wall_phone,20,12,25,-,0,0,-,50,0,0,elder,plan: own model,Rotary wall phone with a long cord
 wall_phone_push,wall_phone,20,12,25,-,0,0,-,50,0,0,-,plan: own model,Push-button wall phone with a long cord
 calendar_paper,calendar,35,2,50,-,0,0,-,0,0,0,-,plan: own (no real brands),Paper calendar
-bin_pedal,bin,35,35,50,-,0,0,-,60,50,0,-,plan: own model,Pedal bin
-laundry_hamper_wicker,laundry_hamper,45,35,60,-,0,0,-,60,0,0,-,plan: Megascans wicker,Wicker hamper
+bin_pedal,bin,35,35,50,-,0,0,bin,60,50,0,-,plan: own model,Pedal bin
+laundry_hamper_wicker,laundry_hamper,45,35,60,-,0,0,laundry_hamper,60,0,0,-,plan: Megascans wicker,Wicker hamper
 bed_double_brass,bed_double,140,205,110,bed,55,0,bed_double,0,0,30,elder|romantic,plan: own model,Brass bed with a quilt
 bed_double_wood,bed_double,140,205,95,bed,55,0,bed_double,0,0,30,-,plan: own model,Wooden bed with a candlewick spread
-nightstand_wood,nightstand,40,40,60,nightstand,60,0,-,60,0,0,-,plan: Poly Haven CC0,Nightstand
-dresser_wood,dresser,120,50,85,dresser,85,0,-,0,0,30,-,plan: own model,Dresser with a mirror
-wardrobe_wood,wardrobe,90,60,195,-,0,0,-,0,75,0,-,plan: own model,Wardrobe
+nightstand_wood,nightstand,40,40,60,nightstand,60,0,nightstand,60,0,0,-,plan: Poly Haven CC0,Nightstand
+dresser_wood,dresser,120,50,85,dresser,85,0,dresser,0,0,30,-,plan: own model,Dresser with a mirror
+wardrobe_wood,wardrobe,90,60,195,-,0,0,wardrobe,0,75,0,-,plan: own model,Wardrobe
 chair_cane,chair,45,48,85,-,0,0,-,60,60,0,-,plan: own model,Cane chair (clothes pile on it)
 picture_wedding,picture,45,4,55,-,0,0,-,35,0,0,married,plan: own frame,Wedding photo
-bath_tub_claw,bath_tub,170,75,60,-,0,0,-,0,0,0,elder|wealthy,plan: own model,Claw-foot tub
+bath_tub_claw,bath_tub,170,75,60,-,0,0,bath_tub,0,0,0,elder|wealthy,plan: own model,Claw-foot tub
 bath_tub_built,bath_tub,170,75,55,-,0,0,-,0,0,0,-,plan: own model,Built-in tub with a shower curtain
-toilet_ceramic,toilet,40,70,80,-,0,0,-,0,0,0,-,plan: own model,Toilet (lid down)
-basin_pedestal,basin,60,45,85,counter,85,0,-,0,0,0,-,plan: own model,Pedestal basin
+toilet_ceramic,toilet,40,70,80,-,0,0,toilet,0,0,0,-,plan: own model,Toilet (lid down)
+basin_pedestal,basin,60,45,85,counter,85,0,basin,0,0,0,-,plan: own model,Pedestal basin
 cabinet_mirror_wood,cabinet_mirror,60,15,70,-,0,0,-,0,0,0,-,plan: own model,Mirror cabinet
 bath_mat_cotton,bath_mat,70,45,1,-,0,1,-,40,0,0,!vacant,plan: own,Bath mat
 bed_single_pine,bed_single,95,200,90,bed,50,0,bed_single,0,0,30,-,plan: own model,Pine single bed
 bed_single_bunk,bed_single,95,200,160,bed,50,0,bed_single,0,0,30,child+family_big,plan: own model,Bunk bed
 desk_school,desk,110,55,75,desk,75,0,desk,0,0,0,-,plan: own model,Desk
-desk_chair_wood,desk_chair,42,42,85,-,0,0,-,55,60,0,-,plan: Poly Haven CC0,Desk chair
-toy_chest_painted,toy_chest,80,45,50,table,50,0,-,40,0,0,child|toddler,plan: own model,Painted toy chest
+desk_chair_wood,desk_chair,42,42,85,-,0,0,desk_chair,55,60,0,-,plan: Poly Haven CC0,Desk chair
+toy_chest_painted,toy_chest,80,45,50,table,50,0,toy_chest,40,0,0,child|toddler,plan: own model,Painted toy chest
 trunk_old,toy_chest,80,45,50,table,50,0,-,0,0,0,-,plan: Megascans or own,Old travel trunk
 bookcase_small_pine,bookcase_small,70,30,110,shelf,110,0,bookcase,0,70,0,-,plan: own model,Low shelf
 poster_band,poster,60,1,85,-,0,0,poster,0,0,0,teen,plan: original art only (no real bands),Poster of a made-up band
@@ -144,7 +144,7 @@ knitting_basket,knitting,35,30,25,-,0,0,-,0,0,0,-,plan: Megascans wicker,Knittin
 crossword_pen,crossword,22,30,1,-,0,0,-,0,0,0,-,plan: own,Half-done crossword
 trophy_small,trophy,12,12,25,-,0,0,-,30,0,0,-,plan: own (no logos),Small trophy
 diploma_frame,diploma,40,3,30,-,0,0,-,0,0,0,-,plan: own (no real schools),Framed diploma
-radio_kitchen,radio,30,15,18,-,0,0,-,40,0,0,-,plan: own (no brands),Kitchen radio
+radio_kitchen,radio,30,15,18,-,0,0,radio,40,0,0,-,plan: own (no brands),Kitchen radio
 candles_holder,candles,20,10,25,-,0,0,-,0,0,0,-,plan: own,Candlesticks
 record_diary,record_diary,15,21,3,-,0,0,-,0,0,0,-,plan: own,A diary (readable record)
 record_letters,record_letters,18,12,5,-,0,0,-,0,0,0,-,plan: own,A bundle of letters (readable record)
@@ -171,8 +171,8 @@ cooler_glass_door,cooler,150,75,200,-,0,0,-,55,0,0,-,plan: own model (no brands)
 chest_freezer,chest_freezer,130,70,85,-,0,0,-,0,0,0,-,plan: own model (no brands),Ice-cream chest freezer
 bread_rack,bread_rack,90,45,160,-,0,0,-,45,60,0,-,plan: own model,Wire bread rack
 magazine_rack,magazine_rack,90,35,120,-,0,0,-,0,58,0,-,plan: own model,Spinner rack of magazines and comics (made-up covers)
-magazine_rack_home_wood,magazine_rack_home,100,50,50,-,0,0,-,0,60,0,-,plan: own model,Low wooden magazine rack for a home (Build buy piece)
-wall_shelf_home_pine,wall_shelf_home,200,40,180,shelf,150,0,-,0,70,0,-,plan: own model,Open pine wall shelving for a home (Build buy piece)
+magazine_rack_home_wood,magazine_rack_home,100,50,50,-,0,0,magazine_rack,0,60,0,-,plan: own model,Low wooden magazine rack for a home (Build buy piece)
+wall_shelf_home_pine,wall_shelf_home,200,40,180,shelf,150,0,wall_shelf,0,70,0,-,plan: own model,Open pine wall shelving for a home (Build buy piece)
 candy_rack,candy_rack,60,40,130,-,0,0,-,40,55,0,-,plan: own model (made-up wrappers),Sweets rack
 gumball_machine,gumball,30,30,110,-,0,0,-,40,50,0,-,plan: own model (plain red),Gumball machine
 display_shop,window_display,240,40,35,display,35,0,-,0,0,0,-,plan: own model,Window display platform
@@ -208,7 +208,7 @@ back_bar,back_bar,140,60,95,backbar,95,0,-,0,0,0,-,plan: own model on Megascans 
 coffee_machine,coffee_machine,50,45,55,-,0,0,-,40,0,0,-,plan: own model (no brands),Coffee machine with two warmers
 pie_case,pie_case,60,45,50,-,0,0,-,50,0,0,-,plan: own model,Glass pie case
 milkshake_mixer,milkshake_mixer,25,25,50,-,0,0,-,35,0,0,-,plan: own model (no brands),Milkshake mixer
-jukebox,jukebox,90,65,150,-,0,0,-,55,0,40,-,plan: our own design (no brands),Jukebox
+jukebox,jukebox,90,65,150,-,0,0,jukebox,55,0,40,-,plan: our own design (no brands),Jukebox
 menu_board,menu_board,200,5,80,-,0,0,-,0,0,0,-,plan: own (made-up dishes and prices),Letter board of dishes and prices
 griddle,griddle,120,75,90,steel,90,0,-,0,0,0,-,plan: own model on Megascans metal,Flat-top griddle
 fryer,fryer,45,75,90,-,0,0,-,50,0,0,-,plan: own model,Deep fryer
@@ -231,7 +231,7 @@ radiator_iron,radiator,100,20,60,-,0,0,-,0,0,0,-,plan: own model on Megascans me
 cupboard_stationery,cupboard,100,50,200,shelf,200,0,-,0,70,0,-,plan: own model,Tall stationery cupboard
 stage_platform,stage,500,200,60,-,0,0,-,0,0,0,-,plan: own model,Stage platform with steps
 piano_upright,piano,150,60,125,-,0,0,piano,55,0,30,-,plan: own model,Upright piano
-hall_bench,hall_bench,300,35,45,-,0,0,-,0,0,0,-,plan: own model,Long wooden bench
+hall_bench,hall_bench,300,35,45,-,0,0,hall_bench,0,0,0,-,plan: own model,Long wooden bench
 wall_bars,wall_bars,100,15,250,-,0,0,-,0,0,0,-,plan: own model,Wall bars
 gym_mats,gym_mats,180,90,20,-,0,0,-,60,0,0,-,plan: Megascans fabric,Stack of gym mats
 vaulting_box,vaulting_box,140,40,110,-,0,0,-,0,0,30,-,plan: own model,Vaulting box

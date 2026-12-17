@@ -1,0 +1,24 @@
+# Outside doors per recipe (INT-08): porch lights, and where a visitor comes in (a game by Apoth/TP).
+# Owner: Interiors (INT). Read by Libs/Interiors (Data::doors, Exterior.h) and AIHInteriorActor::GetDoors.
+# x,y = centre of the doorway in the wall, actor cm (pivot = lot ground centre, front door faces -Y),
+#   on the same wall line as windows.csv (the rooms' outer edge). z = the threshold: storeys.csv's top of
+#   that floor. width,height = the opening in cm.
+# facing = the way the door faces OUTWARD, as windows.csv azimuth: 0 back (+Y), 90 +X, 180 front (-Y), 270 -X
+#   (doors only take these four).
+# kind = front (the street door: it gets the porch light) or back (a back door where keepout.csv has a
+#   back_door swing; no porch light yet).
+# Positions: x from World art's Data/World/kit.json facade (the SM_Wall_Door_1x1 or SM_Portico cell; cells
+#   along actor X centred at +-150, +-450, ...), checked against each recipe's front_door keep-out (keepout.csv).
+#   Sizes are estimates: kit.json gives the door module (300 x 300 cell), not its opening. Rows marked
+#   estimate in the note follow our room boxes where kit.json has no door at all.
+house,id,floor,x,y,z,width,height,facing,kind,note
+house_a,front,0,150,-180,40,100,210,180,front,kit house facade cell +150 (SM_Wall_Door_1x1); keep-out front_door 100..200; opening size estimate
+house_a,back,0,-150,380,40,90,210,0,back,estimate: kit.json has no back door; keep-out back_door -205..-95 on the back wall
+storefront,front,0,150,-220,40,110,240,180,front,kit storefront facade cell +150 (SM_Wall_Door_1x1 between shopfronts); keep-out front_door 90..210; opening size estimate
+diner,front,0,0,-220,40,120,220,180,front,kit diner facade centre (SM_Wall_Door_1x1 between the bands); keep-out front_door -70..70; opening size estimate
+school,front,0,-150,-310,40,120,240,180,front,kit school facade SM_Portico over cells -300 and 0 (centre -150); keep-out front_door -210..-90; opening size estimate
+workshop,door_1,0,-150,-430,40,260,260,180,front,kit workshop facade cell -150 (SM_Wall_Door_1x1 variant double = roller door); keep-out door_1; opening size estimate
+workshop,door_2,0,150,-430,40,260,260,180,front,kit workshop facade cell +150 (second roller door); keep-out door_2; opening size estimate
+town_hall,front,0,0,-310,40,140,260,180,front,kit town hall facade SM_Portico over cells -150 and +150 (centre 0); keep-out front_door -70..70; opening size estimate
+farmhouse,front,0,150,-180,40,100,210,180,front,kit farmhouse facade cell +150 (SM_Wall_Door_1x1 under the porch); keep-out front_door 100..200; opening size estimate
+farmhouse,back,0,-450,380,40,90,210,0,back,estimate: kit.json has no back door; keep-out back_door -510..-390 on the back wall

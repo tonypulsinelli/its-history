@@ -2,6 +2,7 @@
 // The files are plain CSV: '#' lines are comments, the first other line is the
 // header, no quoting (no field contains a comma).
 #include "ItsHistoryInteriors/Interiors.h"
+#include "ItsHistoryInteriors/Exterior.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -231,6 +232,38 @@ bool parseRecords(Reader& rd, Data& d) {
   return true;
 }
 
+bool hasRooms(const Data& d, const std::string& house) {
+  for (const Room& room : d.rooms) {
+    if (room.house == house) return true;
+  }
+  return false;
+}
+
+bool parseDoors(Reader& rd, Data& d) {
+  if (!rd.need({"house", "id", "floor", "x", "y", "z", "width", "height", "facing", "kind", "note"})) return false;
+  for (size_t r = 0; r < rd.rows(); ++r) {
+    Door door;
+    door.house = rd.s(r, "house");
+    door.id = rd.s(r, "id");
+    door.kind = rd.s(r, "kind");
+    door.note = rd.s(r, "note");
+    if (!rd.floorNo(r, door.floor) || !rd.num(r, "x", door.x) || !rd.num(r, "y", door.y) || !rd.num(r, "z", door.z) ||
+        !rd.num(r, "width", door.width) || !rd.num(r, "height", door.height) || !rd.num(r, "facing", door.facing))
+      return false;
+    if (door.id.empty()) return rd.fail(rd.line(r), "door has no id");
+    if (door.width <= 0 || door.height <= 0) return rd.fail(rd.line(r), "door has no opening");
+    if (door.facing != 0 && door.facing != 90 && door.facing != 180 && door.facing != 270)
+      return rd.fail(rd.line(r), "facing must be 0, 90, 180 or 270");
+    if (door.kind != "front" && door.kind != "back") return rd.fail(rd.line(r), "kind must be front or back");
+    if (!hasRooms(d, door.house)) return rd.fail(rd.line(r), "no recipe " + door.house + " in rooms.csv");
+    for (const Door& o : d.doors) {
+      if (o.house == door.house && o.id == door.id) return rd.fail(rd.line(r), "duplicate door " + door.id);
+    }
+    d.doors.push_back(door);
+  }
+  return true;
+}
+
 bool parseWindows(Reader& rd, Data& d) {
   if (!rd.need({"house", "room", "id", "floor", "x", "y", "sill", "width", "height", "azimuth", "size", "curtain", "note"}))
     return false;
@@ -437,7 +470,7 @@ const std::vector<std::string>& fileNames() {
   static const std::vector<std::string> names = {"tuning.csv",  "rooms.csv",   "keepout.csv", "slots.csv",
                                                  "props.csv",   "clutter.csv", "records.csv", "looks.csv",
                                                  "params.csv",  "storeys.csv", "windows.csv",
-                                                 "recipes.csv"};
+                                                 "doors.csv",   "recipes.csv"};
   return names;
 }
 
@@ -455,6 +488,7 @@ bool parseFile(const std::string& name, const std::string& text, Data& out, std:
   if (name == "tuning.csv") return parseTuning(rd, out);
   if (name == "storeys.csv") return parseStoreys(rd, out);
   if (name == "windows.csv") return parseWindows(rd, out);
+  if (name == "doors.csv") return parseDoors(rd, out);
   if (name == "recipes.csv") return parseRecipeRows(rd, out);
   error = name + ": unknown file";
   return false;
@@ -504,7 +538,7 @@ bool loadDir(const std::string& dir, Data& out, std::string& error) {
     }
     if (!parseFile(name, text, out, error)) return false;
   }
-  return checkFloors(out, error) && checkRecipes(out, error);
+  return checkFloors(out, error) && checkRecipes(out, error) && checkDoors(out, error);
 }
 
 } // namespace ihi

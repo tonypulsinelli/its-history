@@ -271,6 +271,8 @@ diner and school proofs keep their hashes.
 - INT-06: the runtime module dresses workplaces and the school too; see "Workplaces in Unreal" below.
 - INT-07: room light, window light, TV glow and lit glass from the Lighting studio's model; see
   "Room light from Lighting" below.
+- INT-08: window glow onto World's glass, porch lights at front doors (`Data/Interiors/doors.csv`) and the
+  hand-off with Lighting's night lights; see "INT-08 Window glow and porches" below.
 - INT-09: the workshop (Lumber Mill, Auto Shop), town hall and farmhouse (Hollow Creek Farms), 62 more
   props (317 in all, plus Build's two home buy pieces magazine_rack_home_wood and wall_shelf_home_pine = 319); see "More recipes" below. `ith_int_props` should now import 319 meshes.
 - Asked of World art (WLD-08): interior kit pieces (interior wall, doorway, floor, House A's L stair).
@@ -399,12 +401,12 @@ to be asleep). Call `RefreshRoomLight` after setting it. No effect without Light
 Log lines (category `LogItsHistoryInteriors`, verbosity Display), in this order:
 
 ```
-IH_INTPROOF_START dir=<dir> IHI_LIGHTING=<0|1>
+IH_INTPROOF_START dir=<dir> IHI_LIGHTING=<0|1> IHI_WINDOW_GLOW=<0|1> IHI_HOUSE_WINDOWS=<0|1> IHI_NIGHT_LIGHTS=<0|1>
 IH_INTPROOF_BUILDING house_a id=<id> playerHome=<0|1> hash=<InteriorHash>
 IH_INTPROOF_BUILDING storefront id=<id> name=<sim name> hash=<InteriorHash>
 IH_INTPROOF_PLAN <n> shots, seed <seed>, lighting=<0|1>
 IH_SHOT <name> <path>                                  (per shot, as Lighting's proof)
-IH_INTPROOF building=<house_a|storefront> view=<street|living> hour=<h.hh> occ=<occ|vac|cur> fromLighting=<0|1> lampLights=<n> windowLights=<n> glass=<sum> room=<living|up_living> roomOcc=<0|1|-1> roomAsleep=<0|1|-1> roomLamps=<0..1> skyHour=<h.hh> id=<building id> file=<path>
+IH_INTPROOF building=<house_a|storefront> view=<street|living> hour=<h.hh> occ=<occ|vac|cur> fromLighting=<0|1> lampLights=<n> windowLights=<n> glass=<sum> room=<living|up_living> roomOcc=<0|1|-1> roomAsleep=<0|1|-1> roomLamps=<0..1> skyHour=<h.hh> id=<building id> file=<path> [glassMatched=<n>/<windows> porch=<candela>]   (street views, INT-08)
 IH_INTPROOF_DONE <count>
 ```
 
@@ -431,6 +433,100 @@ IH_INTPROOF_DONE <count>
 building; `ItsHistoryInteriors.Build.cs` then defines `IHI_LIGHTING=0` (and prints
 `ItsHistoryInteriors: IHI_NO_LIGHTING=1, building with IHI_LIGHTING=0`). Any other value, or unset: detected
 as usual. UBT caches its makefile, so build with `-NoUBTMakefiles` (or touch the Build.cs) when flipping it.
+
+## INT-08 Window glow and porches
+
+The house from the street: World art's window glass glows with our rooms' light, each front door gets a
+porch light, and Lighting's night lights (LGT-17) leave the houses we dress to us. Engine-free parts:
+`Libs/Interiors` `Exterior.h` (tests: `interiors_exterior_tests`).
+
+**Doors (`Data/Interiors/doors.csv`, `ihi::Data::doors`).** Columns `house,id,floor,x,y,z,width,height,facing,kind,note`:
+the doorway's centre on the wall line (the same line as windows.csv, the rooms' outer edge), `z` = the
+threshold (storeys.csv's top of that floor), the opening's width and height, `facing` as windows.csv's
+azimuth but only 0, 90, 180 or 270, `kind` = `front` (the street door: porch light) or `back`. One front door
+per recipe (the workshop has two roller doors, both front), plus a back door where keepout.csv has a
+`back_door` swing (House A, the farmhouse). Positions come from `Data/World/kit.json`'s facades (cells along
+actor X centred at +-150, +-450, ...: the `SM_Wall_Door_1x1` cell, or the `SM_Portico`'s centre) and agree with
+each recipe's `front_door` keep-out:
+
+| recipe | front door x, y | kit.json |
+| --- | --- | --- |
+| house_a | 150, -180 | house facade `[Window, Door]`: cell +150 |
+| storefront | 150, -220 | `[Shopfront, Shopfront, Door, Shopfront]`: cell +150 |
+| diner | 0, -220 | `[Corner, Band, Door, Band, Corner]`: the centre |
+| school | -150, -310 | `[Window, Portico, Window, Window]` over 5 cells: the portico spans -300 and 0 |
+| workshop | -150 and 150, -430 | `[Solid, Door, Door, Window]`: two roller doors (variant `double`) |
+| town_hall | 0, -310 | `[Window, Portico, Window]` over 4 cells: the portico spans -150 and +150 |
+| farmhouse | 150, -180 | `[Window, Window, Door, Window]`: cell +150 (kit.json's `_note`) |
+
+Every opening size is an estimate (kit.json gives the 300 x 300 door module, not its opening), and so are
+both back doors (kit.json has no back door); the `note` column says which. The loader refuses a facing other
+than the four, a kind other than front/back, an empty opening, a recipe with no rooms, a duplicate id, and
+(`ihi::checkDoors`, run by `loadDir` and logged by the game) a door off its floor's outer wall or overhanging
+it, or a recipe recipes.csv names without a front door. A test keeps doors clear of the windows on their wall:
+it moved the diner's three ribbon-window estimates off the kit's door cell (`dn_ribbon_w` x -310,
+`dn_ribbon_c` x -120 and 100 wide, `dn_ribbon_e` x 170 and 200 wide). The dresser doesn't read doors.csv,
+so every proof hash is unchanged. `AIHInteriorActor::GetDoors()` (Blueprint) lists them with world location,
+world azimuth and facing, where the porch light hangs, and Lighting's porch as of the last evaluation
+(`FIHInteriorDoor`).
+
+**Window glow.** After every room-light evaluation (`UpdateRoomLight`, and `StopRoomLight`) the interior
+writes each window's `GlassEmissive` / `GlassColor` onto the glass of the building it is attached to:
+`AIHBuildingActor::SetWindowGlow(LocalPos, Glow, Color, GlassMatchDistCm)`, LocalPos = the window's centre in
+the building's actor space (x, y from windows.csv, z = storeys.csv floor top + sill + height / 2). That writes
+World's `M_ITH_Glass` per-instance custom data on the nearest kit window instance (3 = driven, 4 = glow,
+5..7 = RGB; `SourceArt/World/Docs/Materials.md` "Window glow"). A window is rewritten only once its glow or a
+colour channel moved more than `GlassGlowEpsilon` (`ihi::glowNeedsWrite`), and not at all until Lighting first
+answers (the glass stays undriven, World's old look). Each house logs once
+`Building <id> (<recipe>): window glow found World's glass for <n> of <total> windows (<missed> missed).`
+`GetGlassMatchedCount()` says how many matched at their last write.
+
+**Porch lights.** One point light per front door, `PorchOutCm` (40) out from the doorway's centre and
+`PorchUpCm` (230) above the threshold (`ihi::porchLightSpot`), `PorchRadius` 700, no shadows. Lit from
+`AIHLightingAtmosphere::EvaluateHouseWindows(HouseId, bOccupied, bAsleep, FrontAzimuthDeg, Upkeep)`, once
+per house per evaluation: `PorchCandela` (Lighting already multiplies it by the darkness) in `PorchColor`.
+bOccupied/bAsleep are the door's floor's (`ihi::roomPresence`, with `ForceOccupied`): a home's household, a
+workplace's staff inside its hours. `FrontAzimuthDeg` = the first front door's facing (`ihi::frontAzimuth`)
+in the world, as windows. `SetLampsOn(false)` puts the porch out with the lamps. `GetPorchCandela()` sums the
+porch lights shining now. Back doors get no light yet.
+
+**Hand-off with Lighting.** When we dress a house we call
+`UIHNightLightsSubsystem::Get(this)->SetHouseLitByInteriors(HouseId, true)` (Lighting then hides its own porch
+for that house and stops writing its windows); when we stop dressing it (the subsystem destroys the interior:
+a new run, the building lost its recipe or its actor; `EndPlay` with reason Destroyed, not a world teardown) we
+write glow 0 on every window we wrote and call it with `false`. Glow 0 is deliberate: `SetWindowGlow` always
+sets data 3 (driven) to 1, and "undriven" would mean World's old every-window-lit-at-night look, so the
+house is dark (`ihi::handBackGlow`) until Lighting's next refresh writes it (it forgot its state for the house
+when we took it). A re-dress of the same recipe keeps the writes; a recipe change darkens the old windows first.
+
+**Build switches** (`ItsHistoryInteriors.Build.cs`, by header text, like `IHI_LIGHTING`; UBT prints all five):
+
+| define | detects | on main today |
+| --- | --- | --- |
+| `IHI_WINDOW_GLOW` | `bool SetWindowGlow(FVector LocalPos, float Glow, FLinearColor Color, float MaxDistCm` in `ItsHistorySim/Public/IHBuildingActor.h` | 1 |
+| `IHI_HOUSE_WINDOWS` | `IHI_LIGHTING` and `FIHHouseWindows EvaluateHouseWindows(int32 HouseId, bool bOccupied, bool bAsleep, float FrontAzimuthDeg, float Upkeep) const;` in `IHLightingAtmosphere.h`, `PorchCandela`/`PorchColor` in `IHLightingTypes.h` | 1 |
+| `IHI_NIGHT_LIGHTS` | `IHI_LIGHTING` and `static UIHNightLightsSubsystem* Get(const UObject* WorldContext);` and `void SetHouseLitByInteriors(int32 HouseId, bool` in `ItsHistoryLighting/Public/IHNightLightsSubsystem.h` | 0 until Lighting's PR #284 merges |
+
+`IHI_NO_LIGHTING=1` turns the last two off with `IHI_LIGHTING`. Without `IHI_WINDOW_GLOW` nothing is written
+and the house isn't claimed (Lighting's night lights keep lighting it); without `IHI_HOUSE_WINDOWS` there are no
+porch lights (`GetDoors` still lists the doors, `Porch` 0).
+
+**Config** (`[/Script/ItsHistoryInteriors.IHInteriorsSubsystem]`): `bWindowGlow`, `GlassGlowEpsilon` (0.01),
+`GlassMatchDistCm` (100), `bPorchLights`, `PorchOutCm` (40), `PorchUpCm` (230), `PorchRadius` (700),
+`bPorchShadows`. All of it only with `bRoomLightFromLighting`.
+
+**Proof run.** Each `view=street` `IH_INTPROOF` line ends with ` glassMatched=<n>/<windows> porch=<candela>`;
+`IH_INTPROOF_START` also prints `IHI_WINDOW_GLOW`, `IHI_HOUSE_WINDOWS` and `IHI_NIGHT_LIGHTS`. Expect `porch`
+> 0 on some evening shots (Lighting picks per house and night whether the porch is on; occupied houses more
+often) and 0 at 12.00.
+
+**Known limit (asked of World art / Slice).** `SetWindowGlow` looks only at `UInstancedStaticMeshComponent`s whose
+mesh name contains "Window" and measures to each instance's pivot. World's House Blueprint
+(`Game/Scripts/ith_world_house.py`) places `SM_Wall_Window_1x1` as plain `StaticMeshComponent`s, and the kit's
+pivot is the module's bottom-left-back corner, about 220 cm from the glass centre we pass (farther than the
+neighbouring storey's pivot). Until World instances its windows (or `SetWindowGlow` measures to the glass
+centre and covers plain components through custom primitive data), expect `glassMatched=0/<n>` and the old
+undriven glass: nothing breaks, nothing glows from our data.
 
 ## Bad data (QA-LF-INT-1/2)
 

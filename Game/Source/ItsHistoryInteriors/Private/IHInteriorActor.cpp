@@ -3,6 +3,8 @@
 #include "IHInteriorsLog.h"
 #include "IHInteriorsSubsystem.h"
 
+#include "IHBuildingActor.h"
+
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
@@ -17,8 +19,23 @@
 #if IHI_LIGHTING
 #include "IHLightingAtmosphere.h"
 #endif
+// INT-08 (ItsHistoryInteriors.Build.cs detects each by header text): AIHBuildingActor::SetWindowGlow,
+// AIHLightingAtmosphere::EvaluateHouseWindows (porch), UIHNightLightsSubsystem::SetHouseLitByInteriors.
+#ifndef IHI_WINDOW_GLOW
+#define IHI_WINDOW_GLOW 0
+#endif
+#ifndef IHI_HOUSE_WINDOWS
+#define IHI_HOUSE_WINDOWS 0
+#endif
+#ifndef IHI_NIGHT_LIGHTS
+#define IHI_NIGHT_LIGHTS 0
+#endif
+#if IHI_NIGHT_LIGHTS
+#include "IHNightLightsSubsystem.h"
+#endif
 
 THIRD_PARTY_INCLUDES_START
+#include "ItsHistoryInteriors/Exterior.h"
 #include "ItsHistoryInteriors/Interiors.h"
 #include "ItsHistoryInteriors/RoomLight.h"
 #include "ItsHistoryInteriors/Runtime.h"
@@ -124,6 +141,21 @@ void AIHInteriorActor::ClearDress()
 	}
 	TvLights.Reset();
 	TvRoom.Reset();
+	for (UPointLightComponent* Light : PorchLights)
+	{
+		if (Light)
+		{
+			RemoveInstanceComponent(Light);
+			Light->DestroyComponent();
+		}
+	}
+	PorchLights.Reset();
+	PorchDoor.Reset();
+	Doors.Reset();
+	DoorOnWorkFloor.Reset();
+	FrontAzimuth = 180.f;
+	// GlassWrites stay: the same windows of the same building, so a re-dress doesn't rewrite them
+	// (ApplyDress releases them first when the recipe changes; EndPlay hands the house back).
 	RoomLights.Reset();
 	RoomSetups.Reset();
 	if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(FlickerTimer);
@@ -148,6 +180,7 @@ void AIHInteriorActor::ClearDress()
 void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, const ihi::Result& Result, const ihi::Data& Data,
 	uint64 Hash, UIHInteriorsSubsystem& Meshes, const FIHInteriorLampSettings& Lamps, const ihi::RecipeRow* Row)
 {
+	if (InRecipe != Recipe) ReleaseGlass(); // other windows now: the old ones go dark first
 	ClearDress();
 	BuildingId = InBuildingId;
 	Recipe = InRecipe;
@@ -192,6 +225,22 @@ void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, c
 		V.LocalPosition = FVector(W.x, W.y, Data.floorZ(RecipeId, W.floor) + W.sill + W.height * 0.5);
 		Windows.Add(V);
 	}
+	// INT-08: this recipe's outside doors (doors.csv, file order) and the way its front faces.
+	for (const ihi::Door* D : ihi::recipeDoors(Data, RecipeId))
+	{
+		FIHInteriorDoor V;
+		V.Id = FName(ToF(D->id));
+		V.Kind = FName(ToF(D->kind));
+		V.Floor = D->floor;
+		V.LocalPosition = FVector(D->x, D->y, D->z);
+		V.Width = float(D->width);
+		V.Height = float(D->height);
+		V.Azimuth = float(D->facing);
+		Doors.Add(V);
+		DoorOnWorkFloor.Add(bHasHours && ihi::workFloor(*Row, D->floor));
+	}
+	FrontAzimuth = float(ihi::frontAzimuth(Data, RecipeId));
+
 	// INT-07: every room of the recipe and its windows (indices into Windows, which holds this
 	// recipe's windows.csv rows in file order: ihi::roomWindows' indices).
 	TMap<FName, int32> RoomIndex;
@@ -359,8 +408,39 @@ void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, c
 	}
 #endif
 
+#if IHI_LIGHTING && IHI_HOUSE_WINDOWS
+	// INT-08: a porch light outside each front door, lit by Lighting's EvaluateHouseWindows (UpdateRoomLight).
+	if (Lamps.bRoomLight && Lamps.bPorchLights)
+	{
+		const std::vector<const ihi::Door*> RecipeDoors = ihi::recipeDoors(Data, RecipeId);
+		for (int32 D = 0; D < Doors.Num() && D < int32(RecipeDoors.size()); ++D)
+		{
+			if (RecipeDoors[size_t(D)]->kind != "front") continue;
+			const ihi::PorchSpot Spot = ihi::porchLightSpot(*RecipeDoors[size_t(D)], Lamps.PorchOutCm, Lamps.PorchUpCm);
+			UPointLightComponent* Light = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), TEXT("Porch")));
+			Light->SetMobility(EComponentMobility::Movable);
+			Light->SetupAttachment(Root);
+			Light->SetRelativeLocation(FVector(Spot.x, Spot.y, Spot.z));
+			Light->SetIntensityUnits(ELightUnits::Candelas);
+			Light->SetIntensity(0.f);
+			Light->SetAttenuationRadius(Lamps.PorchRadius);
+			Light->SetCastShadows(Lamps.bPorchShadows);
+			Light->SetVisibility(false);
+			Light->RegisterComponent();
+			AddInstanceComponent(Light);
+			PorchLights.Add(Light);
+			PorchDoor.Add(D);
+			Doors[D].bPorchLight = true;
+		}
+	}
+#endif
+
 	bLampsOn = Lamps.bOn;
 	UpdateLampVisibility();
+	// INT-08: we light this house's windows (and porch) now; Lighting's night lights leave it alone.
+#if IHI_WINDOW_GLOW
+	if (Lamps.bRoomLight && Lamps.bWindowGlow) SetLitByInteriors(true);
+#endif
 
 	InteriorHash = int64(Hash);
 	OnDressed();
@@ -368,8 +448,140 @@ void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, c
 
 void AIHInteriorActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(FlickerTimer);
+	UWorld* World = GetWorld();
+	if (World) World->GetTimerManager().ClearTimer(FlickerTimer);
+	// We stop dressing this house (the subsystem destroys us: a new run, the building lost its
+	// recipe or its actor). Not while the world itself goes away: the buildings go with it.
+	if (EndPlayReason == EEndPlayReason::Destroyed && World && !World->bIsTearingDown) HandBackHouse();
 	Super::EndPlay(EndPlayReason);
+}
+
+void AIHInteriorActor::SetLitByInteriors(bool bOn)
+{
+	if (bOn == bLitByInteriors || BuildingId < 0) return;
+#if IHI_NIGHT_LIGHTS
+	UIHNightLightsSubsystem* Night = UIHNightLightsSubsystem::Get(this);
+	if (!Night) return; // no night lights in this world: try again at the next dress
+	Night->SetHouseLitByInteriors(BuildingId, bOn);
+#endif
+	bLitByInteriors = bOn;
+}
+
+void AIHInteriorActor::ReleaseGlass()
+{
+#if IHI_WINDOW_GLOW
+	// Glow 0 with data 3 (driven) still 1: dark. SetWindowGlow can't clear "driven", and the
+	// material's undriven look lights every window at night, so dark is the honest hand-back until
+	// Lighting's night lights write the house again (ihi::handBackGlow, Interiors.md INT-08).
+	AIHBuildingActor* Building = Cast<AIHBuildingActor>(GlassBuilding.Get());
+	if (IsValid(Building))
+	{
+		const ihi::GlassGlow Off = ihi::handBackGlow();
+		const FTransform ToBuilding = GetActorTransform().GetRelativeTransform(Building->GetActorTransform());
+		for (int32 I = 0; I < GlassWrites.Num() && I < Windows.Num(); ++I)
+		{
+			if (!GlassWrites[I].bWritten || !GlassWrites[I].bMatched) continue;
+			Building->SetWindowGlow(ToBuilding.TransformPosition(Windows[I].LocalPosition), float(Off.glow),
+				FLinearColor(float(Off.r), float(Off.g), float(Off.b)), LampSettings.GlassMatchDistCm);
+		}
+	}
+#endif
+	GlassWrites.Reset();
+	GlassBuilding.Reset();
+	bGlassLogged = false;
+}
+
+void AIHInteriorActor::HandBackHouse()
+{
+	ReleaseGlass();
+	for (UPointLightComponent* Light : PorchLights)
+	{
+		if (Light) Light->SetVisibility(false);
+	}
+	SetLitByInteriors(false);
+}
+
+void AIHInteriorActor::PushWindowGlow()
+{
+#if IHI_WINDOW_GLOW
+	if (!LampSettings.bWindowGlow || Windows.Num() == 0) return;
+	AIHBuildingActor* Building = Cast<AIHBuildingActor>(GetAttachParentActor());
+	if (!IsValid(Building)) return;
+	if (GlassBuilding.Get() != Building)
+	{
+		// Another building actor (respawned): nothing of ours is written on it yet.
+		GlassWrites.Reset();
+		GlassBuilding = Building;
+		bGlassLogged = false;
+	}
+	if (GlassWrites.Num() != Windows.Num())
+	{
+		GlassWrites.Reset();
+		GlassWrites.SetNum(Windows.Num());
+	}
+	// Until Lighting first answers, leave the glass undriven (World's old look); after that, its
+	// answer (StopRoomLight: dark) is written.
+	bool bAnyWritten = false;
+	for (const FGlassWrite& G : GlassWrites) bAnyWritten = bAnyWritten || G.bWritten;
+	if (!bRoomLightLive && !bAnyWritten) return;
+
+	// Window centres in the building's actor space (we are snapped to its pivot; this also holds if not).
+	const FTransform ToBuilding = GetActorTransform().GetRelativeTransform(Building->GetActorTransform());
+	int32 Wrote = 0;
+	for (int32 I = 0; I < Windows.Num(); ++I)
+	{
+		const FIHInteriorWindow& W = Windows[I];
+		FGlassWrite& G = GlassWrites[I];
+		ihi::GlassGlow Last;
+		Last.glow = G.Glow;
+		Last.r = G.Color.R;
+		Last.g = G.Color.G;
+		Last.b = G.Color.B;
+		ihi::GlassGlow Next;
+		Next.glow = W.GlassEmissive;
+		Next.r = W.GlassColor.R;
+		Next.g = W.GlassColor.G;
+		Next.b = W.GlassColor.B;
+		if (!ihi::glowNeedsWrite(G.bWritten, Last, Next, double(LampSettings.GlassGlowEpsilon))) continue;
+		G.bMatched = Building->SetWindowGlow(ToBuilding.TransformPosition(W.LocalPosition), W.GlassEmissive, W.GlassColor, LampSettings.GlassMatchDistCm);
+		G.Glow = W.GlassEmissive;
+		G.Color = W.GlassColor;
+		G.bWritten = true;
+		++Wrote;
+	}
+	if (Wrote > 0 && !bGlassLogged)
+	{
+		bGlassLogged = true;
+		const int32 Matched = GetGlassMatchedCount();
+		UE_LOG(LogItsHistoryInteriors, Log, TEXT("Building %d (%s): window glow found World's glass for %d of %d windows (%d missed)."),
+			BuildingId, *Recipe, Matched, Windows.Num(), Windows.Num() - Matched);
+	}
+#endif
+}
+
+void AIHInteriorActor::UpdatePorchLights(bool bLive)
+{
+	for (int32 I = 0; I < PorchLights.Num(); ++I)
+	{
+		UPointLightComponent* Light = PorchLights[I];
+		const int32 D = PorchDoor.IsValidIndex(I) ? PorchDoor[I] : -1;
+		if (!Light || !Doors.IsValidIndex(D)) continue;
+		FIHInteriorDoor& Door = Doors[D];
+		if (!bLive)
+		{
+			Door.Porch = 0.f;
+			Door.PorchCandela = 0.f;
+			Door.PorchColor = FLinearColor::Black;
+		}
+		// SetLampsOn(false) puts the porch out with the lamps.
+		const bool bOn = bLive && bLampsOn && Door.PorchCandela > kLit;
+		if (bOn)
+		{
+			Light->SetIntensity(Door.PorchCandela);
+			Light->SetLightColor(Door.PorchColor);
+		}
+		Light->SetVisibility(bOn);
+	}
 }
 
 void AIHInteriorActor::SetLampsOn(bool bOn)
@@ -522,6 +734,8 @@ void AIHInteriorActor::StopRoomLight()
 	ApplyLightIntensities(false);
 	UpdateLampVisibility();
 	UpdateFlickerTimer();
+	UpdatePorchLights(false);
+	PushWindowGlow();
 	OnRoomLightChanged();
 }
 
@@ -621,10 +835,37 @@ void AIHInteriorActor::UpdateRoomLight(bool bForce)
 		}
 	}
 
+	// INT-08: the porch, from Lighting's house-from-the-street model: one call per house (its porch is
+	// one stable pick per house and night), with who is in at the first porch's door and the front's
+	// world azimuth.
+	bool bPorchLive = false;
+#if IHI_HOUSE_WINDOWS
+	if (PorchLights.Num() > 0 && PorchDoor.IsValidIndex(0) && Doors.IsValidIndex(PorchDoor[0]))
+	{
+		const int32 First = PorchDoor[0];
+		const bool bWorkDoor = DoorOnWorkFloor.IsValidIndex(First) && DoorOnWorkFloor[First];
+		const ihi::RoomPresence AtDoor = ihi::forcePresence(ihi::roomPresence(bPeople, bHouseholdAsleep, bWorkDoor, bInHours), ForceOccupied);
+		const FIHHouseWindows House = Atmosphere->EvaluateHouseWindows(BuildingId, AtDoor.occupied, AtDoor.asleep, WorldAzimuthOfLocal(FrontAzimuth), Upkeep);
+		for (int32 D : PorchDoor)
+		{
+			if (!Doors.IsValidIndex(D)) continue;
+			Doors[D].Porch = House.Porch;
+			Doors[D].PorchCandela = House.PorchCandela; // Lighting's candela, already x Porch (darkness)
+			Doors[D].PorchColor = House.PorchColor;
+		}
+		bPorchLive = true;
+	}
+#endif
+
 	bRoomLightLive = true;
 	ApplyLightIntensities(false);
 	UpdateLampVisibility();
 	UpdateFlickerTimer();
+	UpdatePorchLights(bPorchLive);
+#if IHI_WINDOW_GLOW
+	if (LampSettings.bWindowGlow) SetLitByInteriors(true); // retried here if the night lights weren't up at the dress
+#endif
+	PushWindowGlow();
 	OnRoomLightChanged();
 #else
 	(void)bForce;
@@ -677,12 +918,67 @@ TArray<FIHInteriorWindow> AIHInteriorActor::GetWindows() const
 
 float AIHInteriorActor::WorldAzimuthOf(const FIHInteriorWindow& Local, FVector* OutWorldFacing) const
 {
+	return WorldAzimuthOfLocal(Local.Azimuth, OutWorldFacing);
+}
+
+float AIHInteriorActor::WorldAzimuthOfLocal(float LocalAzimuth, FVector* OutWorldFacing) const
+{
 	// Azimuth is clockwise from +Y toward +X: the facing is (sin, cos) in the actor's XY.
-	const FVector WorldFacing = GetActorTransform().TransformVectorNoScale(LocalFacingOf(Local)).GetSafeNormal();
+	FIHInteriorWindow Facing;
+	Facing.Azimuth = LocalAzimuth;
+	const FVector WorldFacing = GetActorTransform().TransformVectorNoScale(LocalFacingOf(Facing)).GetSafeNormal();
 	if (OutWorldFacing) *OutWorldFacing = WorldFacing;
 	double WorldDeg = FMath::RadiansToDegrees(FMath::Atan2(WorldFacing.X, WorldFacing.Y));
 	if (WorldDeg < 0.0) WorldDeg += 360.0;
 	return float(WorldDeg);
+}
+
+TArray<FIHInteriorDoor> AIHInteriorActor::GetDoors() const
+{
+	TArray<FIHInteriorDoor> Out;
+	const FTransform& Xf = GetActorTransform();
+	for (int32 D = 0; D < Doors.Num(); ++D)
+	{
+		FIHInteriorDoor V = Doors[D];
+		V.WorldLocation = Xf.TransformPosition(V.LocalPosition);
+		V.WorldAzimuth = WorldAzimuthOfLocal(V.Azimuth, &V.WorldFacing);
+		const int32 Light = PorchDoor.Find(D);
+		if (Light != INDEX_NONE && PorchLights[Light])
+		{
+			V.PorchWorldLocation = PorchLights[Light]->GetComponentLocation();
+		}
+		else
+		{
+			// No light (a back door, or no Lighting): where one would hang.
+			FIHInteriorWindow Facing;
+			Facing.Azimuth = V.Azimuth;
+			const FVector Offset = LocalFacingOf(Facing) * double(LampSettings.PorchOutCm) + FVector(0.0, 0.0, double(LampSettings.PorchUpCm));
+			V.PorchWorldLocation = Xf.TransformPosition(V.LocalPosition + Offset);
+		}
+		Out.Add(V);
+	}
+	return Out;
+}
+
+int32 AIHInteriorActor::GetGlassMatchedCount() const
+{
+	int32 Count = 0;
+	for (const FGlassWrite& G : GlassWrites)
+	{
+		if (G.bWritten && G.bMatched) ++Count;
+	}
+	return Count;
+}
+
+float AIHInteriorActor::GetPorchCandela() const
+{
+	float Sum = 0.f;
+	for (int32 I = 0; I < PorchLights.Num(); ++I)
+	{
+		const int32 D = PorchDoor.IsValidIndex(I) ? PorchDoor[I] : -1;
+		if (PorchLights[I] && PorchLights[I]->IsVisible() && Doors.IsValidIndex(D)) Sum += Doors[D].PorchCandela;
+	}
+	return Sum;
 }
 
 TArray<FIHInteriorRecord> AIHInteriorActor::GetRecords() const

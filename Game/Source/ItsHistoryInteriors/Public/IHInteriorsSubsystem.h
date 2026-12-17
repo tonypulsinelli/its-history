@@ -136,6 +136,21 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float FlickerInterval = 0.08f;
 	/** On a sim step, an interior re-asks Lighting once its clock moved this many hours (or who is in changed). */
 	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float RoomLightHourStep = 0.05f;
+	// INT-08: the house from the street (Interiors.md "INT-08 Window glow and porches"). With room light
+	// from Lighting only; each part also needs its API in the build (IHI_WINDOW_GLOW, IHI_HOUSE_WINDOWS).
+	/** Write each window's GlassEmissive/GlassColor onto World's glass (AIHBuildingActor::SetWindowGlow). */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bWindowGlow = true;
+	/** A window is rewritten only once its glow or a colour channel moved more than this. */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float GlassGlowEpsilon = 0.01f;
+	/** SetWindowGlow's MaxDistCm: how far from the window's centre World's glass instance may be. */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float GlassMatchDistCm = 100.f;
+	/** A point light outside each front door (doors.csv), from Lighting's EvaluateHouseWindows porch. */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bPorchLights = true;
+	/** The porch light: cm out from the doorway's centre, cm above its threshold, reach and shadows. */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float PorchOutCm = 40.f;
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float PorchUpCm = 230.f;
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float PorchRadius = 700.f;
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bPorchShadows = false;
 
 	/** Where INT-02's meshes live: <PropMeshFolder>/SM_INT_<propId>. */
 	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") FString PropMeshFolder = TEXT("/Game/ItsHistory/Interiors/Props");
