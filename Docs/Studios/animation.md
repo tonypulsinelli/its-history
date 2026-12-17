@@ -234,6 +234,8 @@ Every townsperson now moves their age, baby to elder, on the ANM-10 body.
      mannequin IK rig picked by name (env `ITH_UEFN_IKRIG` overrides).
   2. Then run `ith_anim_retarget` with `ITH_ANM_JOBS=mixamo_everyday_uefn` (job disabled until that first run
      proves the retargeter).
+- **UAL:** `ith_anim_import_ual` also builds `RTG_IH_UAL_to_UEFN`. Job `ual_cc0_uefn` (disabled) puts the mapped UAL clips
+  in `Retargeted/UEFN/UAL`; run it with `ITH_ANM_JOBS=ual_cc0_uefn` after the FBX x100 import.
 - **Off switch:** `ih.anim.activity 0` turns the activity clips off (locomotion only).
 - Plain `FindClip` (the router's `CurrentClip`, death plans) skips `Retargeted/UEFN/*`: those copies are for the body only.
 - A missing clip is looked up again every 2 s while the row holds (the catalog may still be loading).
