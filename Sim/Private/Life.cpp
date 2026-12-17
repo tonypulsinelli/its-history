@@ -280,6 +280,7 @@ void dailyLife(World& w) {
   const auto& hc = w.cfg.health;
   const int deathsBefore = w.stats.deaths;
   const std::vector<PersonId> snapshot = w.living;
+  const double accidentToday = daily(hc.accidentPerYear); // the same for everyone: once a day, not per person
   for (PersonId id : snapshot) {
     if (!w.person(id).alive()) continue;
     // Births happen on the due day.
@@ -293,7 +294,7 @@ void dailyLife(World& w) {
       kill(w, id, cause, cause == "Old age" ? DeathKind::OldAge : DeathKind::Illness);
       continue;
     }
-    if (w.rng.chance(daily(hc.accidentPerYear))) {
+    if (w.rng.chance(accidentToday)) {
       // Sometimes someone else is to blame.
       const auto& known = w.contacts(id);
       PersonId culprit = kNone;

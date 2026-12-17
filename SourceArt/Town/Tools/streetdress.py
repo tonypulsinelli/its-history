@@ -97,7 +97,7 @@ TYPES = {
     "street_name_sign": {"footprint_cm": [90, 90], "ground_cm": [20, 20], "height_cm": 300,
                          "note": "Blade signs; the instance's 7th field lists the junction's street names."},
     "parked_car":       {"footprint_cm": [450, 180], "height_cm": 140,
-                         "note": "Parked in the parking lane at the road edge, nose along +X; z is the road under its middle; fields 7 and 8 are rise_x_deg (raises the nose) and rise_y_deg (raises local +Y). Era mix picked by PCG."},
+                         "note": "A hint only, not in the baked mesh: Vehicles (Libs/Vehicles) parks the real fleet at runtime. Parked in the parking lane at the road edge, nose along +X; z is the road under its middle; fields 7 and 8 are rise_x_deg (raises the nose) and rise_y_deg (raises local +Y)."},
     "bus_stop_sign":    {"footprint_cm": [20, 20], "ground_cm": [20, 20], "height_cm": 260,
                          "note": "Bus stop flag; the 7th field names the stop."},
     "bus_shelter":      {"footprint_cm": [150, 360], "height_cm": 250,
@@ -124,6 +124,11 @@ for _k, _v in SLOTS.items():
 def hashn(key, n):
     """Stable choice from a key: same answer on every machine and run."""
     return int(hashlib.sha256(key.encode("utf-8")).hexdigest()[:8], 16) % n
+
+
+# Rows written as spot hints but never baked: Vehicles (Libs/Vehicles) parks the town's real
+# fleet there at runtime, so baked cars would double up and never move.
+RUNTIME_ONLY = {"parked_car"}
 
 
 def mesh_name(district):
@@ -605,6 +610,8 @@ class StreetDress:
         for k, row in enumerate(self.instances):
             typ, x, y, z, yaw, did = row[:6]
             m = self.meshes.setdefault(did, tm.Mesh(mesh_name(did)))
+            if typ in RUNTIME_ONLY:
+                continue  # Vehicles parks the real fleet here at runtime; the row is a hint
             self.geometry(m, typ, (x, y), z, yaw)
         for a, b in self.wires:
             ra, rb = self.instances[a], self.instances[b]
@@ -645,13 +652,6 @@ class StreetDress:
             box(m, "Metal", c, (0.07, 0.07), z - 0.4, z + 2.9, yaw)
             box(m, "SignGreen", L(0, 0), (0.9, 0.03), z + 2.6, z + 2.8, yaw)
             box(m, "SignGreen", L(0, 0), (0.03, 0.9), z + 2.82, z + 3.0, yaw)
-        elif typ == "parked_car":  # tilted with the road under it
-            W = lambda lx, ly: local(c, yaw, lx, ly)
-            corners = self.car_corners(c, yaw)
-            yd.slanted_box(m, "CarPaint", W, 0.0, 0.0, CAR_LEN, CAR_W, corners, 0.0, 0.85)
-            g = [self.paving_z(local(c, yaw, -0.2 + a * 1.2, b * (CAR_W - 0.15) / 2))
-                 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-            yd.slanted_box(m, "Glass", W, -0.2, 0.0, 2.4, CAR_W - 0.15, g, 0.85, CAR_H)
         elif typ == "bus_stop_sign":
             box(m, "Metal", c, (0.08, 0.08), z - 0.4, z + 2.6, yaw)
             box(m, "SignGreen", L(0, 0.2), (0.03, 0.4), z + 2.0, z + 2.6, yaw)

@@ -187,6 +187,37 @@ const KnownFact* World::knowledgeOf(PersonId p, FactId f) const {
 
 bool World::knows(PersonId p, FactId f) const { return knowledgeOf(p, f) != nullptr; }
 
+size_t World::forgetAll(PersonId p) {
+  if (p == kNone || size_t(p) >= people.size()) return 0;
+  Person& who = people[size_t(p)];
+  const size_t n = who.knowledge.size();
+  std::vector<KnownFact>().swap(who.knowledge); // give the memory back
+  std::unordered_map<FactId, size_t>().swap(knowIndex_[size_t(p)]);
+  return n;
+}
+
+size_t World::dropGoneTies(PersonId p) {
+  if (p == kNone || size_t(p) >= people.size()) return 0;
+  const Person& who = people[size_t(p)];
+  if (who.alive() || who.soul != kNone) return 0;
+  size_t n = 0;
+  for (PersonId c : contacts_[size_t(p)]) {
+    const Person& other = people[size_t(c)];
+    if (other.alive() || other.soul != kNone) continue; // the living, and past selves, keep theirs
+    if (other.deathDay != kNone && other.deathDay >= today) continue; // still due an obituary
+    n += opinions_.erase(dirKey(p, c));
+    n += opinions_.erase(dirKey(c, p));
+  }
+  // Their own list goes; ties to the living or to past selves stay in the table,
+  // read from the other side.
+  std::vector<PersonId> keep;
+  for (PersonId c : contacts_[size_t(p)])
+    if (opinions_.count(dirKey(p, c))) keep.push_back(c);
+  keep.shrink_to_fit();
+  contacts_[size_t(p)].swap(keep);
+  return n;
+}
+
 void World::learn(PersonId p, FactId f, KnowledgeSource src) {
   if (p == kNone || f == kNone) return;
   auto& idx = knowIndex_[size_t(p)];
