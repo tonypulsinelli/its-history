@@ -616,6 +616,20 @@
         ],
         "Omen": [
           "NOTE: never printed. Omen facts carry significance 0.1 or less and are below the print line."
+        ],
+        "Adoption": [
+          "Welcome Home: {other} Adopts {name}",
+          "{name} Joins the {surname} Household",
+          "A New Name on the Mailbox: {name} Comes Home",
+          "Town Hall Stamps It Official: {name} Is Home",
+          "{other_first} Becomes a Parent, Paperwork and All"
+        ],
+        "HeritageListed": [
+          "{house} Joins the Town's Historic Register",
+          "Plaque Goes Up at {house}; Neighbors Pretend Not to Care",
+          "Committee Lists {house} as Historic",
+          "{house} Now Officially Old, Town Says",
+          "Historic Listing for {house}; Paint Colors Frozen Forever"
         ]
       },
       "headlineNotes": "Sim prints facts with significance >= 0.5, never Reincarnation, Achievement or Omen. Town and Building facts have no actors: {place} and {house} name the building. Killing facts list the killer first: {name} is the killer, {other} the victim. Headlines never print Fact::text.",
@@ -1916,6 +1930,58 @@
         "Filed under W, {year}, between a deed and a dog license. Kept as long as the building stands.",
         "Will of {name}, stamped and shelved, {year}. Witnessed by the clerk, who kept a straight face.",
         "One will, handwritten, received {year}. Legible, mostly. The clerk has initialed the hard parts."
+      ]
+    },
+    "AdoptionRecord": {
+      "id": "adoption_record",
+      "recordKind": "AdoptionRecord",
+      "status": "proposal",
+      "simStatus": "needs_sim",
+      "notes": "SIM-06. One record per adoption, filed at Town Hall. Tokens: {name} {first} {surname} = the child; {born} the child's birth year; {year} the adoption year; {other}/{other_first} the first parent; {partner} the second parent. 'couple' when there are two parents, 'single' when one. Never says why the child needed a home. SIM-06 (#301) adopts by couples only so far; 'single' waits for single-parent adoption.",
+      "voice": "Town Hall clerk. Dry, complete, and for once a little pleased.",
+      "format": "TOWN OF MARROW FALLS / REGISTER OF ADOPTIONS\n[[body]]\n[[clerkNote]]",
+      "body": {
+        "couple": [
+          "Child: {name}, born {born}. Adopted {year} by {other} and {partner}. Entered in full; nothing left blank.",
+          "{name}, born {born}, joins the household of {other} and {partner} as of {year}. Papers signed in the clerk's presence.",
+          "Adoption entered, {year}: {name}, to {other} and {partner}. Both signatures steady, more or less.",
+          "Registered: the adoption of {name} by {other} and {partner}, {year}. The clerk was asked to read it back twice.",
+          "{other} and {partner}, parents of {name} from {year}. Born {born}. Surname as written: {surname}."
+        ],
+        "single": [
+          "Child: {name}, born {born}. Adopted {year} by {other}. Entered in full; nothing left blank.",
+          "{name}, born {born}, joins the household of {other} as of {year}. Papers signed in the clerk's presence.",
+          "Adoption entered, {year}: {name}, to {other}. One signature, pressed hard enough to go through to the next page.",
+          "Registered: the adoption of {name} by {other}, {year}. The clerk was asked to read it back twice.",
+          "{other}, parent of {name} from {year}. Born {born}. Surname as written: {surname}."
+        ]
+      },
+      "clerkNote": [
+        "Copy filed. Original to drawer B, with the births.",
+        "No fee charged. The town likes new people.",
+        "Witnessed by the duty clerk, who kept a straight face for most of it.",
+        "A photograph was taken at the counter. The clerk is in it, by request.",
+        "The family asked to do the stamping themselves. The clerk allowed it.",
+        "Filed on a Friday. Somebody brought a cake.",
+        "Entered in the good ink.",
+        "The family stayed in the lobby for an hour afterward. Nobody minded."
+      ]
+    },
+    "HeritagePlaque": {
+      "id": "heritage_plaque",
+      "recordKind": "HeritagePlaque",
+      "status": "proposal",
+      "simStatus": "needs_sim",
+      "notes": "SIM-17 (#295). Cast-iron plaque the town bolts beside the door of a listed house; permanent, so later lives read it. Tokens: {house}, {year} = year listed, {born} = year built, {name} = the eldest person living there when it was listed (the sim doesn't track who lived there longest). The plaque never mentions past lives.",
+      "voice": "Town historical committee: proud, slightly pompous, cast in iron.",
+      "format": "MARROW FALLS HISTORIC REGISTER\n[[body]]",
+      "body": [
+        "{house}. Built {born}. Listed {year}, when {name} was the eldest under its roof.",
+        "{house}, built {born}, is entered on the town's register of historic places, {year}. Resident at listing: {name}.",
+        "This house has stood since {born}. Listed by the town in {year}, with thanks to {name} and household for keeping it standing.",
+        "{house}. Est. {born}. Historic listing, {year}. Please do not lean bicycles on the plaque.",
+        "Listed {year}: {house}, built {born}. {name} signed for this plaque and asked whether it came in another color.",
+        "{house}. Built {born}, listed {year}. Changes to the front of this house require a form, a fee and a very long meeting."
       ]
     }
   },

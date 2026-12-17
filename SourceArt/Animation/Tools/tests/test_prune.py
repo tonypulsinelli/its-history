@@ -35,7 +35,8 @@ check(P.fragile({"/Game/X/Lvl": ["/Game/G/T2"]}, {"/Game/X/Lvl": "World"}, []) =
 check(all(f.startswith(P.GASP + "/") for f in P.FOLDERS), "folders stay inside GASP")
 check(set(P.GROUPS["mover"]) == {"BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode",
                                  "SandboxCharacter_Mover_Ragdoll"}, "mover group")
-check(set(P.GROUPS["demo_game"]) == {"GM_Sandbox", "PC_Sandbox", "AC_VisualOverrideManager", "SandboxCharacter_CMC"},
+check(set(P.GROUPS["demo_game"]) == {"GM_Sandbox", "PC_Sandbox", "AC_VisualOverrideManager", "SandboxCharacter_CMC",
+                                     "AC_PreCMCTick"},
       "demo game group")
 check(set(P.NAMES) == set(P.GROUPS["mover"]) | set(P.GROUPS["demo_game"]), "names = groups")
 # Never prune what the game uses: the MM driver, the mannequin, its locomotion loops.

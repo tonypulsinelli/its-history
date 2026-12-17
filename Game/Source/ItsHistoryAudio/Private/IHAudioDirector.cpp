@@ -79,6 +79,7 @@ void UIHAudioDirector::Deinitialize()
 	if (UIHCinematicsSubsystem* C = Cine.Get())
 	{
 		C->OnSkipCue.RemoveDynamic(this, &UIHAudioDirector::HandleSkipCue);
+		C->OnSceneCue.RemoveDynamic(this, &UIHAudioDirector::HandleSceneCue);
 	}
 	Cine = nullptr;
 	StopAll(); // also unbinds the sky's OnLightningStrike
@@ -216,11 +217,13 @@ void UIHAudioDirector::BindCinematics(UWorld* World)
 	if (UIHCinematicsSubsystem* Old = Cine.Get())
 	{
 		Old->OnSkipCue.RemoveDynamic(this, &UIHAudioDirector::HandleSkipCue);
+		Old->OnSceneCue.RemoveDynamic(this, &UIHAudioDirector::HandleSceneCue);
 	}
 	Cine = World ? World->GetSubsystem<UIHCinematicsSubsystem>() : nullptr;
 	if (UIHCinematicsSubsystem* New = Cine.Get())
 	{
 		New->OnSkipCue.AddUniqueDynamic(this, &UIHAudioDirector::HandleSkipCue);
+		New->OnSceneCue.AddUniqueDynamic(this, &UIHAudioDirector::HandleSceneCue);
 	}
 }
 
@@ -251,7 +254,7 @@ void UIHAudioDirector::UpdateWeather(float DeltaTime, iha::WeatherInput& Out)
 		PendingThunder[I].Seconds -= DeltaTime;
 		if (PendingThunder[I].Seconds <= 0.f)
 		{
-			PlayOneShot(PendingThunder[I].Event, 1.f, PendingThunder[I].Gain * BedVolume);
+			PlayOneShot(PendingThunder[I].Event, 1.f, PendingThunder[I].Gain * BedVolume * DuckStreetGain);
 			PendingThunder.RemoveAtSwap(I);
 		}
 	}
@@ -295,6 +298,102 @@ void UIHAudioDirector::HandleLightningStrike(float Strength)
 	PendingThunder.Add({ float(T.delaySeconds), Event, Gain });
 }
 
+void UIHAudioDirector::HandleSceneCue(FName Cue, int32 Arg)
+{
+	EnsureWorld();
+	if (!BedWorld.IsValid()) return;
+	const iha::SceneAction A = iha::sceneCueAction(TCHAR_TO_ANSI(*Cue.ToString()));
+	switch (A)
+	{
+	case iha::SceneAction::DeathSettle:
+		LastDeath = iha::deathKindFromSceneArg(Arg);
+		if (!bDeathSettled) PlayOneShot(TEXT("Death.Settle"));
+		bDeathSettled = true;
+		DeathWait = 0.f;
+		break;
+	case iha::SceneAction::Release:
+		PlayOneShot(TEXT("Death.Release"));
+		break;
+	case iha::SceneAction::BirthMotif:
+		PlayBirthMotif(Arg == 1);
+		break;
+	case iha::SceneAction::Breath:
+		PlayOneShot(TEXT("Birth.Breath"));
+		break;
+	case iha::SceneAction::Face:
+		// Arg is the person's sim id: count the faces instead, a step up for each.
+		PlayOneShot(TEXT("Birth.Face"), float(iha::facePitch(FacesHeard++)));
+		break;
+	case iha::SceneAction::Echo:
+		PlayOneShot(TEXT("Birth.Echo"));
+		break;
+	case iha::SceneAction::MilestoneCue:
+		PlayOneShot(FName(iha::milestoneEvent(TCHAR_TO_ANSI(*Cue.ToString()))));
+		break;
+	default:
+		break;
+	}
+	const iha::SceneDuck Next = iha::sceneDuckAfter(A, Duck);
+	if (Next.music != Duck.music || Next.street != Duck.street)
+	{
+		DuckMusicSeconds = float(A == iha::SceneAction::MusicStop ? iha::kSceneMusicStopSeconds : iha::kSceneDuckSeconds);
+		Duck = Next;
+	}
+}
+
+void UIHAudioDirector::PlayBirthMotif(bool bLoop)
+{
+	// Skip.Loop already carries the loop's motif (reversed head, then the
+	// palindrome): never both. Otherwise this is the landing.
+	LandWait = 0.f;
+	FacesHeard = 0;
+	if (bLandPlayed) return;
+	bLandPlayed = true;
+	const int32 LifeIndex = Sim ? FMath::Max(Sim->GetPlayerLife().LifeNumber - 1, 0) : 0;
+	PlayOneShot(FName(iha::birthMotifEvent(LastDeath, bLoop)), float(iha::motifPitchForLife(LifeIndex)));
+}
+
+void UIHAudioDirector::UpdateScenes(float DeltaTime, EIHPhase Phase)
+{
+	// The death scene never sent death.settle: the stinger plays anyway.
+	if (DeathWait > 0.f)
+	{
+		DeathWait -= DeltaTime;
+		if (DeathWait <= 0.f && Phase == EIHPhase::Dying && !bDeathSettled)
+		{
+			PlayOneShot(TEXT("Death.Settle"));
+			bDeathSettled = true;
+		}
+	}
+	// Reborn with no birth motif after the wait: land, unless the skip's
+	// descent is still running (then skip.land, or Living, lands it).
+	const UIHCinematicsSubsystem* Cin = GetCinematics();
+	if (LandWait > 0.f)
+	{
+		LandWait -= DeltaTime;
+		if (LandWait <= 0.f && Phase == EIHPhase::Reborn && !bLandPlayed)
+		{
+			if (Cin && Cin->IsPlaying())
+			{
+				LandWait = 0.25f; // look again shortly
+			}
+			else
+			{
+				PlayOneShot(TEXT("Skip.Land"));
+				bLandPlayed = true;
+			}
+		}
+	}
+	// A milestone cut short (no milestone.out): lift the dip once no scene plays.
+	if (Phase == EIHPhase::Living && (Duck.music < 1.0 || Duck.street < 1.0) && (!Cin || Cin->GetSceneKind() == EIHSceneKind::None))
+	{
+		Duck = iha::SceneDuck();
+		DuckMusicSeconds = float(iha::kSceneDuckSeconds);
+	}
+	DuckMusicGain = float(iha::approach(DuckMusicGain, Duck.music, DeltaTime, DuckMusicSeconds));
+	DuckStreetGain = float(iha::approach(DuckStreetGain, Duck.street, DeltaTime, iha::kSceneDuckSeconds));
+}
+
 void UIHAudioDirector::FadeOutYears(float Seconds)
 {
 	if (!IsValid(Years) || bYearsFading) return;
@@ -336,8 +435,14 @@ void UIHAudioDirector::HandleSkipCue(FName Cue, int32 Arg)
 		FadeOutYears(1.f);
 		break;
 	case iha::SkipAction::Land:
-		if (!bLandPlayed) PlayOneShot(TEXT("Skip.Land"));
-		bLandPlayed = true;
+		// The birth scene's birth.motif plays the thread in this life's key with
+		// the right tail; Skip.Land only if no birth scene comes (see Reborn).
+		// A descent that ran past Reborn lands in Living: no birth scene then.
+		if (!bLandPlayed && Sim && Sim->GetPhase() == EIHPhase::Living)
+		{
+			PlayOneShot(TEXT("Skip.Land"));
+			bLandPlayed = true;
+		}
 		break;
 	case iha::SkipAction::Loop:
 		FadeOutYears(0.5f);
@@ -358,6 +463,7 @@ void UIHAudioDirector::RefreshFromSim()
 		StepsRun = Sim->GetRunNumber();
 		Steps.reseed(uint32(Sim->GetSeed()) ^ 0xA0D10u);
 		Strikes = 0;
+		LastDeath = iha::DeathKind::None; // a new run's first life has no tail
 	}
 	if (!SimReadable(Sim->GetPhase())) return;
 	const FIHLifeView Life = Sim->GetPlayerLife();
@@ -388,14 +494,55 @@ void UIHAudioDirector::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 	}
 	else if (NewPhase == EIHPhase::Reborn)
 	{
-		// The cinematic lands on its own cue; without one (or after it ended early) land here.
-		if (!bLandPlayed && !(C && C->IsPlaying()))
+		// The birth scene's birth.motif lands the rebirth. Without a cinematic
+		// land now; with one, give the scene a moment to start (UpdateScenes).
+		if (!bLandPlayed)
 		{
-			PlayOneShot(TEXT("Skip.Land"));
-			bLandPlayed = true;
+			if (!C)
+			{
+				PlayOneShot(TEXT("Skip.Land"));
+				bLandPlayed = true;
+			}
+			else
+			{
+				LandWait = float(iha::kLandWaitSeconds);
+			}
 		}
 	}
-	else if (NewPhase == EIHPhase::Living || NewPhase == EIHPhase::Boot || NewPhase == EIHPhase::Ended)
+	else if (NewPhase == EIHPhase::Dying)
+	{
+		// The next birth's tail (the life that just ended: the sim has already
+		// moved the player on, so GetPlayerLife() would say None). death.settle carries the same kind.
+		LastDeath = iha::deathKindFromSceneArg(int32(Sim ? Sim->GetLastLife().DeathKind : EIHDeathKind::None));
+		if (!bDeathSettled)
+		{
+			if (!C)
+			{
+				PlayOneShot(TEXT("Death.Settle"));
+				bDeathSettled = true;
+			}
+			else
+			{
+				DeathWait = 0.5f; // the death scene's cue normally arrives at once
+			}
+		}
+	}
+	if (NewPhase != EIHPhase::Dying)
+	{
+		bDeathSettled = false;
+		DeathWait = 0.f;
+		// A new phase starts from full beds (the time-skip's own mix silences the street).
+		Duck = iha::SceneDuck();
+		DuckMusicSeconds = float(iha::kSceneDuckSeconds);
+	}
+	if (NewPhase != EIHPhase::Reborn) LandWait = 0.f;
+	if (NewPhase == EIHPhase::Living && OldPhase == EIHPhase::Reborn && !bLandPlayed && !(C && C->IsPlaying()))
+	{
+		// Reborn ended with no birth motif and no descent still running: land now.
+		PlayOneShot(TEXT("Skip.Land"));
+		bLandPlayed = true;
+	}
+	if (NewPhase == EIHPhase::Living || NewPhase == EIHPhase::Boot || NewPhase == EIHPhase::Ended)
 	{
 		FadeOutYears(1.f);
 	}
@@ -473,17 +620,21 @@ void UIHAudioDirector::Tick(float DeltaTime)
 	In.population = Population;
 	In.paused = Sim->GetSpeed() == EIHSpeed::Paused;
 	UpdateWeather(DeltaTime, In.weather);
+	UpdateScenes(DeltaTime, Phase);
 	UpdateVehicles(DeltaTime, Phase == EIHPhase::Living || Phase == EIHPhase::Reborn);
 	const iha::BedMix Mix = iha::bedMix(In);
+	const double M = DuckMusicGain, St = DuckStreetGain;
 	const double Targets[BedCount] = {
-		Mix.stageMusic, Mix.timeSkipMusic, Mix.thrivingDay, Mix.thrivingNight, Mix.decayedDay, Mix.decayedNight,
-		Mix.rainLight, Mix.rainHeavy, Mix.wind, Mix.drips, Mix.snow
+		Mix.stageMusic * M, Mix.timeSkipMusic, Mix.thrivingDay * St, Mix.thrivingNight * St, Mix.decayedDay * St, Mix.decayedNight * St,
+		Mix.rainLight * St, Mix.rainHeavy * St, Mix.wind * St, Mix.drips * St, Mix.snow * St
 	};
 
 	for (int32 B = 0; B < BedCount; ++B)
 	{
 		// Stage music fades in over the hand-over time, everything else over the bed fade.
-		const double Seconds = B == StageMusic ? iha::kStageCrossfadeSeconds : iha::kBedFadeSeconds;
+		// A scene's dip or stop moves at the scene's pace instead.
+		double Seconds = B == StageMusic ? iha::kStageCrossfadeSeconds : iha::kBedFadeSeconds;
+		if (B == StageMusic && Duck.music < 1.0) Seconds = DuckMusicSeconds;
 		Gains[B] = float(iha::approach(Gains[B], Targets[B], DeltaTime, Seconds));
 		const float Volume = Gains[B] * BedVolume;
 		TObjectPtr<UAudioComponent>& Comp = Beds[B];
@@ -549,6 +700,8 @@ FString UIHAudioDirector::GetDebugString() const
 	}
 	if (OutgoingMusic) Out += FString::Printf(TEXT(" | out %.2f"), OutgoingGain);
 	Out += FString::Printf(TEXT(" | strikes %d thunder %d | vehicles %d"), Strikes, PendingThunder.Num(), Vehicles.Num());
+	Out += FString::Printf(TEXT(" | duck music %.2f street %.2f last death %d settled %s"),
+		DuckMusicGain, DuckStreetGain, int32(LastDeath), bDeathSettled ? TEXT("yes") : TEXT("no"));
 	Out += FString::Printf(TEXT(" | cine %s years %s %.1fs land %s"),
 		Cine.IsValid() ? TEXT("yes") : TEXT("no"), Years ? TEXT("on") : TEXT("off"), YearsLeft, bLandPlayed ? TEXT("yes") : TEXT("no"));
 	return Out;

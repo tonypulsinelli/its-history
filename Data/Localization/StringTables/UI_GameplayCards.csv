@@ -1,0 +1,70 @@
+Key,SourceString,Comment,MaxChars
+ui.cards.activity_almost_done,{activity} · almost done,HUD activity line.,220
+ui.cards.activity_autopilot,{activity} · Autopilot,HUD activity line when Autopilot chose it.,220
+ui.cards.activity_hours_left,"{hours}|plural(one={activity} · about an hour left,other={activity} · about {hours} hours left)",HUD activity line. {activity} = what the character is doing.,220
+ui.cards.beat_at,At {deck},"Small label over a moment of the day. {deck} = a place name such as ""the diner"".",220
+ui.cards.beat_at_school,At school,Small label over a moment of the school day.,220
+ui.cards.beat_day_goes_on,The day goes on.,After a choice with no result text.,220
+ui.cards.beat_today,Today,Small label over a moment of the day.,220
+ui.cards.carry_on,Carry on,Button that closes a card.,220
+ui.cards.chapter_kicker,A new chapter,"Small label over a chapter card (school starts, first job...).",220
+ui.cards.dare_could_kill,This could kill you.,Dare warning.,220
+ui.cards.dare_could_kill_odds,"This could kill you. {odds}, and the town decides, not you.","Dare warning. {odds} = ""About 1 in 40"" or ""More likely than not"". The game rolls; the player never picks the outcome.",220
+ui.cards.dare_do_it,Do it,Button: take the dare.,220
+ui.cards.dare_harmless,"A scrape, a story, maybe a bruise.",A harmless dare.,220
+ui.cards.dare_not_today,Not today,Button: decline the dare (always the default).,220
+ui.cards.dawn_demoted,You were moved down.,Season summary.,220
+ui.cards.dawn_demoted_to,Moved down to {jobLower}.,{jobLower} = the job title with its first letter lower case (English); {job} = as written.,220
+ui.cards.dawn_hard_season,It was a hard season.,Season summary.,220
+ui.cards.dawn_health_slipped,Your health slipped.,Season summary.,220
+ui.cards.dawn_healthier,You feel healthier.,Season summary.,220
+ui.cards.dawn_kicker,Dawn,Small label over the start-of-season card.,220
+ui.cards.dawn_let_go,You were let go.,Season summary: lost the job.,220
+ui.cards.dawn_promoted,You were promoted.,Season summary.,220
+ui.cards.dawn_promoted_to,Promoted: {job}.,{job} = the new job title.,220
+ui.cards.dawn_quiet_season,A quiet season.,Season summary when nothing else happened.,220
+ui.cards.dawn_report_card,Report card: {grade}.,"{grade} = the school grade, e.g. ""B+"".",220
+ui.cards.dawn_start,Start the day,Button.,220
+ui.cards.dawn_still,Still {jobLower}.,Season summary: same job. {jobLower} as above; {job} = as written.,220
+ui.cards.dawn_title,Another season behind you,Start-of-season card title.,220
+ui.cards.dawn_work_noticed,People noticed your work.,Season summary.,220
+ui.cards.dawn_work_slipped,Your work slipped.,Season summary.,220
+ui.cards.hint_coast,"Do the least you can get away with. Restful, and it shows.",Hint under a season stance choice.,220
+ui.cards.hint_head_down_school,"Study hard. Tiring, but the grades come.",Hint under a season stance choice.,220
+ui.cards.hint_head_down_work,"Steady, careful work. Tiring, but it adds up.",Hint under a season stance choice.,220
+ui.cards.hint_make_friends_school,Friends first. Grades slip a little.,Hint under a season stance choice.,220
+ui.cards.hint_make_friends_work,Coworkers first. The work slips a little.,Hint under a season stance choice.,220
+ui.cards.hint_shine_school,Put your hand up for everything. Brilliant or awkward.,Hint under a season stance choice.,220
+ui.cards.hint_shine_work,"Go for the big moments. You'll be noticed, for better or worse.",Hint under a season stance choice.,220
+ui.cards.hint_skip_school,"Mostly don't go. Grades fall, and people notice.",Hint under a season stance choice.,220
+ui.cards.hint_skip_work,Mostly stay home. Do it often and you'll be let go.,Hint under a season stance choice.,220
+ui.cards.job,{job}.,The character's job title as a sentence.,220
+ui.cards.job_level,"{job}, level {level}.","Job title and its level, e.g. ""Clerk, level 2.""",220
+ui.cards.live_out,Live out the years,Button: let the rest of the life run.,220
+ui.cards.moment_child,A child,Small label over a life milestone card.,220
+ui.cards.moment_first,A first,Small label over a life milestone card.,220
+ui.cards.moment_loss,In memory,Small label over a life milestone card.,220
+ui.cards.moment_other,A moment,Small label over a life milestone card.,220
+ui.cards.moment_sign,A sign,Small label over a life milestone card.,220
+ui.cards.mood_glowing,Glowing,Mood on the HUD.,220
+ui.cards.mood_good,Good,Mood on the HUD.,220
+ui.cards.mood_low,Low,Mood on the HUD.,220
+ui.cards.mood_miserable,Miserable,Mood on the HUD.,220
+ui.cards.mood_okay,Okay,Mood on the HUD.,220
+ui.cards.odds_likely,More likely than not,Chance a dare kills the character.,220
+ui.cards.odds_one_in,About 1 in {n},Chance a dare kills the character. {n} = 2 or more.,220
+ui.cards.skip_ahead,Skip ahead,Button: jump to the next thing.,220
+ui.cards.skip_to,Skip to {to},"Button. {to} = what comes next, e.g. ""dawn"".",220
+ui.cards.stance_call_in_sick,Call in sick,"As above, at work.",220
+ui.cards.stance_choose_for_me,Choose for me,Button: let the game pick.,220
+ui.cards.stance_coast,Coast,As above.,220
+ui.cards.stance_head_down,Head down,How the character spends a school or work season.,220
+ui.cards.stance_kicker,This season,Small label over the stance card. One played day is one season.,220
+ui.cards.stance_make_friends,Make friends,As above.,220
+ui.cards.stance_same,Same as last season,Button: keep last season's stance.,220
+ui.cards.stance_school_body,You can change your mind next season.,Stance card body at school.,220
+ui.cards.stance_shine,Shine,As above.,220
+ui.cards.stance_skip,Skip,"As above, at school.",220
+ui.cards.stance_title_day,How do you go about the day?,Stance card title with no school or job.,220
+ui.cards.stance_title_school,How do you go about school?,Stance card title.,220
+ui.cards.stance_title_work,How do you go about work?,Stance card title.,220

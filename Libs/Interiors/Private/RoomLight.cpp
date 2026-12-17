@@ -50,6 +50,12 @@ const char* lightingRoomKind(const std::string& kind, bool* known) {
   } kMap[] = {
       {"back_hall", "hall"},         {"corridor", "hall"},    {"washroom", "bath"},     {"storeroom", "back_room"},
       {"diner_kitchen", "kitchen"},  {"shop", "workplace"},   {"diner", "workplace"},   {"staff_room", "workplace"},
+      // INT-09: town hall and farmhouse
+      {"lobby", "hall"},             {"upper_hall", "hall"},  {"council_office", "workplace"},
+      {"council_chamber", "workplace"}, {"mayor_office", "workplace"}, {"committee_room", "workplace"},
+      {"farm_office", "workplace"},  {"records_room", "back_room"}, {"archive_store", "back_room"},
+      {"feed_store", "back_room"},   {"mud_room", "back_room"},     {"box_room", "back_room"},
+      {"workshop", "workplace"},     {"works_office", "workplace"}, {"parts_store", "back_room"},
   };
   for (const auto& m : kMap)
     if (kind == m.ours) return m.lighting;

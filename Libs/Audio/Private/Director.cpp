@@ -281,4 +281,102 @@ double bellPitch(int strike) {
   return kPitch[i];
 }
 
+namespace {
+bool startsWithNoCase(const char* s, const char* prefix) {
+  for (; *prefix; ++s, ++prefix)
+    if (lower(*s) != lower(*prefix)) return false;
+  return true;
+}
+} // namespace
+
+SceneAction sceneCueAction(const char* cue) {
+  if (!cue) return SceneAction::None;
+  static const struct { const char* name; SceneAction a; } kMap[] = {
+    {"death.settle", SceneAction::DeathSettle}, {"death.music_stop", SceneAction::MusicStop},
+    {"death.silence", SceneAction::Silence}, {"death.release", SceneAction::Release},
+    {"birth.motif", SceneAction::BirthMotif}, {"birth.breath", SceneAction::Breath},
+    {"birth.face", SceneAction::Face}, {"birth.echo", SceneAction::Echo},
+    {"birth.handoff", SceneAction::Handoff},
+    {"milestone.in", SceneAction::MilestoneIn}, {"milestone.out", SceneAction::MilestoneOut},
+  };
+  for (const auto& e : kMap)
+    if (equalsNoCase(cue, e.name)) return e.a;
+  if (startsWithNoCase(cue, "milestone.") && cue[10]) return SceneAction::MilestoneCue;
+  return SceneAction::None;
+}
+
+DeathKind deathKindFromSceneArg(int arg) {
+  switch (arg) {
+    case 0: return DeathKind::None;
+    case 1: return DeathKind::Illness;
+    case 2: return DeathKind::OldAge;
+    case 3: return DeathKind::Childbirth;
+    case 4: return DeathKind::Accident;
+    case 5: return DeathKind::Violence;
+    default: return DeathKind::Other; // 6 = suicide: the neutral tail
+  }
+}
+
+const char* birthMotifEvent(DeathKind previousDeath, bool loop) {
+  if (loop) return "SCN_Birth_Loop";
+  switch (previousDeath) {
+    case DeathKind::OldAge: return "SCN_Birth_OldAge";
+    case DeathKind::Illness: return "SCN_Birth_Illness";
+    case DeathKind::Accident: return "SCN_Birth_Accident";
+    case DeathKind::Violence: return "SCN_Birth_Violence";
+    case DeathKind::Childbirth: return "SCN_Birth_Childbirth";
+    case DeathKind::None:
+    case DeathKind::Other:
+    default: return "SCN_Birth_None";
+  }
+}
+
+double motifPitchForLife(int lifeIndex) {
+  // 2^(n/12) for n = -5..6, the only offsets tonicForLife can give from life 0.
+  static const double kRatio[12] = {
+    0.7491535384383408, 0.7937005259840998, 0.8408964152537145, 0.8908987181403393,
+    0.9438743126816935, 1.0, 1.0594630943592953, 1.122462048309373,
+    1.189207115002721, 1.2599210498948732, 1.3348398541700344, 1.4142135623730951,
+  };
+  const int n = tonicForLife(lifeIndex) - tonicForLife(0);
+  const int i = n + 5;
+  return (i >= 0 && i < 12) ? kRatio[i] : 1.0;
+}
+
+double facePitch(int faceIndex) {
+  static const double kPitch[3] = {1.0, 1.125, 1.25};
+  const int i = faceIndex < 0 ? 0 : faceIndex % 3;
+  return kPitch[i];
+}
+
+const char* milestoneEvent(const char* cue) {
+  if (!cue) return "Milestone.Tender";
+  if (startsWithNoCase(cue, "milestone.")) cue += 10;
+  static const struct { const char* name; const char* ev; } kMap[] = {
+    {"school_bell", "Milestone.SchoolBell"},
+    {"coming_of_age", "Milestone.Proud"}, {"graduated", "Milestone.Proud"},
+    {"first_job", "Milestone.Proud"}, {"promoted", "Milestone.Proud"},
+    {"retirement", "Milestone.Proud"},
+    {"loss", "Milestone.Sorrow"}, {"deathbed", "Milestone.Sorrow"},
+    {"omen", "Milestone.Echo"}, {"all_omens", "Milestone.Echo"},
+    {"recognize_grave", "Milestone.Echo"}, {"recognize_home", "Milestone.Echo"},
+    {"recognize_face", "Milestone.Echo"}, {"recognize_words", "Milestone.Echo"},
+  };
+  for (const auto& e : kMap)
+    if (equalsNoCase(cue, e.name)) return e.ev;
+  return "Milestone.Tender";
+}
+
+SceneDuck sceneDuckAfter(SceneAction a, SceneDuck d) {
+  switch (a) {
+    case SceneAction::MusicStop: d.music = 0.0; break;
+    case SceneAction::Silence: d.music = 0.0; d.street = 0.0; break;
+    case SceneAction::Handoff: d.music = 1.0; d.street = 1.0; break;
+    case SceneAction::MilestoneIn: d.music = kMilestoneMusic; d.street = kMilestoneStreet; break;
+    case SceneAction::MilestoneOut: d.music = 1.0; d.street = 1.0; break;
+    default: break;
+  }
+  return d;
+}
+
 } // namespace iha

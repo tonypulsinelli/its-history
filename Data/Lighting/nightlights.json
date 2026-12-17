@@ -1,0 +1,6 @@
+{
+  "_doc": "Night lights (Lighting studio, LGT-06). Generated from Libs/Lighting defaults by its_history_nightlights_proto --dump-config; edit the C++ defaults or tune here and read it back. streetLamps: each lamp's photocell switches it on when LightState.streetLights passes a threshold in [photocellMin, photocellMax]; in the evening it strikes at strikeLevel in strikeColor and warms to full sodium over warmupSpan. Run-down streets have dead and cycling lamps (chances at upkeep 0), held for repairDays. houses: share of windows lit. porch: per house and night chances, colours sRGB.",
+  "streetLamps": { "photocellMin": 0.05, "photocellMax": 0.55, "warmupSpan": 0.35, "strikeLevel": 0.12, "strikeColor": "#FF5E5E", "deadChanceRunDown": 0.3, "cyclingChanceRunDown": 0.15, "repairDays": 4, "cyclePeriodMin": 40, "cyclePeriodMax": 110, "globeOffGlow": 0 },
+  "houses": { "litShareAwakeMin": 0.35, "litShareAwakeMax": 0.8, "litShareAsleep": 0.15 },
+  "porch": { "homeChance": 0.25, "awayChance": 0.8, "offAfterBed": 0.6, "bugBulbChance": 0.15, "color": "#FFD49A", "bugBulbColor": "#FFD84A", "candela": 45, "runDownDead": 0.4 }
+}

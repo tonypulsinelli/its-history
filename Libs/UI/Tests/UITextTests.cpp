@@ -42,6 +42,7 @@ void reloadEnglish() {
   setUiCulture("en");
   std::vector<std::string> errors;
   loadUiTextDir(uiDir() + "/Strings", false, errors);
+  loadSharedTextDir(std::string(IH_REPO_DIR) + "/Data/Localization/StringTables", false, errors);
 }
 
 }  // namespace

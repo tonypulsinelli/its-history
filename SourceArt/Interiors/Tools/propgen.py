@@ -454,6 +454,14 @@ PROP_COLOURS = {
     "glass_shards": {"Glass": "#AFC4C8"},
     "leaves_indoor": {"Leaf": "#9A6A30"},
     "mug_enamel": {"Ceramic": "#E8E0D0"}, "baby_bottle": {"Plastic": "#F2E6C8"},
+    # INT-09
+    "workbench_steel": {"Metal": "#4E6A7A", "Wood": "#B08A5A", "Paper": "#B89468"},
+    "workbench_wood": {"Wood": "#C8A06A", "Metal": "#5A5E60"},
+    "tool_wall_saws": {"Wood": "#B89A6A"}, "tool_wall_spanners": {"Wood": "#8E9A7E", "Plastic": "#C0302A"},
+    "tool_wall_bare": {"Wood": "#B89A6A", "Plastic": "#2E2A26"},
+    "rack_lumber": {"Wood": "#C8A06A"}, "rack_auto": {"Plastic": "#2A2A2A", "Metal": "#8A9294", "Paper": "#B89468"},
+    "sawdust_drift": {"Wood": "#D8B888"}, "oil_stain_small": {"Plastic": "#2A2622"},
+    "record_almanac": {"Fabric": "#3E2A4A", "Metal": "#C9A24A"},
 }
 GROUP_COLOURS = {
     "fireplace": {"Ceramic": "#8C4A36", "Wood": "#5E3E26", "Metal": "#2A2622"},
@@ -474,7 +482,8 @@ GROUP_COLOURS = {
     "back_shelf": {"Wood": "#B08A5A"}, "shop_gondola": {"Metal": "#D8D8D0"},
     "wall_shelf": {"Wood": "#C8B090"}, "cooler": {"Metal": "#D8D8D4", "Emissive": "#F2F2E8"},
     "chest_freezer": {"Ceramic": "#F0F0EA"}, "bread_rack": {"Metal": "#C8C8C4", "Paper": "#C8964E"},
-    "magazine_rack": {"Paper": "#C85A54"}, "candy_rack": {"Paper": "#D86A4A"},
+    "magazine_rack": {"Paper": "#C85A54"},
+    "magazine_rack_home": {"Wood": "#A8784A", "Paper": "#C8B070"}, "wall_shelf_home": {"Wood": "#C8A06A", "Paper": "#5A6E8A"}, "candy_rack": {"Paper": "#D86A4A"},
     "window_display": {"Fabric": "#6E2E2E"}, "waiting_chairs": {"Fabric": "#4E6A8A"},
     "office_chair": {"Fabric": "#4A4A52", "Plastic": "#2A2A2A"},
     "filing_cabinet": {"Metal": "#7E8A7E"}, "beam_scale": {"Metal": "#E0E0DA"},
@@ -526,6 +535,38 @@ GROUP_COLOURS = {
     "record_diary": {"Fabric": "#6A2E2A"}, "record_letters": {"Paper": "#EDE2C8"},
     "record_dead_letter": {"Paper": "#F2EBD8"}, "record_deed": {"Paper": "#C8A858"},
     "record_newspaper": {"Paper": "#D9CDB0"}, "record_will": {"Paper": "#E8E0C8"},
+    # INT-09: workshop, town hall, farmhouse
+    "workbench": {"Wood": "#C8A06A", "Metal": "#5A5E60"}, "tool_wall": {"Wood": "#B89A6A", "Metal": "#9A9C98"},
+    "saw_table": {"Metal": "#6E7A76", "Plastic": "#C0302A", "Ceramic": "#D8DCDC"}, "log_pile": {"Wood": "#5E4632", "Leaf": "#D8B888"},
+    "sawhorse": {"Wood": "#B08A5A"}, "lathe": {"Metal": "#4E5E5A", "Wood": "#C8A06A", "Plastic": "#2A2A2A"},
+    "plank_stack": {"Wood": "#C8A878"}, "car_lift": {"Metal": "#3E6A8A", "Plastic": "#2A2A2A"},
+    "tyre_stack": {"Plastic": "#2A2A2A"}, "oil_drums": {"Metal": "#3E5A4A", "Plastic": "#2A2A2A"},
+    "engine_hoist": {"Metal": "#C8642E", "Plastic": "#2A2A2A"}, "tool_chest": {"Metal": "#B0302A", "Plastic": "#2A2A2A"},
+    "shop_stove": {"Metal": "#2A2622", "Emissive": "#E0702E"}, "safe": {"Metal": "#3E4A3E"},
+    "council_table": {"Wood": "#5E3E26", "Fabric": "#2E4A34"}, "council_chair": {"Wood": "#5E3E26", "Fabric": "#6A2420", "Metal": "#C9A24A"},
+    "mayor_chair": {"Wood": "#4A2E1E", "Fabric": "#6A2420"}, "mayor_desk": {"Wood": "#5E3E26", "Fabric": "#2E4A34", "Metal": "#C9A24A"},
+    "ballot_box": {"Wood": "#7A5434", "Metal": "#C9A24A", "Plastic": "#1E1E1E"},
+    "notice_rack": {"Wood": "#8A6440", "Paper": "#E8DFC4", "Glass": "#D0DCDC"},
+    "clerk_counter": {"Wood": "#6E4A2E", "Metal": "#C9A24A"}, "plan_chest": {"Wood": "#7A5434"},
+    "archive_shelf": {"Wood": "#8A6A48", "Fabric": "#5A3A2E", "Paper": "#C8B48A"},
+    "lobby_bench": {"Wood": "#6E4A2E"}, "town_model": {"Wood": "#5E3E26", "Leaf": "#7A9A5A", "Ceramic": "#E8E0D0",
+                                                       "Glass": "#C8DCE0", "Plastic": "#9A9690", "Metal": "#C9A24A"},
+    "portrait_founder": {"Metal": "#C9A24A", "Paper": "#8A7A5E", "Fabric": "#2A2622", "Ceramic": "#D8B898"},
+    "farm_range": {"Metal": "#2A2622", "Ceramic": "#E8DCC0"}, "farm_table": {"Wood": "#D8C098"},
+    "farm_bench": {"Wood": "#C8A878"}, "farm_dresser": {"Wood": "#8A5E3A", "Ceramic": "#E8E8F0"},
+    "boot_rack": {"Wood": "#8A6440", "Plastic": "#3E5A3A", "Fabric": "#5A4630"},
+    "feed_sacks": {"Fabric": "#C8B48A", "Wood": "#A08A68"}, "grain_bin": {"Wood": "#9A7A58", "Metal": "#3A3632"},
+    "sack_scale": {"Metal": "#4E6A5A"}, "milk_churns": {"Metal": "#C8CACA"},
+    "sawdust": {"Wood": "#D8B888"}, "offcuts": {"Wood": "#D0A878"}, "oil_stain": {"Plastic": "#1E1C1A"},
+    "rags": {"Fabric": "#8A7A6A"}, "hand_tools": {"Metal": "#8A8E8A", "Wood": "#B08A5A", "Plastic": "#C0302A"},
+    "oil_cans": {"Metal": "#8A6A3A", "Plastic": "#3A3A3A"}, "car_parts": {"Metal": "#C8C8C4", "Plastic": "#2A2A2A", "Paper": "#B89468"},
+    "notices": {"Paper": "#EDE6D0", "Plastic": "#C0302A"}, "notices_floor": {"Paper": "#C9BFA6"},
+    "ledgers": {"Fabric": "#4A2E2A", "Paper": "#E8DFC4", "Plastic": "#2A2622"}, "dust": {"Fabric": "#A8A49A"},
+    "water_jug": {"Glass": "#D0E0E4"}, "gavel": {"Wood": "#5E3E26"},
+    "stamps": {"Metal": "#4A4E52", "Fabric": "#3E3A6A", "Plastic": "#2A2A2A", "Wood": "#8A6440"},
+    "echo_register": {"Fabric": "#5A2E2A", "Paper": "#EDE2C8", "Plastic": "#5A5048"},
+    "eggs": {"Wood": "#B89A6A", "Ceramic": "#E8D8B8"}, "mud": {"Fabric": "#5A4630"}, "straw": {"Leaf": "#D8B860"},
+    "record_register": {"Fabric": "#3A4A5A", "Paper": "#E8DFC4"}, "record_almanac": {"Fabric": "#3E2A4A", "Metal": "#C9A24A"},
 }
 
 
@@ -877,6 +918,35 @@ def shelves_case(g, n_shelves, side=2.0, plinth=8.0, books=True, back=True, top_
 
 def b_bookcase(g):
     shelves_case(g, 4 if g.h > 150 else 2)
+
+
+def b_wall_shelf_home(g):
+    """Open pine shelving for a home wall (Build's wall_shelf catalog piece): two bays, books and odds."""
+    shelves_case(g, 3)
+    g.box("Wood", g.bx + 1, g.fx - 1, -1.0, 1.0, 8.0, g.h - 2.5, 0.3)  # centre divider
+
+
+def b_magazine_rack_home(g):
+    """Low wooden magazine rack (Build's magazine_rack catalog piece): slotted, magazines leaning."""
+    leg = 3.0
+    for x in (g.bx + leg / 2, g.fx - leg / 2):
+        for y in (g.ly + leg / 2, g.ry - leg / 2):
+            g.cbox("Wood", x, y, 0, leg, leg, g.h, 0.4)
+    g.box("Wood", g.bx + 1, g.fx - 1, g.ly + 1, g.ry - 1, 6, 8, 0.4)  # floor of the rack
+    n = 3
+    for k in range(n + 1):
+        y = g.ly + 2 + (g.w - 4) * k / n
+        g.box("Wood", g.bx + 2, g.fx - 2, y - 0.8, y + 0.8, 8, g.h - 6, 0.3)
+    for k in range(n):
+        y0 = g.ly + 2 + (g.w - 4) * k / n
+        bay = (g.w - 4) / n
+        for j in range(4):
+            t = rnd(g.id, k * 10 + j)
+            if t < 0.15:
+                continue
+            x = g.bx + 6 + j * (g.d - 12) / 3.5
+            g.box("Paper", x - 0.6, x + 0.6, y0 + 3, y0 + bay - 3, 8, 8 + 26 + 6 * t, 0,
+                  rot=rot_y(-10 - 6 * t), about=(x, y0, 8))
 
 
 def b_coat_rack(g):
@@ -1938,10 +2008,30 @@ def b_stock_rack(g):
     for k in range(n + 1):
         z = 8 + (g.h - 10) * k / n
         g.box("Metal", g.bx, g.fx, g.ly, g.ry, z, z + 2, 0.3)
-    kind = {"rack_clinic": "boxes", "rack_news": "boxes", "rack_diner": "tins"}.get(g.id, "boxes")
+    kind = {"rack_clinic": "boxes", "rack_news": "boxes", "rack_diner": "tins", "rack_auto": "parts"}.get(g.id, "boxes")
     for k in range(n):
         z = 10 + (g.h - 10) * k / n
-        fill_items(g, kind, k, g.bx + 2, g.fx - 2, g.ly + side, g.ry - side, z, (g.h - 10) / n - 3)
+        gap = (g.h - 10) / n - 3
+        if g.id == "rack_lumber":
+            # planks and dowels lying along the shelf, some proud of the front
+            for j in range(6):
+                x0 = g.bx + 2 + j * (g.d - 4) / 6
+                t = 3 + 3 * rnd(g.id, k * 10 + j)
+                L0 = g.ly + side + 8 * rnd(g.id, k * 10 + j + 5)
+                g.box("Wood", x0 + 0.3, x0 + (g.d - 4) / 6 - 0.3, L0, g.ry - side, z, z + t, 0.3)
+                if j % 3 == 1 and t + 6 < gap:
+                    g.cyl("Wood", (x0 + 3, L0 + 10, z + t + 1.6), (x0 + 3, g.ry - side - 4, z + t + 1.6), 1.6, 6)
+            continue
+        if kind == "parts":
+            if k == 0:  # a spare wheel and a battery on the bottom shelf
+                g.cyl("Plastic", (0, g.ly + 32, z + 28), (0, g.ly + 50, z + 28), min(28.0, gap / 2), 14)
+                g.box("Plastic", g.bx + 6, g.fx - 6, g.ly + 70, g.ly + 96, z, z + 20, 1.0)
+                continue
+            for j in range(4):  # oil filters standing in a row
+                g.zcyl("Metal", 0, g.ry - side - 8 - j * 12, z, z + min(gap - 1, 14), 5, 8)
+            fill_items(g, "boxes", k, g.bx + 2, g.fx - 2, g.ly + side, g.ry - side - 52, z, gap)
+            continue
+        fill_items(g, kind, k, g.bx + 2, g.fx - 2, g.ly + side, g.ry - side, z, gap)
         if g.id == "rack_diner" and k == 0:
             for j in range(3):
                 g.blob("Fabric", (0, g.ly + 25 + j * 40, z + 12), (g.d / 2 - 6, 18, 12), 8, 4)
@@ -3282,12 +3372,813 @@ def c_record(g):
         g.cyl("Fabric", (g.fx - 0.5, -3, g.h * 0.5), (g.fx, -3, g.h * 0.5), 0.8, 6)
     elif grp == "record_newspaper":
         c_newspaper(g)
+    elif grp in ("record_register", "record_almanac"):
+        # a bound register (cloth over boards, a paper block) or the Almanac with its brass clasp
+        g.box("Fabric", g.bx, g.fx, g.ly, g.ry, 0, g.h, 0.5)
+        g.box("Paper", g.bx + 0.6, g.fx - 0.6, g.ly + 1.5, g.ry - 0.3, 0.6, g.h - 0.6, 0)
+        g.box("Fabric", g.bx, g.fx, g.ly, g.ly + 2.0, 0, g.h, 0.6)
+        if grp == "record_almanac":
+            g.box("Metal", -2, 2, g.ry - 0.3, g.ry, 1.0, g.h - 1.0, 0)
+            g.box("Metal", -2, 2, g.ry - 4, g.ry, g.h - 0.3, g.h, 0)
+        else:
+            g.box("Paper", -3, 3, g.ly + 0.3, g.ly + 0.5, g.h * 0.3, g.h * 0.7, 0)
     else:
         # an envelope: body and a raised flap
         g.box("Paper", g.bx, g.fx, g.ly, g.ry, 0, g.h * 0.6, 0)
         g.prism("Paper", "z", [(g.bx + 0.3, g.ly + 0.3), (g.bx + 0.3, g.ry - 0.3), (0.5, 0)], g.h * 0.6, g.h)
         if grp == "record_dead_letter":
             g.zcyl("Plastic", 1.5, 0, g.h * 0.6, g.h, 1.4, 8)
+
+
+# ---- INT-09: workshop (Lumber Mill, Auto Shop), town hall, farmhouse ----------------
+def b_workbench(g):
+    top = g.h
+    if g.id == "workbench_steel":
+        g.legs4("Metal", g.bx + 4, g.fx - 4, g.ly + 4, g.ry - 4, 0, top - 5, 5.0, 1.0)
+        g.box("Metal", g.bx + 4, g.fx - 4, g.ly + 4, g.ry - 4, 16, 19, 0.4)              # bottom shelf
+        g.box("Wood", g.bx + 1, g.fx - 1, g.ly, g.ry, top - 5, top, 0.8)                  # hardwood top
+        g.box("Metal", g.fx - 2, g.fx - 1, g.ly, g.ry, top - 6, top - 1, 0.2)             # steel edge
+        drawer_grid(g, g.fx - 4, g.ry - 60, g.ry - 6, top - 22, top - 6, 1, 2, "Metal", 1, "Metal", True)
+        # an engineer's vice bolted to the front-left corner, jaws level with the top
+        vy = g.ly + 30
+        g.box("Metal", g.fx - 20, g.fx - 4, vy - 9, vy + 9, top - 14, top - 5, 0.8)
+        g.box("Metal", g.fx - 6, g.fx, vy - 10, vy + 10, top - 16, top - 0.5, 0.8)
+        g.cyl("Metal", (g.fx - 3, vy - 16, top - 10), (g.fx - 3, vy + 16, top - 10), 0.9, 6)
+        for k in range(3):  # boxes of parts on the shelf
+            y = g.ly + 30 + k * 45
+            g.box("Paper", g.bx + 10, g.bx + 40, y, y + 30, 19, 19 + 14 + 6 * rnd(g.id, k), 0.4)
+        return
+    # joiner's bench: thick beech top with a tool well at the back, square legs, stretchers
+    g.legs4("Wood", g.bx + 8, g.fx - 8, g.ly + 8, g.ry - 8, 0, top - 8, 8.0, 1.0)
+    for x in (g.bx + 8, g.fx - 8):
+        g.box("Wood", x - 3, x + 3, g.ly + 8, g.ry - 8, 14, 22, 0.5)
+    g.box("Wood", g.bx + 8, g.fx - 8, -3, 3, 14, 22, 0.5)
+    g.box("Wood", g.bx + 22, g.fx, g.ly, g.ry, top - 8, top, 1.0)                       # top
+    g.box("Wood", g.bx, g.bx + 22, g.ly, g.ry, top - 8, top - 5, 0.5)                   # tool well
+    g.box("Wood", g.bx, g.bx + 2, g.ly, g.ry, top - 5, top - 1, 0.3)                    # well's back lip
+    # a face vice: wooden chop and a steel screw with a tommy bar
+    vy = g.ly + 28
+    g.box("Wood", g.fx - 5, g.fx, vy - 16, vy + 16, top - 30, top, 0.8)
+    g.cyl("Metal", (g.fx - 6, vy, top - 16), (g.fx - 1, vy, top - 16), 1.8, 8)
+    g.cyl("Metal", (g.fx - 2.5, vy - 14, top - 18), (g.fx - 2.5, vy + 14, top - 14), 0.7, 6)
+    for k in range(6):  # chisels and a mallet lying in the well
+        y = g.ly + 60 + k * 14
+        g.box("Wood", g.bx + 4 + 2 * rnd(g.id, k), g.bx + 18, y, y + 2.4, top - 5, top - 3.2, 0.2)
+    g.box("Wood", g.bx + 4, g.bx + 16, g.ry - 40, g.ry - 28, top - 5, top - 1.5, 0.5)
+
+
+def b_tool_wall(g):
+    """Pegboard with tools on it (or only their painted outlines, once the tools are gone)."""
+    g.box("Wood", g.bx, g.bx + 1.5, g.ly, g.ry, 0, g.h, 0.3)
+    g.box("Wood", g.bx, g.bx + 2.5, g.ly, g.ry, 0, 3, 0.3)
+    g.box("Wood", g.bx, g.bx + 2.5, g.ly, g.ry, g.h - 3, g.h, 0.3)
+    x = g.bx + 1.5
+    bare = g.id == "tool_wall_bare"
+    spanners = g.id == "tool_wall_spanners"
+    # (y, z, width, height, kind) of each tool's place on the board
+    places = []
+    if spanners:
+        for k in range(9):
+            places.append((g.ly + 14 + k * 9, 70, 3.0, 16 + 2.2 * k, "spanner"))
+        for k in range(3):
+            places.append((g.ly + 110 + k * 22, 62, 6.0, 40, "wrench"))
+        places.append((g.ry - 16, 60, 8.0, 34, "hammer"))
+        for k in range(6):
+            places.append((g.ly + 20 + k * 12, 20, 2.2, 24, "driver"))
+        places.append((g.ly + 110, 18, 60, 22, "saw"))
+    else:
+        for k in range(3):
+            places.append((g.ly + 22 + k * 40, 62, 34, 44 - 6 * k, "saw"))
+        for k in range(8):
+            places.append((g.ly + 140 + k * 6.5, 70, 2.0, 26, "chisel"))
+        places.append((g.ly + 22, 16, 26, 12, "plane"))
+        places.append((g.ly + 60, 16, 24, 10, "plane"))
+        places.append((g.ly + 100, 14, 8.0, 34, "hammer"))
+        places.append((g.ly + 130, 14, 40, 6, "square"))
+    for i, (y, z, w_, h_, kind) in enumerate(places):
+        if bare:  # dark painted outline left where the tool hung
+            g.box("Plastic", x, x + 0.2, y, y + w_, z, z + h_, 0)
+            continue
+        g.cyl("Metal", (x, y + w_ / 2, z + h_ + 1.5), (g.fx - 3, y + w_ / 2, z + h_ + 2.5), 0.4, 4)   # peg
+        if kind == "saw":
+            g.prism("Metal", "x", [(y, z), (y + w_, z + h_ * 0.35), (y + w_, z + h_), (y, z + h_)], x + 1, x + 1.3)
+            g.box("Wood", x + 0.8, x + 3.5, y + w_ - 2, y + w_ + 4, z + h_ * 0.4, z + h_, 0.6)
+        elif kind == "chisel":
+            g.cyl("Wood", (x + 2, y + 1, z + h_ * 0.45), (x + 2, y + 1, z + h_), 1.1, 6)
+            g.box("Metal", x + 1.6, x + 2.4, y, y + w_, z, z + h_ * 0.45, 0)
+        elif kind == "plane":
+            g.box("Metal", x + 0.5, x + 5.5, y, y + w_, z, z + h_ * 0.5, 0.6)
+            g.box("Wood", x + 1.5, x + 4.5, y + w_ * 0.6, y + w_ * 0.85, z + h_ * 0.5, z + h_, 0.4)
+        elif kind == "hammer":
+            g.box("Wood", x + 1, x + 3, y + w_ / 2 - 1, y + w_ / 2 + 1, z, z + h_ - 4, 0.3)
+            g.box("Metal", x + 0.5, x + 3.5, y, y + w_, z + h_ - 4, z + h_, 0.3)
+        elif kind == "square":
+            g.box("Metal", x + 0.5, x + 1, y, y + w_, z, z + 2.5, 0)
+            g.box("Wood", x + 0.5, x + 2.5, y, y + 3, z, z + h_ + 8, 0.2)
+        elif kind == "spanner":
+            g.box("Metal", x + 0.6, x + 1.2, y, y + w_, z + 2, z + h_ - 2, 0)
+            for zz in (z + 1.5, z + h_ - 1.5):
+                g.cyl("Metal", (x + 0.6, y + w_ / 2, zz), (x + 1.2, y + w_ / 2, zz), w_ * 0.65, 6)
+        elif kind == "wrench":
+            g.box("Metal", x + 0.6, x + 1.6, y + w_ / 2 - 1.2, y + w_ / 2 + 1.2, z, z + h_ - 6, 0)
+            g.box("Metal", x + 0.6, x + 1.6, y, y + w_, z + h_ - 6, z + h_, 0.2)
+        elif kind == "driver":
+            g.cyl("Plastic", (x + 2, y + 1.1, z + h_ * 0.55), (x + 2, y + 1.1, z + h_), 1.1, 6)
+            g.cyl("Metal", (x + 2, y + 1.1, z), (x + 2, y + 1.1, z + h_ * 0.55), 0.35, 4)
+    g.box("Wood", g.fx - 1, g.fx, g.ly + 2, g.ly + 6, g.h - 10, g.h - 6, 0)   # the board's front reach
+
+
+def b_saw_table(g):
+    top = 90.0                # the table; a big blade stands well proud of it
+    g.box("Metal", g.bx + 30, g.fx - 30, g.ly + 6, g.ry - 6, 12, top - 6, 1.5)            # cabinet
+    for x in (g.bx + 8, g.fx - 8):
+        for y in (g.ly + 6, g.ry - 6):
+            g.cbox("Metal", x, y, 0, 6, 6, top - 4, 0.5)                                    # legs
+    g.box("Metal", g.bx + 8, g.fx - 8, g.ly + 6, g.ry - 6, 10, 13, 0.4)                    # foot rail
+    g.box("Metal", g.bx, g.fx, g.ly, g.ry, top - 4, top, 0.8)                               # table
+    g.box("Metal", g.bx, g.fx, g.ly + 8, g.ly + 14, top, top + 6, 0.3)                     # rip fence
+    bz = g.h - 40.0
+    g.cyl("Ceramic", (-10, -1.0, bz), (-10, 1.0, bz), 40, 24)                               # blade (bright steel)
+    g.cyl("Metal", (-10, -4, bz), (-10, 4, bz), 6, 8)                                       # arbor
+    g.box("Metal", 34, 38, -1.2, 1.2, top, top + 22, 0.3)                                   # riving knife
+    g.box("Metal", g.bx + 34, g.bx + 60, g.ly + 10, g.ly + 40, 15, 40, 1.0)                # motor
+    g.cyl("Plastic", (g.fx - 4, g.ry - 20, top - 20), (g.fx, g.ry - 20, top - 20), 3, 8)   # start button
+
+def b_log_pile(g):
+    r = 15.5
+    rows = [(4, r), (3, r + 26.8), (2, r + 53.6)]
+    k = 0
+    for n, z in rows:
+        for j in range(n):
+            x = (j - (n - 1) / 2.0) * 29.7
+            L0 = g.ly + 6 * rnd(g.id, k)
+            L1 = g.ry - 6 * rnd(g.id, k + 40)
+            rr = r * (0.9 + 0.1 * rnd(g.id, k + 80))
+            g.cyl("Wood", (x, L0, z), (x, L1, z), rr, 8, b=1.5)
+            g.cyl("Leaf", (x, L1 - 0.5, z), (x, L1 + 0.01, z), rr * 0.8, 8)                # cut end grain
+            k += 1
+    for y in (g.ly + 25, g.ry - 25):  # chocks under the bottom row
+        for s in (-1, 1):
+            g.prism("Wood", "y", [(s * 58, 0), (s * 48, 0), (s * 58, 10)], y - 6, y + 6)
+    g.box("Wood", -2, 2, -2, 2, g.h - 3, g.h, 0)   # a twig on top (keeps the top honest)
+
+
+def b_sawhorse(g):
+    top = g.h
+    g.box("Wood", -5, 5, g.ly, g.ry, top - 10, top, 0.8)
+    for y in (g.ly + 12, g.ry - 12):
+        for s in (-1, 1):
+            g.cyl("Wood", (s * (g.d / 2 - 2.5), y, 0), (s * 3.5, y, top - 8), 2.4, 4)
+        g.box("Wood", -14, 14, y - 1, y + 1, 26, 31, 0.3)
+    g.box("Wood", -1.5, 1.5, g.ly + 12, g.ry - 12, 30, 34, 0.3)
+    g.cyl("Wood", (2, g.ly + 30, top - 1), (6, g.ly + 60, top), 0.8, 4)   # a pencil left on the beam
+
+
+def b_lathe(g):
+    bed_z = 92.0
+    for y in (g.ly + 12, g.ry - 12):                                           # cast-iron legs
+        g.box("Metal", g.bx, g.fx, y - 10, y + 10, 0, 6, 0.8)
+        g.box("Metal", g.bx + 14, g.fx - 14, y - 6, y + 6, 6, bed_z, 1.0)
+    g.box("Metal", g.bx + 16, g.fx - 16, g.ly + 6, g.ry - 6, bed_z - 4, bed_z, 0.6)    # bed
+    for x in (-8, 8):
+        g.box("Metal", x - 3, x + 3, g.ly + 6, g.ry - 6, bed_z, bed_z + 4, 0.4)       # ways
+    g.box("Metal", g.bx + 10, g.fx - 10, g.ly, g.ly + 34, bed_z, g.h, 2.0)             # headstock
+    g.cyl("Metal", (0, g.ly + 34, g.h - 18), (0, g.ly + 40, g.h - 18), 5, 10)          # spur centre
+    g.box("Metal", -10, 10, g.ry - 28, g.ry - 6, bed_z, bed_z + 22, 1.2)               # tailstock
+    g.cyl("Metal", (0, g.ry - 28, g.h - 18), (0, g.ry - 34, g.h - 18), 1.8, 8)
+    g.cyl("Metal", (0, g.ry - 6, g.h - 18), (0, g.ry - 2, g.h - 18), 2.5, 8)          # hand wheel
+    g.cyl("Wood", (0, g.ly + 40, g.h - 18), (0, g.ry - 34, g.h - 18), 6, 10)           # the work
+    g.box("Metal", 6, 18, -20, 12, bed_z + 4, bed_z + 18, 0.6)                          # tool rest
+    g.box("Metal", 14, 16, -30, 30, bed_z + 18, bed_z + 21, 0.3)
+    g.box("Metal", g.bx + 12, g.fx - 12, g.ly + 12, g.ly + 40, 40, 64, 1.5)            # motor
+    g.cyl("Plastic", (g.fx - 12, g.ly + 26, 58), (g.fx - 11, g.ly + 26, 58), 2.2, 8)
+
+
+def b_plank_stack(g):
+    for x in (g.bx + 10, 0, g.fx - 10):                                         # bearers
+        g.box("Wood", x - 6, x + 6, g.ly + 4, g.ry - 4, 0, 10, 0.8)
+    z = 10.0
+    layer = 0
+    t = 4.5
+    while z + t <= g.h + 0.01:
+        n = 5
+        pw = (g.d - 4) / n
+        for j in range(n):
+            x0 = g.bx + 2 + j * pw
+            a = 4 * rnd(g.id, layer * 10 + j)
+            g.box("Wood", x0 + 0.4, x0 + pw - 0.4, g.ly + a, g.ry - 4 + a, z, z + t, 0.4)
+        z += t
+        if z + 2.0 + t <= g.h + 0.01:                                             # stickers
+            for y in (g.ly + 30, 0, g.ry - 30):
+                g.box("Wood", g.bx + 2, g.fx - 2, y - 2, y + 2, z, z + 2.0, 0)
+            z += 2.0
+        else:
+            break
+        layer += 1
+
+
+def b_car_lift(g):
+    h = g.h
+    for s in (-1, 1):
+        y = s * (g.w / 2 - 14)
+        g.box("Metal", -30, 30, y - 14, y + 14, 0, 2, 0.4)                    # base plate
+        g.cbox("Metal", 0, y, 2, 26, 24, h - 14, 1.2)                         # post
+        yi = y - s * 12                                                       # inner face
+        g.box("Plastic", -10, 10, min(yi, yi - s * 6), max(yi, yi - s * 6), 22, 60, 0.8)   # carriage
+        for ax in (-1, 1):                                                    # two arms, swung out
+            xe = ax * (g.d / 2 - 7)
+            ye = yi - s * 55
+            g.cyl("Metal", (ax * 6, yi - s * 4, 27), (xe, ye, 27), 4.0, 4, phase=math.pi / 4)
+            g.zcyl("Plastic", xe, ye, 27, 35, 7, 10)                           # rubber pad
+        g.cyl("Plastic", (14, y, 20), (14, y, h - 20), 1.0, 6)                # hydraulic hose
+    g.box("Metal", -8, 8, g.ly + 6, g.ry - 6, h - 12, h, 0.8)                 # overhead beam
+    g.box("Plastic", -9, 9, g.ly + 30, g.ly + 50, 150, 175, 1.0)              # control box
+
+def b_tyre_stack(g):
+    n = 5
+    th = g.h / n
+    for k in range(n):
+        dx = (rnd(g.id, k) - 0.5) * 4
+        dy = (rnd(g.id, k + 20) - 0.5) * 4
+        z0 = k * th
+        ro = g.d / 2 - 2.2
+        g.ring_wall("Plastic", dx, dy, z0 + 0.5, z0 + th - 0.5, ro, ro, 12.0, 14, 0.0)
+        g.ring_wall("Plastic", dx, dy, z0 + th * 0.3, z0 + th * 0.7, ro + 1.8, ro + 1.8, 2.5, 14, 0.0)   # tread
+
+
+def b_oil_drums(g):
+    r = min(g.d, g.w / 2) / 2 - 0.5
+    for s in (-1, 1):
+        y = s * (g.w / 4)
+        g.zcyl("Metal", 0, y, 0, g.h - 1.0, r, 16)
+        for z in (g.h * 0.33, g.h * 0.66):
+            g.zcyl("Metal", 0, y, z - 1.2, z + 1.2, r + 0.5, 16)            # rolling hoops
+        g.zcyl("Metal", 0, y, g.h - 1.5, g.h, r - 1.5, 16)                   # lid rim
+        g.zcyl("Plastic", r * 0.5, y + r * 0.3, g.h - 1.0, g.h, 2.5, 8)      # bung
+
+
+def b_engine_hoist(g):
+    xb = g.bx + 12
+    for y in (g.ly + 8, g.ry - 8):                                              # legs
+        g.box("Metal", xb - 6, g.fx - 6, y - 4, y + 4, 6, 14, 0.8)
+        g.zcyl("Plastic", g.fx - 5, y, 0, 6, 5, 10)                              # castors
+    g.box("Metal", g.bx, xb + 6, g.ly + 4, g.ry - 4, 6, 14, 0.8)
+    for y in (g.ly + 10, g.ry - 10):
+        g.zcyl("Plastic", g.bx + 5, y, 0, 6, 5, 10)
+    g.box("Metal", xb - 6, xb + 6, -6, 6, 14, 160, 1.0)                         # mast
+    tip = g.fx - 10
+    g.cyl("Metal", (xb, 0, 154), (tip + 4, 0, g.h - 6), 6.0, 4, phase=math.pi / 4)   # boom, raised
+    g.cyl("Metal", (xb + 4, 0, 40), (xb + 60, 0, 164), 3.0, 8)                  # ram
+    g.cyl("Metal", (xb + 4, 0, 40), (xb + 30, 0, 97), 4.5, 8)
+    g.box("Metal", xb + 8, xb + 22, -2, 2, 52, 56, 0.2)                          # pump handle
+    for k in range(10):                                                           # chain
+        z = g.h - 12 - k * 6
+        g.box("Metal", tip - 1, tip + 1, -2, 2, z - 5, z, 0.2) if k % 2 else g.box("Metal", tip - 2, tip + 2, -1, 1, z - 5, z, 0.2)
+    g.cyl("Metal", (tip, -3, g.h - 78), (tip, 3, g.h - 78), 4, 8)                # hook
+
+
+def b_tool_chest(g):
+    xf = g.fx - 2.0
+    g.box("Metal", g.bx, xf - 1, g.ly, g.ry, 8, g.h - 30, 1.2)                  # roller cabinet
+    for x in (g.bx + 6, xf - 7):
+        for y in (g.ly + 6, g.ry - 6):
+            g.zcyl("Plastic", x, y, 0, 8, 3.5, 8)
+    drawer_grid(g, xf, g.ly + 2, g.ry - 2, 10, g.h - 32, 5, 1, "Metal", 1, "Metal", True)
+    g.box("Metal", g.bx + 2, xf - 2, g.ly + 1, g.ry - 1, g.h - 30, g.h - 2, 1.2)   # top chest
+    drawer_grid(g, xf - 1, g.ly + 3, g.ry - 3, g.h - 28, g.h - 8, 2, 1, "Metal", 1, "Metal", True)
+    g.box("Metal", g.bx + 4, xf - 4, -12, 12, g.h - 2, g.h, 0.3)                 # lid handle
+    g.cyl("Metal", (g.bx, g.ly + 6, g.h - 40), (g.bx, g.ry - 6, g.h - 40), 1.0, 6)   # push bar
+
+
+def b_shop_stove(g):
+    for a in range(3):                                                           # legs
+        t = math.radians(90 + 120 * a)
+        g.frustum("Metal", (18 * math.cos(t), 18 * math.sin(t), 0), (12 * math.cos(t), 12 * math.sin(t), 14), 2.5, 2.0, 6)
+    g.zcyl("Metal", 0, 0, 12, 16, g.w / 2 - 8, 12)                                # ash pan
+    g.lathe("Metal", (0, 0, 16), [(17, 0), (g.w / 2 - 0.5, 18), (g.w / 2 - 2, 38), (15, 52), (12, 56)], 14)  # belly
+    g.zcyl("Metal", 0, 0, 72, 76, 14, 12)                                          # top plate
+    g.box("Metal", g.fx - 6, g.fx - 0.5, -9, 9, 26, 44, 0.8)                     # fire door
+    g.knob(g.fx - 0.5, 6, 35, 1.2, "Metal", 1.5)
+    g.box("Emissive", g.fx - 2.5, g.fx - 0.4, -6, 6, 15, 18, 0)                   # a glow at the vents
+    g.zcyl("Metal", 0, 0, 76, g.h, 6.0, 10)                                       # flue to the chimney
+
+
+def b_safe(g):
+    xf = g.fx - 2.0
+    for x in (g.bx + 6, xf - 6):
+        for y in (g.ly + 6, g.ry - 6):
+            g.zcyl("Metal", x, y, 0, 6, 3, 8)
+    g.box("Metal", g.bx, xf, g.ly, g.ry, 6, g.h, 3.0)                              # body
+    g.box("Metal", xf - 0.5, g.fx, g.ly + 6, g.ry - 6, 12, g.h - 6, 1.2)          # door
+    g.cyl("Metal", (g.fx - 0.5, 0, g.h * 0.62), (g.fx + 0.0, 0, g.h * 0.62), 7, 16)  # dial (flush)
+    g.cyl("Metal", (g.fx - 1.5, 12, g.h * 0.45), (g.fx, 12, g.h * 0.45), 2.0, 8)
+    g.box("Metal", g.fx - 0.5, g.fx, 9, 15, g.h * 0.32, g.h * 0.45, 0)            # handle
+    for z in (22, g.h - 22):
+        g.box("Metal", xf - 0.5, g.fx, g.ly + 6, g.ly + 10, z - 5, z + 5, 0.3)   # hinges
+
+
+def b_council_table(g):
+    table(g, "Wood", 4.0, 8.0, "turned", 9.0, "Wood", apron=10.0)
+    ix = g.d / 2 - 8 - 4.5
+    for x in (-ix, ix):                                                           # middle legs
+        r = 4.5
+        L = g.h - 4 - 10
+        g.cbox("Wood", x, 0, L, 9, 9, 10, 0.4)
+        g.lathe("Wood", (x, 0, 0), [(r * 0.55, 0), (r * 0.7, L * 0.08), (r * 0.6, L * 0.3),
+                                    (r * 0.95, L * 0.55), (r * 0.6, L * 0.8), (r * 0.75, L)], 10)
+    g.box("Fabric", -18, 18, g.ly + 20, g.ry - 20, g.h - 0.3, g.h, 0)            # baize runner
+
+
+def b_council_chair(g):
+    chair(g, "pad", leg="round", seat_slot="Fabric", pad=True, back_slot="Fabric")
+    for y in (g.ly + 3, g.ry - 3):                                                # studded edge
+        g.box("Metal", g.bx + 1, g.fx, y - 0.4, y + 0.4, 43.5, 45.5, 0)
+
+
+def b_mayor_chair(g):
+    sh = 46.0
+    chair(g, "pad", seat_h=sh, leg="round", seat_slot="Fabric", pad=True, back_slot="Fabric")
+    for y in (g.ly + 2.5, g.ry - 2.5):                                            # arms
+        g.box("Wood", g.bx + 6, g.fx - 1, y - 3, y + 3, sh + 20, sh + 24, 1.0)
+        g.zcyl("Wood", g.fx - 5, y, sh, sh + 20, 1.6, 8)
+        g.box("Fabric", g.bx + 6, g.fx - 6, y - 2.5, y + 2.5, sh + 24, sh + 26, 0.8)
+    g.box("Wood", g.bx, g.bx + 6, g.ly + 4, g.ry - 4, g.h - 8, g.h, 1.5)          # carved crest rail
+    g.blob("Wood", (g.bx + 3, 0, g.h - 4), (3, 8, 4), 8, 3)
+
+
+def b_mayor_desk(g):
+    pedestal(g, "Wood", True, True, inlay="Fabric", pw=46.0)
+    for y in (g.ly + 1, g.ry - 47):                                               # plinths
+        g.box("Wood", g.bx, g.fx - 2, y, y + 46, 0, 4, 0.8)
+    g.box("Metal", g.fx - 3.2, g.fx - 2.9, -40, 40, g.h - 2.6, g.h - 2.2, 0)      # brass edge
+
+
+def b_ballot_box(g):
+    stand = g.h - 35.0
+    g.legs4("Wood", g.bx + 4, g.fx - 4, g.ly + 4, g.ry - 4, 0, stand, 4.0, 0.7, round_=True)
+    g.box("Wood", g.bx + 2, g.fx - 2, g.ly + 2, g.ry - 2, stand - 6, stand, 0.6)     # apron
+    g.box("Wood", g.bx + 6, g.fx - 6, g.ly + 6, g.ry - 6, 12, 14, 0.3)              # shelf
+    g.box("Wood", g.bx, g.fx, g.ly, g.ry, stand, g.h - 3, 1.0)                        # the box
+    g.box("Wood", g.bx - 0.0, g.fx, g.ly, g.ry, g.h - 3, g.h, 1.0)                    # lid
+    g.box("Metal", -4, 4, -12, 12, g.h - 0.4, g.h, 0)                                 # brass slot plate
+    g.box("Plastic", -1, 1, -9, 9, g.h - 0.45, g.h, 0)                                # the slot
+    g.box("Metal", g.fx - 0.6, g.fx, -2.5, 2.5, g.h - 9, g.h - 1, 0)                  # hasp
+    g.box("Metal", g.fx - 1.5, g.fx, -2, 2, g.h - 14, g.h - 9, 0.4)                   # padlock
+
+
+def b_notice_rack(g):
+    for y in (g.ly, g.ry - 3):
+        g.box("Wood", g.bx, g.fx, y, y + 3, 0, g.h, 0.6)                              # sides
+    g.box("Wood", g.bx, g.bx + 2, g.ly + 3, g.ry - 3, 10, g.h, 0)                     # back
+    g.box("Wood", g.bx + 1, g.fx, g.ly + 3, g.ry - 3, 0, 10, 0.4)                     # plinth
+    g.box("Wood", g.bx, g.fx - 20, g.ly, g.ry, g.h - 3, g.h, 0.6)                     # cap
+    tiers = 6
+    for k in range(tiers):
+        z = 16 + k * (g.h - 26) / tiers
+        x0 = g.bx + 2 + k * 3.0
+        g.box("Wood", x0, x0 + 14, g.ly + 3, g.ry - 3, z, z + 1.5, 0.3)               # ledge
+        g.box("Glass", x0 + 12, x0 + 13, g.ly + 3, g.ry - 3, z, z + 9, 0)             # pocket front
+        cols = 3
+        cw = (g.w - 6) / cols
+        for c in range(cols):
+            if rnd(g.id, k * 5 + c) < 0.85:
+                y0 = g.ly + 3 + c * cw + 2
+                hh = 16 + 6 * rnd(g.id, k * 5 + c + 50)
+                g.box("Paper", x0 + 3, x0 + 4.5, y0, y0 + cw - 4, z + 1.5, z + 1.5 + hh, 0,
+                      rot=rot_y(-10), about=(x0 + 3, 0, z + 1.5))
+
+
+def b_clerk_counter(g):
+    top = 104.0
+    xf = g.fx - 4.0
+    g.box("Wood", g.bx + 4, xf, g.ly + 1, g.ry - 1, 0, 8, 0.4)                        # plinth
+    g.box("Wood", g.bx + 2, xf, g.ly + 1, g.ry - 1, 8, top - 4, 0.6)                  # body
+    n = 4
+    pw = (g.w - 4) / n
+    for k in range(n):                                                                # panels
+        y0 = g.ly + 2 + k * pw
+        g.panel_front("Wood", xf + 1.5, y0, y0 + pw, 12, top - 8, 9.0, 1.2)
+    g.box("Wood", g.bx, g.fx, g.ly, g.ry, top - 4, top, 1.0)                          # top
+    for y in (g.ly + 6, -40, 40, g.ry - 6):                                           # rail posts
+        g.zcyl("Metal", g.bx + 4, y, top, g.h - 1, 0.8, 6)
+    g.cyl("Metal", (g.bx + 4, g.ly + 6, g.h - 1), (g.bx + 4, g.ry - 6, g.h - 1), 1.0, 8)   # brass rail
+    g.box("Wood", g.bx + 2, g.bx + 4, g.ly + 1, g.ry - 1, 40, 42, 0)                   # clerk's shelf
+
+
+def b_plan_chest(g):
+    xf = g.fx - 2.5
+    case_body(g, xf, plinth=10.0, top_t=3.0, overhang=0.5)
+    drawer_grid(g, xf, g.ly + 2, g.ry - 2, 12, g.h - 4, 8, 2, "Wood", 1, "Metal", True)
+
+
+def b_archive_shelf(g):
+    side = 3.0
+    for y0 in (g.ly, g.ry - side):
+        g.box("Wood", g.bx, g.fx, y0, y0 + side, 0, g.h, 0.5)
+    g.box("Wood", g.bx, g.bx + 1.5, g.ly + side, g.ry - side, 6, g.h, 0)
+    g.box("Wood", g.bx + 1, g.fx - 1, g.ly + side, g.ry - side, 0, 6, 0.4)
+    g.box("Wood", g.bx, g.fx, g.ly, g.ry, g.h - 2.5, g.h, 0.6)
+    shelves = [6.0, 54.0, 102.0, 150.0, g.h - 2.5]
+    for z in shelves[1:-1]:
+        g.box("Wood", g.bx + 1.5, g.fx - 0.5, g.ly + side, g.ry - side, z - 2.0, z, 0.3)
+    for k, z in enumerate(shelves[:-1]):
+        if abs(z - 150.0) < 0.1:
+            continue   # the shelf at 150 is kept for the registers and ledgers that come and go
+        gap = shelves[k + 1] - z - 4
+        if k % 2 == 0:  # bound registers, spines out
+            books_row(g, g.bx + 2, g.fx - 1, g.ly + side, g.ry - side, z, min(gap, 40.0), "Fabric", 0.9, str(k), False)
+        else:           # record boxes
+            n = 5
+            bw = (g.w - 2 * side) / n
+            for j in range(n):
+                y0 = g.ly + side + j * bw + 1
+                g.box("Paper", g.bx + 6, g.fx - 2, y0, y0 + bw - 2, z, z + min(gap, 28.0 + 6 * rnd(g.id, j + 10 * k)), 0.6)
+    for j in range(2):  # two registers lying at the end of the open shelf
+        g.box("Fabric", g.bx + 8, g.fx - 6, g.ry - 34, g.ry - 6, 150 + j * 6, 150 + j * 6 + 5.5, 0.4)
+
+
+def b_lobby_bench(g):
+    sh = 44.0
+    for y in (g.ly, g.ry - 4):                                                      # ends with arms
+        g.box("Wood", g.bx, g.fx, y, y + 4, 0, sh + 22, 0.8)
+        g.box("Wood", g.bx, g.fx, y - 0.0, y + 4, sh + 22, sh + 25, 0.8)
+    g.box("Wood", g.bx + 2, g.fx - 2, g.ly + 4, g.ry - 4, sh - 4, sh, 0.8)              # seat
+    g.box("Wood", g.fx - 4, g.fx - 2, g.ly + 4, g.ry - 4, 4, sh - 4, 0.4)               # front board
+    g.box("Wood", g.bx, g.bx + 4, g.ly + 4, g.ry - 4, 0, g.h, 0.8)                      # panelled back
+    n = 4
+    pw = (g.w - 8) / n
+    for k in range(n):
+        y0 = g.ly + 4 + k * pw
+        g.panel_front("Wood", g.bx + 5.5, y0, y0 + pw, sh + 6, g.h - 6, 6.0, 0.8)
+    g.box("Wood", g.bx, g.bx + 7, g.ly, g.ry, g.h - 3, g.h, 0.6)                        # cresting
+
+
+def b_town_model(g):
+    base = 75.0
+    g.box("Wood", g.bx + 4, g.fx - 4, g.ly + 4, g.ry - 4, 0, 8, 0.6)                   # plinth
+    g.box("Wood", g.bx + 1, g.fx - 1, g.ly + 1, g.ry - 1, 8, base - 3, 1.0)            # cabinet
+    g.box("Wood", g.bx, g.fx, g.ly, g.ry, base - 3, base, 0.8)
+    g.box("Leaf", g.bx + 3, g.fx - 3, g.ly + 3, g.ry - 3, base, base + 1.5, 0)          # fields
+    z = base + 1.5
+    g.box("Glass", -6, 2, g.ly + 3, g.ry - 3, z, z + 0.4, 0)                            # the river
+    g.box("Plastic", 10, 15, g.ly + 3, g.ry - 3, z, z + 0.4, 0)                         # Main Street
+    g.box("Plastic", g.bx + 6, g.fx - 6, 18, 22, z, z + 0.4, 0)                         # a cross street
+    for k in range(22):                                                                  # houses
+        y = g.ly + 10 + rnd(g.id, k) * (g.w - 20)
+        if 16 < y < 24:
+            continue
+        side = -1 if rnd(g.id, k + 50) < 0.5 else 1
+        x = (17 + 4 + 14 * rnd(g.id, k + 90)) if side > 0 else (g.bx + 8 + 26 * rnd(g.id, k + 90))
+        hh = 3 + 3 * rnd(g.id, k + 130)
+        g.cbox("Ceramic", x, y, z, 4, 4, hh, 0)
+        g.prism("Wood", "y", [(x - 2.2, z + hh), (x + 2.2, z + hh), (x, z + hh + 2)], y - 2.2, y + 2.2)
+    g.cbox("Ceramic", -16, -50, z, 12, 18, 7, 0)                                         # the mill by the river
+    g.cbox("Ceramic", 30, 40, z, 10, 10, 5, 0)                                           # the town hall
+    g.zcyl("Ceramic", 30, 40, z + 5, z + 9, 1.5, 6)
+    gz0, gz1 = base, g.h
+    for (x0, x1, y0, y1) in ((g.bx + 1, g.bx + 1.6, g.ly + 1, g.ry - 1), (g.fx - 1.6, g.fx - 1, g.ly + 1, g.ry - 1),
+                             (g.bx + 1, g.fx - 1, g.ly + 1, g.ly + 1.6), (g.bx + 1, g.fx - 1, g.ry - 1.6, g.ry - 1)):
+        g.box("Glass", x0, x1, y0, y1, gz0, gz1 - 0.6, 0)
+    g.box("Glass", g.bx + 1, g.fx - 1, g.ly + 1, g.ry - 1, gz1 - 0.6, gz1, 0)
+    for x in (g.bx + 1.3, g.fx - 1.3):                                                    # brass corners
+        for y in (g.ly + 1.3, g.ry - 1.3):
+            g.box("Metal", x - 0.8, x + 0.8, y - 0.8, y + 0.8, gz0, gz1, 0)
+
+
+def b_portrait_founder(g):
+    fw = framed(g, "Metal", "Paper", fw=7.0, inset=1.0)
+    x = g.fx - 0.3   # the painted figure stands a little proud of the canvas so it reads
+    g.prism("Fabric", "x", [(-22, fw), (22, fw), (16, 40), (6, 44), (-6, 44), (-16, 40)], x - 0.8, x)   # dark coat
+    g.prism("Ceramic", "x", [(-4, 40), (4, 40), (3, 46), (-3, 46)], x - 0.8, x - 0.1)            # collar
+    g.blob("Ceramic", (x - 0.4, 0, 56), (0.4, 9, 12), 8, 4)                                       # face
+    g.blob("Fabric", (x - 0.3, 0, 66), (0.3, 10, 5), 8, 3)                                        # hair
+    g.box("Metal", x - 0.6, x, -10, 10, fw + 1, fw + 4, 0)                               # name plate (blank)
+
+
+def b_farm_range(g):
+    top = 85.0
+    xf = g.fx - 2.0
+    g.box("Metal", g.bx + 2, xf - 2, g.ly + 3, g.ry - 3, 0, 8, 0.6)                     # plinth
+    g.box("Metal", g.bx + 12, xf, g.ly, g.ry, 8, top - 5, 1.5)                           # body
+    g.box("Ceramic", xf - 0.5, g.fx, g.ly + 6, -4, 14, 46, 1.0)                          # oven door
+    g.box("Ceramic", xf - 0.5, g.fx, 4, g.ry - 6, 14, 46, 1.0)                           # second oven
+    g.box("Ceramic", xf - 0.5, g.fx, g.ly + 6, g.ry - 6, 52, top - 10, 1.0)              # firebox doors
+    for y in (-22, 22):
+        g.knob(g.fx, y, 30, 1.6, "Metal", 0.01)
+    g.cyl("Metal", (xf + 1.0, g.ly + 4, top - 8), (xf + 1.0, g.ry - 4, top - 8), 1.0, 8)  # towel rail
+    g.box("Metal", g.bx + 10, g.fx, g.ly, g.ry, top - 5, top, 1.0)                       # hotplate
+    for y in (-32, 32):
+        g.zcyl("Metal", 6, y, top - 0.2, top, 18, 14)                                     # lids, flush
+    g.box("Ceramic", g.bx, g.bx + 10, g.ly, g.ry, 8, 125, 1.0)                           # splash back
+    g.box("Metal", g.bx, g.bx + 26, g.ly + 4, g.ry - 4, 125, 128, 0.6)                   # warming shelf
+    for y in (g.ly + 6, g.ry - 6):
+        g.prism("Metal", "y", [(g.bx + 10, 112), (g.bx + 10, 125), (g.bx + 22, 125)], y - 1, y + 1)
+    g.zcyl("Metal", g.bx + 6, 30, 128, g.h, 6.0, 10)                                     # flue
+
+
+def b_farm_table(g):
+    table(g, "Wood", 4.0, 6.0, "square", 8.0, "Wood", apron=10.0, stretcher=True)
+    g.box("Wood", g.fx - 6, g.fx - 2, -30, 30, g.h - 16, g.h - 6, 0.4)                  # cutlery drawer
+    g.knob(g.fx - 2, 0, g.h - 11, 1.2, "Wood", 1.5)
+
+
+def b_farm_bench(g):
+    g.box("Wood", g.bx, g.fx, g.ly, g.ry, g.h - 4, g.h, 0.8)                             # plank
+    for y in (g.ly + 18, g.ry - 18):
+        g.box("Wood", g.bx + 2, g.fx - 2, y - 2, y + 2, 0, g.h - 4, 0.5)                 # trestle ends
+    g.box("Wood", -2, 2, g.ly + 18, g.ry - 18, 12, 17, 0.3)                              # stretcher
+
+
+def b_farm_dresser(g):
+    top = 90.0
+    xf = g.fx - 2.0
+    g.box("Wood", g.bx + 1, xf - 2, g.ly + 2, g.ry - 2, 0, 8, 0.4)
+    g.box("Wood", g.bx, xf - 1, g.ly, g.ry, 8, top - 3, 0.8)                            # base cupboard
+    drawer_grid(g, xf, g.ly + 2, g.ry - 2, top - 20, top - 4, 1, 3, "Wood", 1, "Metal")
+    for y0, y1 in ((g.ly + 2, 0), (0, g.ry - 2)):
+        g.panel_front("Wood", xf, y0, y1, 10, top - 22, 6.0, 0.8)
+    g.box("Wood", g.bx, g.fx, g.ly, g.ry, top - 3, top, 0.8)                             # worktop
+    rack_d = 24.0
+    rx = g.bx + rack_d
+    for y in (g.ly, g.ry - 3):
+        g.box("Wood", g.bx, rx, y, y + 3, top, g.h - 8, 0.4)
+    g.box("Wood", g.bx, g.bx + 1.5, g.ly + 3, g.ry - 3, top, g.h - 8, 0)                # boarded back
+    g.box("Wood", g.bx, rx + 4, g.ly, g.ry, g.h - 8, g.h, 0.8)                           # cornice
+    for k, z in enumerate((top + 32, top + 68)):
+        g.box("Wood", g.bx + 1.5, rx, g.ly + 3, g.ry - 3, z - 2, z, 0.3)                 # shelves
+        g.box("Wood", rx - 2, rx, g.ly + 3, g.ry - 3, z + 1, z + 3, 0)                   # plate rail
+    for k, z in enumerate((top, top + 32, top + 68)):                                    # plates on edge
+        n = 6
+        for j in range(n):
+            y = g.ly + 14 + j * (g.w - 28) / (n - 1)
+            r = 10 + 2 * rnd(g.id, k * 10 + j)
+            g.cyl("Ceramic", (g.bx + 6, y, z + r), (g.bx + 7.2, y, z + r), r, 12, rot=rot_y(-12), about=(g.bx + 6, y, z))
+    for j in range(5):                                                                   # cups on hooks
+        y = g.ly + 20 + j * 26
+        g.lathe("Ceramic", (rx - 6, y, top + 54), [(2.5, 0), (3.6, 7)], 8)
+
+
+def b_boot_rack(g):
+    for y in (g.ly, g.ry - 3):
+        g.box("Wood", g.bx, g.fx, y, y + 3, 0, 22, 0.5)
+    for z in (4, 20):
+        for x in (g.bx + 4, g.fx - 4):
+            g.box("Wood", x - 2, x + 2, g.ly + 3, g.ry - 3, z, z + 2, 0.3)
+    n = 3
+    for k in range(n):                                                                    # pairs of boots
+        yc = g.ly + 20 + k * (g.w - 40) / (n - 1)
+        for s in (-1, 1):
+            y = yc + s * 6.5
+            hh = g.h - 22 - 6 * rnd(g.id, k * 2 + (s > 0))
+            g.box("Plastic", -6, g.fx - 2, y - 4.5, y + 4.5, 22, 30, 1.5)                 # foot
+            g.zcyl("Plastic", -6, y, 22, 22 + hh, 5.0, 10)                                 # shaft
+            g.blob("Fabric", (g.fx - 4, y, 23), (3, 4, 1.5), 6, 2)                         # mud on the toe
+
+
+def b_feed_sacks(g):
+    for x in (g.bx + 6, 0, g.fx - 6):                                                     # pallet
+        g.box("Wood", x - 5, x + 5, g.ly + 2, g.ry - 2, 0, 6, 0.3)
+    for j in range(6):
+        x = g.bx + 4 + j * (g.d - 8) / 5
+        g.box("Wood", x - 4, x + 4, g.ly, g.ry, 6, 9, 0.3)
+    z = 9.0
+    for layer in range(2):
+        hh = (g.h - 9) / 2
+        for j in range(2):
+            y0 = g.ly + 3 + j * (g.w - 6) / 2
+            y1 = y0 + (g.w - 6) / 2 - 2
+            turn = (rnd(g.id, layer * 4 + j) - 0.5) * 6
+            g.box("Fabric", g.bx + 2, g.fx - 2, y0, y1, z, z + hh - 1, 7.0, rot=rot_z(turn), about=(0, (y0 + y1) / 2, z))
+            g.box("Fabric", g.fx - 8, g.fx - 2, y0 + 4, y1 - 4, z + hh * 0.3, z + hh * 0.7, 1.0)   # tied neck
+        z += hh
+
+
+def b_grain_bin(g):
+    xf = g.fx - 2.0
+    for x in (g.bx + 4, xf - 4):
+        for y in (g.ly + 4, g.ry - 4):
+            g.cbox("Wood", x, y, 0, 6, 6, 10, 0.5)
+    g.box("Wood", g.bx, xf, g.ly, g.ry, 8, g.h - 5, 1.0)                                  # body
+    for k in range(3):                                                                     # boarded front
+        y0 = g.ly + 2 + k * (g.w - 4) / 3
+        g.box("Wood", xf - 0.5, xf + 1.2, y0 + 0.4, y0 + (g.w - 4) / 3 - 0.4, 12, g.h - 9, 0.4)
+    g.box("Wood", g.bx - 0.0, g.fx, g.ly, g.ry, g.h - 5, g.h, 1.0)                        # lid
+    for y in (g.ly + 15, g.ry - 15):
+        g.box("Metal", g.bx, g.bx + 10, y - 2, y + 2, g.h - 6, g.h - 4.5, 0)               # strap hinges
+    g.box("Metal", g.fx - 1, g.fx, -4, 4, g.h - 12, g.h - 2, 0.2)                          # hasp
+
+
+def b_sack_scale(g):
+    g.box("Metal", g.bx + 2, g.fx - 2, g.ly + 2, g.ry - 2, 6, 14, 1.0)                     # platform
+    g.box("Metal", g.bx + 4, g.fx - 4, g.ly + 4, g.ry - 4, 14, 15, 0.3)
+    for y in (g.ly + 6, g.ry - 6):
+        g.cyl("Metal", (g.bx + 10, y - 1.5, 6), (g.bx + 10, y + 1.5, 6), 6, 10)           # wheels
+    g.box("Metal", g.bx + 2, g.bx + 10, -4, 4, 14, g.h - 18, 0.8)                          # column
+    g.box("Metal", g.bx + 2, g.bx + 14, -6, 6, g.h - 18, g.h - 10, 0.8)                    # head
+    g.box("Metal", g.bx + 6, g.bx + 9, g.ly + 6, g.ry - 6, g.h - 4, g.h - 2, 0.3)          # beam
+    g.box("Metal", g.bx + 5, g.bx + 10, g.ry - 12, g.ry - 7, g.h - 6, g.h, 0.3)            # poise
+    g.box("Metal", g.bx + 7, g.bx + 8, -0.5, 0.5, g.h - 10, g.h - 4, 0)
+    for k in range(3):                                                                      # slotted weights
+        g.zcyl("Metal", g.bx + 22, -10 + k * 0.0, 15 + k * 2.2, 17 + k * 2.2, 7 - k * 1.2, 10)
+    g.cyl("Metal", (g.bx + 10, -8, g.h - 40), (g.fx - 6, -8, 70), 1.0, 6)                   # handle
+
+
+def b_milk_churns(g):
+    r = min(g.d, g.w / 2) / 2 - 0.5
+    for s in (-1, 1):
+        y = s * (g.w / 4)
+        x = s * 1.0
+        g.lathe("Metal", (x, y, 0), [(r * 0.95, 0), (r, 2), (r, g.h * 0.62), (r * 0.55, g.h * 0.78),
+                                    (r * 0.5, g.h * 0.9)], 14)
+        g.zcyl("Metal", x, y, g.h * 0.9, g.h - 4, r * 0.58, 14)                             # lid
+        g.box("Metal", x - 1, x + 1, y - r * 0.4, y + r * 0.4, g.h - 4, g.h, 0.3)            # lid grip
+        for t in (-1, 1):
+            g.box("Metal", x - 1.5, x + 1.5, y + t * r * 0.55 - 1, y + t * r * 0.55 + 1, g.h * 0.7, g.h * 0.8, 0.3)
+
+
+# ---- INT-09 clutter ---------------------------------------------------------------
+def c_sawdust(g):
+    if g.id == "sawdust_heap":
+        g.blob("Wood", (0, 0, g.h / 2), (g.d / 2 - 0.5, g.w / 2 - 0.5, g.h / 2), 10, 3)
+        for k in range(5):
+            x = (rnd(g.id, k) - 0.5) * (g.d - 14)
+            y = (rnd(g.id, k + 9) - 0.5) * (g.w - 14)
+            g.blob("Wood", (x, y, g.h * 0.3), (6, 6, g.h * 0.3), 6, 2)
+        return
+    c_scatter(g, "Wood", 14, True, (14, 10, 2))
+
+
+def c_offcuts(g):
+    # two long offcuts lying square (they set the footprint), a short block on them, and shavings
+    g.box("Wood", g.bx, g.bx + 7, g.ly, g.ry - 6, 0, 4, 0.3)
+    g.box("Wood", g.bx + 9, g.fx, g.ry - 6, g.ry, 0, 5, 0.3)
+    g.box("Wood", -6, 6, -8, 4, 4, 4 + g.h * 0.4, 0.3, rot=rot_z(25), about=(0, -2, 4))
+    g.box("Wood", g.bx + 2, g.bx + 6, -10, 6, 4, g.h, 0.3)
+    for k in range(4):  # curled shavings
+        x = g.bx + 12 + rnd(g.id, k + 60) * (g.d - 20)
+        y = g.ly + 6 + rnd(g.id, k + 70) * (g.w - 18)
+        g.cyl("Wood", (x, y - 3, 2.5), (x, y + 3, 2.5), 2.5, 5)
+
+
+def c_oil_stain(g):
+    g.blob("Plastic", (0, 0, g.h * 0.4), (g.d / 2 - 0.5, g.w / 2 - 0.5, g.h * 0.4), 12, 2)
+    for k in range(4):
+        x = (rnd(g.id, k) - 0.5) * g.d * 0.6
+        y = (rnd(g.id, k + 9) - 0.5) * g.w * 0.6
+        s = 4 + 5 * rnd(g.id, k + 19)
+        g.blob("Plastic", (x, y, g.h * 0.5), (s, s * 0.8, g.h * 0.5), 8, 2)
+
+
+def c_rags(g):
+    g.blob("Fabric", (-2, -2, 2), (g.d / 2 - 3, g.w / 2 - 4, 2.5), 8, 3, rot=rot_z(20))
+    g.blob("Fabric", (3, 4, 3.5), (7, 9, 2.5), 8, 3, rot=rot_z(-30))
+    g.blob("Fabric", (5, -6, 1.5), (5, 6, 1.5), 6, 2)
+    g.box("Fabric", -6, 2, 6, 12, 0, g.h, 0.5, rot=rot_z(15), about=(-2, 9, 0))
+
+
+def c_hand_tools(g):
+    # a spanner, a hammer and a screwdriver laid side by side
+    g.box("Metal", g.bx + 4, g.fx - 4, g.ly + 3, g.ly + 5, 0, 0.8, 0)
+    for x in (g.bx + 4, g.fx - 4):
+        g.zcyl("Metal", x, g.ly + 4, 0, 0.8, 2.2, 8)
+    g.box("Wood", g.bx + 2, g.fx - 10, -1.2, 1.2, 0, 2.4, 0.3)
+    g.box("Metal", g.fx - 12, g.fx - 2, -3, 3, 0, g.h * 0.6, 0.4)
+    g.cyl("Plastic", (g.bx + 2, g.ry - 4, 1.6), (g.bx + 14, g.ry - 4, 1.6), 1.6, 6)
+    g.cyl("Metal", (g.bx + 14, g.ry - 4, 1.6), (g.fx - 6, g.ry - 4, 1.6), 0.4, 4)
+    g.box("Metal", -2, 2, -2, 2, g.h - 1, g.h, 0)
+
+
+def c_oil_can(g):
+    r = g.d / 2 - 0.5
+    g.lathe("Metal", (-1, -3, 0), [(r, 0), (r, g.h * 0.45), (r * 0.4, g.h * 0.55)], 10)
+    g.cyl("Metal", (-1, -3, g.h * 0.5), (g.fx - 0.5, 2, g.h), 0.5, 4)                      # spout
+    g.frustum("Plastic", (0, g.ry - 4.5, 0), (0, g.ry - 4.5, g.h * 0.45), 1.0, 4.0, 10)   # funnel
+
+
+def c_car_parts(g):
+    hr = min(g.d, g.w) / 2 - 1.5
+    g.lathe("Metal", (g.bx + hr, g.ly + hr, 0), [(hr, 0), (hr, 1), (hr * 0.75, g.h * 0.3), (hr * 0.3, g.h * 0.45)], 10)  # hubcap
+    g.ring_wall("Plastic", g.fx - 8, g.ry - 9, 0, 1.5, 7.5, 8.5, 1.0, 8)                               # fan belt
+    g.box("Paper", g.fx - 9, g.fx - 1, g.ly + 1, g.ly + 9, 0, g.h, 0.3)                                 # a box of plugs
+
+
+def c_notices(g):
+    for k in range(4):
+        y0 = g.ly + 2 + k * (g.w - 20) / 3 + 3 * rnd(g.id, k)
+        z0 = 4 + 10 * rnd(g.id, k + 10)
+        w_ = 14 + 4 * rnd(g.id, k + 20)
+        h_ = min(g.h - z0 - 1, 20 + 12 * rnd(g.id, k + 30))
+        x = g.bx + 0.15 * k
+        g.box("Paper", x, x + 0.15, y0, y0 + w_, z0, z0 + h_, 0, rot=rot_x(8 * (rnd(g.id, k + 40) - 0.5)),
+              about=(x, y0, z0))
+        g.box("Plastic", g.fx - 0.3, g.fx, y0 + w_ / 2 - 0.5, y0 + w_ / 2 + 0.5, z0 + h_ - 2, z0 + h_ - 1, 0)  # pin
+    g.box("Paper", g.bx, g.bx + 0.2, g.ly, g.ly + 6, 0, 4, 0)
+    g.box("Paper", g.bx, g.bx + 0.2, g.ry - 6, g.ry, g.h - 4, g.h, 0)
+
+
+def c_notices_floor(g):
+    # four sheets spread to the corners of the footprint, each a little askew
+    sw, sh = 20.0, 14.0
+    for k, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
+        a = (rnd(g.id, k) - 0.5) * 14
+        x = sx * (g.d / 2 - sh / 2 - 2.5)
+        y = sy * (g.w / 2 - sw / 2 - 2.5)
+        g.box("Paper", x - sh / 2, x + sh / 2, y - sw / 2, y + sw / 2, 0.2 * k, 0.2 * k + 0.2, 0, rot=rot_z(a),
+              about=(x, y, 0))
+
+
+def c_ledgers(g):
+    t = g.h / 2
+    for k in range(2):
+        a = (rnd(g.id, k) - 0.5) * 10
+        z = k * t
+        g.box("Fabric", g.bx * 0.95, g.fx * 0.95, g.ly * 0.95, g.ry * 0.95, z, z + t, 0.4, rot=rot_z(a), about=(0, 0, 0))
+        g.box("Paper", g.bx * 0.95 + 0.6, g.fx * 0.95 - 0.6, g.ly * 0.95 + 1.2, g.ry * 0.95 - 0.3, z + 0.4, z + t - 0.4,
+              0, rot=rot_z(a), about=(0, 0, 0))
+        g.box("Plastic", g.bx * 0.95, g.fx * 0.95, g.ly * 0.95, g.ly * 0.95 + 1.5, z + 0.2, z + t - 0.2, 0,
+              rot=rot_z(a), about=(0, 0, 0))   # dark spine
+
+
+def c_dust(g):
+    g.blob("Fabric", (0, 0, g.h * 0.4), (g.d / 2 - 0.5, g.w / 2 - 0.5, g.h * 0.4), 10, 2)
+    for k in range(3):
+        y = (rnd(g.id, k) - 0.5) * g.w * 0.5
+        g.blob("Fabric", (g.bx + 8, y, g.h * 0.5), (7, 10, g.h * 0.5), 8, 2)
+
+
+def c_water_jug(g):
+    g.lathe("Glass", (0, -6, 0), [(5, 0), (6.5, 6), (6, 16), (4.5, 21), (5.5, g.h)], 12)   # jug
+    g.box("Glass", -1, 1, -0.5 + 0.0, 1.2, 8, 20, 0.2)                                       # handle
+    for y in (4, 10):
+        g.frustum("Glass", (2 - (y - 4) * 0.2, y, 0), (2 - (y - 4) * 0.2, y, 9), 2.6, 3.2, 8)    # tumblers
+    g.box("Glass", g.bx, g.fx, g.ry - 2, g.ry, 0, 0.5, 0)
+
+
+def c_gavel(g):
+    g.zcyl("Wood", -3, -2, 0, 2.5, 4.5, 12)                                                 # block
+    g.cyl("Wood", (2, g.ly, 2.6), (2, g.ly + 7, 2.6), 2.6, 10)                              # head
+    g.cyl("Wood", (2, g.ly + 3.5, 2.6), (2, g.ry, 1.6), 0.7, 6)                             # handle
+    g.box("Wood", g.bx, g.bx + 1, g.ly + 1, g.ly + 2, 0, g.h, 0)
+
+
+def c_stamps(g):
+    g.box("Metal", g.bx, g.fx - 3, g.ly, 1, 0, 1.6, 0.3)                                    # ink pad tin
+    g.box("Fabric", g.bx + 0.8, g.fx - 3.8, g.ly + 0.8, 0.2, 1.6, 1.9, 0)
+    for k, y in enumerate((3.5, g.ry - 2.2)):
+        x = -1.5 + 3 * k
+        g.box("Plastic", x - 2, x + 2, y - 1.8, y + 1.8, 0, 1.2, 0.2)
+        g.lathe("Wood", (x, y, 1.2), [(1.0, 0), (0.8, g.h * 0.55), (1.6, g.h * 0.75), (1.2, g.h - 1.2)], 8)
+
+
+def c_echo_register(g):
+    # a big register lying open, face up (no names you can read: rows of marks)
+    g.box("Fabric", g.bx, g.fx, g.ly, g.ry, 0, 1.2, 0.3)
+    for s in (-1, 1):
+        y0, y1 = (g.ly + 0.8, -0.3) if s < 0 else (0.3, g.ry - 0.8)
+        g.box("Paper", g.bx + 1, g.fx - 1, y0, y1, 1.2, g.h - 0.4, 0, rot=rot_x(s * 4), about=(0, 0, 1.2))
+    for r in range(6):
+        x = g.bx + 6 + r * (g.d - 12) / 5
+        g.box("Plastic", x - 0.4, x + 0.4, 2, g.ry - 4, g.h - 0.4, g.h, 0)
+
+
+def c_eggs(g):
+    r = g.w / 2 - 1.0
+    g.ring_wall("Wood", 0, 0, 0, g.h * 0.45, r, r, 1.0, 8, 1.0)
+    g.zcyl("Wood", 0, 0, 0, 0.8, r, 8)
+    for k in range(5):
+        a = 2 * math.pi * k / 5
+        g.blob("Ceramic", (r * 0.45 * math.cos(a), r * 0.45 * math.sin(a), g.h * 0.42), (2.6, 2.2, 3.0), 5, 2,
+               rot=rot_y(70))
+    pts = [(0, -r - 0.5, g.h * 0.45)]
+    for k in range(1, 4):
+        a = math.pi * k / 4
+        pts.append((0, -(r + 0.5) * math.cos(a), g.h * 0.45 + (g.h * 0.55 - 0.6) * math.sin(a)))
+    pts.append((0, r + 0.5, g.h * 0.45))
+    for p0, p1 in zip(pts, pts[1:]):
+        g.cyl("Wood", p0, p1, 0.6, 4)
+
+
+def c_mud(g):
+    for k in range(5):
+        x = g.bx + 8 + (k / 4.0) * (g.d - 16)
+        y = (rnd(g.id, k) - 0.5) * (g.w - 18) + (6 if k % 2 else -6)
+        g.blob("Fabric", (x, y, g.h * 0.5), (6, 4, g.h * 0.5), 8, 2, rot=rot_z(10 * (rnd(g.id, k + 10) - 0.5)))
+    g.blob("Fabric", (0, 0, g.h * 0.25), (g.d / 2 - 0.5, g.w / 2 - 0.5, g.h * 0.25), 10, 2)
+
+
+def c_straw(g):
+    for k in range(24):
+        x = g.bx + 6 + rnd(g.id, k) * (g.d - 12)
+        y = g.ly + 6 + rnd(g.id, k + 50) * (g.w - 12)
+        a = math.radians(360 * rnd(g.id, k + 100))
+        L = 10 + 14 * rnd(g.id, k + 150)
+        z = 0.6 + (g.h - 1.2) * rnd(g.id, k + 200)
+        g.cyl("Leaf", (x - L / 2 * math.cos(a), y - L / 2 * math.sin(a), z),
+              (x + L / 2 * math.cos(a), y + L / 2 * math.sin(a), max(0.6, z - 0.6)), 0.6, 3)
+    for (x, y) in ((g.bx + 3, g.ly + 3), (g.fx - 3, g.ry - 3)):
+        g.blob("Leaf", (x, y, 0.5), (3, 3, 0.5), 6, 2)
+    g.blob("Leaf", (0, 0, g.h * 0.5), (9, 7, g.h * 0.5), 6, 2)
+
 
 
 def fallback(g):
@@ -3314,7 +4205,8 @@ BUILDERS = {
     "back_room_main": b_back_room_main, "back_room_side": b_back_room_side, "boxes": b_boxes,
     # workplaces
     "ceiling_tube": b_ceiling_tube, "shop_counter": b_shop_counter, "register": b_register,
-    "back_shelf": b_back_shelf, "shop_gondola": b_gondola, "wall_shelf": b_wall_shelf, "cooler": b_cooler,
+    "back_shelf": b_back_shelf, "shop_gondola": b_gondola, "wall_shelf": b_wall_shelf, "wall_shelf_home": b_wall_shelf_home,
+    "magazine_rack_home": b_magazine_rack_home, "cooler": b_cooler,
     "chest_freezer": b_chest_freezer, "bread_rack": b_bread_rack, "magazine_rack": b_magazine_rack,
     "candy_rack": b_candy_rack, "gumball": b_gumball, "window_display": b_window_display,
     "waiting_chairs": b_waiting_chairs, "exam_couch": b_exam_couch, "privacy_screen": b_privacy_screen,
@@ -3357,6 +4249,23 @@ BUILDERS = {
     "marking": c_books, "ball": c_ball, "echo_carving": c_echo_carving,
     "record_diary": c_record, "record_letters": c_record, "record_dead_letter": c_record, "record_deed": c_record,
     "record_newspaper": c_record, "record_will": c_record,
+    # INT-09: workshop, town hall, farmhouse
+    "workbench": b_workbench, "tool_wall": b_tool_wall, "saw_table": b_saw_table, "log_pile": b_log_pile,
+    "sawhorse": b_sawhorse, "lathe": b_lathe, "plank_stack": b_plank_stack, "car_lift": b_car_lift,
+    "tyre_stack": b_tyre_stack, "oil_drums": b_oil_drums, "engine_hoist": b_engine_hoist,
+    "tool_chest": b_tool_chest, "shop_stove": b_shop_stove, "safe": b_safe, "council_table": b_council_table,
+    "council_chair": b_council_chair, "mayor_chair": b_mayor_chair, "mayor_desk": b_mayor_desk,
+    "ballot_box": b_ballot_box, "notice_rack": b_notice_rack, "clerk_counter": b_clerk_counter,
+    "plan_chest": b_plan_chest, "archive_shelf": b_archive_shelf, "lobby_bench": b_lobby_bench,
+    "town_model": b_town_model, "portrait_founder": b_portrait_founder, "farm_range": b_farm_range,
+    "farm_table": b_farm_table, "farm_bench": b_farm_bench, "farm_dresser": b_farm_dresser,
+    "boot_rack": b_boot_rack, "feed_sacks": b_feed_sacks, "grain_bin": b_grain_bin, "sack_scale": b_sack_scale,
+    "milk_churns": b_milk_churns,
+    "sawdust": c_sawdust, "offcuts": c_offcuts, "oil_stain": c_oil_stain, "rags": c_rags,
+    "hand_tools": c_hand_tools, "oil_cans": c_oil_can, "car_parts": c_car_parts, "notices": c_notices,
+    "notices_floor": c_notices_floor, "ledgers": c_ledgers, "dust": c_dust, "water_jug": c_water_jug,
+    "gavel": c_gavel, "stamps": c_stamps, "echo_register": c_echo_register, "eggs": c_eggs, "mud": c_mud,
+    "straw": c_straw, "record_register": c_record, "record_almanac": c_record,
 }
 
 

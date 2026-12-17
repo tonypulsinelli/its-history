@@ -9,6 +9,7 @@
 #include "Async/Async.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Kismet/GameplayStatics.h"
@@ -26,6 +27,20 @@ IH_SIM_BEGIN
 IH_SIM_END
 
 #define LOCTEXT_NAMESPACE "ItsHistory"
+
+namespace
+{
+	// Proof-only: force the town upkeep the presentation reads (street lamps, windows), e.g.
+	// -ExecCmds="ih.town.upkeep 0.2" for a run-down street. Below 0 = off. Never changes the sim.
+	float GIHTownUpkeepOverride = -1.f;
+	FAutoConsoleVariableRef CVarIHTownUpkeep(TEXT("ih.town.upkeep"), GIHTownUpkeepOverride,
+		TEXT("Force GetTownUpkeep() for proof shots (0..1; below 0 = off). Presentation only."), ECVF_Cheat);
+}
+
+float UIHSimSubsystem::GetTownUpkeep() const
+{
+	return GIHTownUpkeepOverride >= 0.f ? FMath::Clamp(GIHTownUpkeepOverride, 0.f, 1.f) : TownUpkeep;
+}
 
 // ---------------------------------------------------------------------------
 // The player's side of ih::PlayerAgent. The player acts in real time through
@@ -302,7 +317,14 @@ EIHLifePreset UIHSimSubsystem::GetLifePreset() const
 			if (CmdPreset.Equals(UIHSettings::PresetName(P), ESearchCase::IgnoreCase)) return P;
 		}
 	}
+#if WITH_EDITOR
 	return GetDefault<UIHSettings>()->LifePreset;
+#else
+	// Packaged games (the first playable) start at PackagedLifePreset (Demo by default);
+	// the -ihshots smoke tour keeps the editor preset so its shots match.
+	if (FParse::Param(FCommandLine::Get(), TEXT("ihshots"))) return GetDefault<UIHSettings>()->LifePreset;
+	return GetDefault<UIHSettings>()->PackagedLifePreset;
+#endif
 }
 
 void UIHSimSubsystem::SetLifePreset(EIHLifePreset Preset)
@@ -422,17 +444,117 @@ void UIHSimSubsystem::StartNewRun(int32 Seed)
 	UE_LOG(LogItsHistory, Log, TEXT("New run: seed %d, %s founded in %d with %d residents; first life born %d."),
 		RunSeed, *Settings->TownName, W.cfg.town.startYear, TownPop, W.year());
 
+	AnnounceFreshSim(TEXT("new run"));
+}
+
+void UIHSimSubsystem::AnnounceFreshSim(const TCHAR* Why)
+{
 	TrackedPerson = GetPlayerPerson();
 	DayAccumulator = 0.f;
 	Focus = FIHFocus();
 	LastSkip = FIHTimeSkipView();
 	LastLife = FIHLifeView();
+	bBirthChoiceAnnounced = false;
+	RefreshUpkeep();
 	RefreshEchoes();
 	OnSimReadyNative.Broadcast(*Sim);
-	// Listeners always see a fresh run as (Living or Ended) from Boot, so they rebuild.
+	// Listeners always see a fresh run (or a loaded one) as (Living or Ended) from Boot, so they rebuild.
 	Phase = EIHPhase::Boot;
 	SetPhase(Sim->state() == ih::RunState::Alive ? EIHPhase::Living : EIHPhase::Ended);
 	OnStepped.Broadcast();
+	UE_LOG(LogItsHistory, Log, TEXT("IH_SIM_READY %s run=%d"), Why, RunNumber);
+}
+
+// --- save / load (SLC-17) ----------------------------------------------------
+
+namespace
+{
+	bool ValidSlot(const FString& Slot)
+	{
+		if (Slot.IsEmpty() || Slot.Len() > 64) return false;
+		for (const TCHAR Ch : Slot)
+		{
+			if (!FChar::IsAlnum(Ch) && Ch != TEXT('-') && Ch != TEXT('_')) return false;
+		}
+		return true;
+	}
+}
+
+FString UIHSimSubsystem::SlotPath(const FString& Slot)
+{
+	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("SaveGames"), Slot + TEXT(".ihsave"));
+}
+
+bool UIHSimSubsystem::HasSaveInSlot(const FString& Slot) const
+{
+	return ValidSlot(Slot) && FPaths::FileExists(SlotPath(Slot));
+}
+
+bool UIHSimSubsystem::SaveToSlot(const FString& Slot, FText& OutError)
+{
+	if (!ValidSlot(Slot)) { OutError = LOCTEXT("SaveBadSlot", "That save name can't be used."); return false; }
+	if (!IsSimReadable() || (Phase != EIHPhase::Living && Phase != EIHPhase::Ended))
+	{
+		OutError = LOCTEXT("SaveBusy", "You can save while a life is being lived, or after the run ends.");
+		return false;
+	}
+	const std::string Bytes = Sim->save();
+	TArray<uint8> Data;
+	Data.Append(reinterpret_cast<const uint8*>(Bytes.data()), int32(Bytes.size()));
+	// Write beside the slot first, then swap it in, so a crash mid-write never eats the old save.
+	const FString Path = SlotPath(Slot);
+	const FString Temp = Path + TEXT(".tmp");
+	IFileManager& FM = IFileManager::Get();
+	if (!FFileHelper::SaveArrayToFile(Data, *Temp) || !FM.Move(*Path, *Temp, true, true))
+	{
+		FM.Delete(*Temp, false, true, true);
+		OutError = LOCTEXT("SaveWriteFailed", "The save couldn't be written to disk.");
+		UE_LOG(LogItsHistory, Error, TEXT("IH_SAVE failed slot=%s path=%s"), *Slot, *Path);
+		return false;
+	}
+	UE_LOG(LogItsHistory, Display, TEXT("IH_SAVE slot=%s bytes=%d day=%d hash=%016llx"),
+		*Slot, Data.Num(), int32(Sim->world().today), (unsigned long long)Sim->stateHash());
+	return true;
+}
+
+bool UIHSimSubsystem::LoadFromSlot(const FString& Slot, FText& OutError)
+{
+	if (!ValidSlot(Slot)) { OutError = LOCTEXT("LoadBadSlot", "That save name can't be used."); return false; }
+	TArray<uint8> Data;
+	if (!FFileHelper::LoadFileToArray(Data, *SlotPath(Slot), FILEREAD_Silent))
+	{
+		OutError = LOCTEXT("LoadMissing", "There's no save by that name.");
+		return false;
+	}
+	// Stop any time-skip worker before touching the sim (as StartNewRun does).
+	if (Agent) Agent->Cancel();
+	if (SkipFuture.IsValid()) SkipFuture.Wait();
+	bWorkerBusy = false;
+	if (Agent) Agent->Rearm();
+	if (!Sim) StartNewRun(0); // narrative, hooks and the agent come from a running game
+
+	std::string Error;
+	const std::string Bytes(reinterpret_cast<const char*>(Data.GetData()), size_t(Data.Num()));
+	if (!Sim->load(Bytes, Error))
+	{
+		OutError = FText::Format(LOCTEXT("LoadRejected", "That save couldn't be read ({0})."), FText::FromString(ToF(Error)));
+		UE_LOG(LogItsHistory, Error, TEXT("IH_LOAD rejected slot=%s: %s"), *Slot, *ToF(Error));
+		return false;
+	}
+	{
+		// Facts and achievements queued by the replaced world are not news any more.
+		FScopeLock Lock(&PendingLock);
+		PendingFacts.Reset();
+		PendingAchievements.Reset();
+	}
+	++RunNumber; // caches keyed on the run (NPC day plans, vehicles, build, interiors, audio) rebuild
+	const ih::World& W = Sim->world();
+	SecondsPerSimDay = FMath::Max(0.01, ih::realSecondsPerSimDay(W.cfg, ToS(UIHSettings::PresetName(GetLifePreset()))));
+	CurrentLifeGap = W.playerSoul != ih::kNone ? W.soul(W.playerSoul).lastGapYears : 0;
+	UE_LOG(LogItsHistory, Display, TEXT("IH_LOAD slot=%s bytes=%d day=%d hash=%016llx run=%d"),
+		*Slot, Data.Num(), int32(W.today), (unsigned long long)Sim->stateHash(), RunNumber);
+	AnnounceFreshSim(TEXT("loaded"));
+	return true;
 }
 
 void UIHSimSubsystem::SetPhase(EIHPhase NewPhase)
@@ -1022,6 +1144,39 @@ FIHFactView UIHSimSubsystem::MakeFactView(const ih::Fact& F) const
 	return V;
 }
 
+TArray<FIHRecordView> UIHSimSubsystem::GetReadRecords() const
+{
+	TArray<FIHRecordView> Out;
+	const int32 Me = GetPlayerPerson();
+	if (Me < 0) return Out;
+	const ih::World& W = Sim->world();
+	TMap<int32, int64> ReadOn; // fact -> latest day the player read it
+	for (const ih::KnownFact& K : W.person(ih::PersonId(Me)).knowledge)
+	{
+		if (K.source != ih::KnowledgeSource::Read && K.source != ih::KnowledgeSource::PublicRecord) continue;
+		int64& D = ReadOn.FindOrAdd(int32(K.fact), int64(K.learnedOn));
+		D = FMath::Max(D, int64(K.learnedOn));
+	}
+	if (ReadOn.Num() == 0) return Out;
+	struct FHit { int32 Record; int64 Day; };
+	TArray<FHit> Hits;
+	for (int32 i = int32(W.records.size()) - 1; i >= 0; --i) // newest written first (tie order)
+	{
+		const ih::Record& R = W.records[size_t(i)];
+		if (R.destroyed || R.condition < W.cfg.knowledge.recordLegibleBelowCondition) continue;
+		int64 Best = -1;
+		for (const ih::FactId F : R.facts)
+		{
+			if (const int64* D = ReadOn.Find(int32(F))) Best = FMath::Max(Best, *D);
+		}
+		if (Best >= 0) Hits.Add({i, Best});
+	}
+	// Newest read first; records read the same day keep newest-written first.
+	Hits.StableSort([](const FHit& A, const FHit& B) { return A.Day > B.Day; });
+	for (const FHit& H : Hits) Out.Add(MakeRecordView(W.records[size_t(H.Record)].id));
+	return Out;
+}
+
 TArray<FIHNotebookEntryView> UIHSimSubsystem::GetNotebook() const
 {
 	TArray<FIHNotebookEntryView> Out;
@@ -1056,6 +1211,10 @@ TArray<FIHFactView> UIHSimSubsystem::GetRecentFacts(int32 Max, bool bOnlyPlayerR
 int32 UIHSimSubsystem::GetSchool() const { return IsSimReadable() ? Sim->world().school : -1; }
 int32 UIHSimSubsystem::GetTownHall() const { return IsSimReadable() ? Sim->world().townHall : -1; }
 int32 UIHSimSubsystem::GetCemetery() const { return IsSimReadable() ? Sim->world().cemetery : -1; }
+bool UIHSimSubsystem::IsStorming() const { return IsSimReadable() && Sim->stormingNow(); }
+bool UIHSimSubsystem::IsFlooded() const { return IsSimReadable() && Sim->floodedNow(); }
+int32 UIHSimSubsystem::StormDaysLeft() const { return IsSimReadable() ? int32(Sim->stormDaysLeft()) : 0; }
+int32 UIHSimSubsystem::FloodDaysLeft() const { return IsSimReadable() ? int32(Sim->floodDaysLeft()) : 0; }
 
 // --- focus and verbs ------------------------------------------------------
 
@@ -1318,9 +1477,14 @@ FIHVerbResult UIHSimSubsystem::DoVerb(const FIHVerbOption& Verb)
 		Result.Message = Result.bSuccess ? FText::FromString(Result.StoryText) : LOCTEXT("ReadFail", "You can't make it out, or it isn't yours to read.");
 		break;
 	case EIHVerb::TakeMedicine:
-		Api.takeMedicine();
-		Result.bSuccess = true;
-		Result.Message = LOCTEXT("MedicineDone", "You take your medicine. It might buy you some years.");
+	{
+		const ih::Person& Self = W.person(ih::PersonId(GetPlayerPerson()));
+		const bool bOnCourse = Self.medicineUntil != ih::kNone && Self.medicineUntil >= W.today;
+		Result.bSuccess = Api.takeMedicine();
+		Result.Message = Result.bSuccess ? LOCTEXT("MedicineDone", "You take your medicine. It might buy you some years.")
+			: bOnCourse ? LOCTEXT("MedicineOnCourse", "You're still on your last course.")
+			: FText::Format(LOCTEXT("MedicineCost", "The household can't spare ${0} for it."), FText::AsNumber(FMath::CeilToInt(Api.medicineCost())));
+	}
 		break;
 	case EIHVerb::TakeRisk:
 	{
@@ -1428,6 +1592,24 @@ namespace
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UIHSimSubsystem* S = SubsystemFor(World)) S->StartNewRun(Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 0);
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdSave(TEXT("ih.save"), TEXT("ih.save [slot]: save the run (default slot quick)"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			FText Error;
+			if (UIHSimSubsystem* S = SubsystemFor(World))
+				if (!S->SaveToSlot(Args.Num() > 0 ? Args[0] : FString(TEXT("quick")), Error))
+					UE_LOG(LogItsHistory, Warning, TEXT("IH_SAVE refused: %s"), *Error.ToString());
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdLoad(TEXT("ih.load"), TEXT("ih.load [slot]: load a saved run (default slot quick)"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			FText Error;
+			if (UIHSimSubsystem* S = SubsystemFor(World))
+				if (!S->LoadFromSlot(Args.Num() > 0 ? Args[0] : FString(TEXT("quick")), Error))
+					UE_LOG(LogItsHistory, Warning, TEXT("IH_LOAD refused: %s"), *Error.ToString());
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs CmdHash(TEXT("ih.hashcheck"),

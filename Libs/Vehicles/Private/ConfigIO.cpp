@@ -41,6 +41,11 @@ void visitFleet(FleetConfig& f, V& v) {
   v.num("scrapWear", f.scrapWear);
   v.num("abandonedChance", f.abandonedChance);
   v.num("abandonedMinHouseWear", f.abandonedMinHouseWear);
+  v.num("yardWreckChance", f.yardWreckChance);
+  v.num("rundownMinHouseWear", f.rundownMinHouseWear);
+  v.num("rundownKeepMul", f.rundownKeepMul);
+  v.num("rundownUsedMul", f.rundownUsedMul);
+  v.num("rundownScrapWear", f.rundownScrapWear);
   v.integer("busMinPopulation", f.busMinPopulation);
   v.integer("schoolBusMinPupils", f.schoolBusMinPupils);
   v.integer("policeMinPopulation", f.policeMinPopulation);

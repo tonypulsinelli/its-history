@@ -607,14 +607,33 @@ static void testJourneys() {
   {
     Tuning eager2 = tu;
     eager2.journeys.driveOverMetres = 0.0;
-    int boarded = 0, walkedFirst = 0;
+    int boarded = 0, walkedFirst = 0, alighted = 0;
     for (int seed = 0; seed < 4; ++seed) {
       Town bt = town(40, 50 + seed, 2, Season::Summer, 0.0, 0.0);
       const TownDay bd = planDay(bt, eager2);
       for (const Journey& j : journeys(bd, bt, eager2)) {
         CHECK(j.boardMinute >= j.departMinute && (j.boardMinute < j.arriveMinute || j.boardMinute == j.departMinute));
-        CHECK(j.boardHour >= 0.0 && j.boardHour < 24.0);
-        if (j.mode != TravelMode::Drive) { CHECK(j.boardMinute == j.departMinute && j.carAt == kNone); continue; }
+        CHECK(j.boardHour >= 0.0 && j.boardHour < 24.0 && j.alightHour >= 0.0 && j.alightHour < 24.0);
+        CHECK(j.alightMinute >= j.boardMinute && j.alightMinute <= j.arriveMinute);
+        if (j.mode != TravelMode::Drive) {
+          CHECK(j.boardMinute == j.departMinute && j.carAt == kNone && j.alightMinute == j.arriveMinute);
+          continue;
+        }
+        // Getting out: only where they'll stay outdoors (never a landmark or home for the night),
+        // and the car keeps half of what's left after boarding at least.
+        const bool outAfter = j.to != kNone && j.to < kLandmarkIdBase && j.arriveMinute < kMinutesPerDay &&
+                              whereabouts(bd, bt, eager2, j.person, j.arriveMinute).outdoors;
+        if (!outAfter) CHECK(j.alightMinute == j.arriveMinute);
+        if (outAfter) {
+          ++alighted;
+          const int board = int(eager2.journeys.boardMinutes + 0.5);
+          CHECK(j.alightMinute == j.arriveMinute - std::min(board, (j.arriveMinute - j.boardMinute) / 2));
+          CHECK(j.alightMinute - j.boardMinute >= (j.arriveMinute - j.boardMinute + 1) / 2);
+          if (j.alightMinute < j.arriveMinute) {
+            CHECK(alighting(j, j.alightMinute) && !inCar(j, j.alightMinute) && !alighting(j, j.arriveMinute));
+            if (j.alightMinute > j.boardMinute) CHECK(inCar(j, j.alightMinute - 1));
+          }
+        }
         CHECK(j.carAt == (j.from != kNone ? j.from : bt.people[size_t(j.person)].home));
         ++boarded;
         const bool wasOut = j.departMinute > 0 && j.carAt < kLandmarkIdBase &&
@@ -629,12 +648,14 @@ static void testJourneys() {
         CHECK(inCar(j, j.boardMinute));
       }
     }
-    std::printf("  boarding: %d drives, %d walked to the car first\n", boarded, walkedFirst);
-    CHECK(boarded > 0 && walkedFirst > 0);
+    std::printf("  boarding: %d drives, %d walked to the car first, %d got out to walk the last bit\n", boarded, walkedFirst,
+                alighted);
+    CHECK(boarded > 0 && walkedFirst > 0 && alighted > 0);
     Tuning none = eager2;
     none.journeys.boardMinutes = 0.0;
     Town bt = town(40, 50, 2, Season::Summer, 0.0, 0.0);
-    for (const Journey& j : journeys(planDay(bt, none), bt, none)) CHECK(j.boardMinute == j.departMinute);
+    for (const Journey& j : journeys(planDay(bt, none), bt, none))
+      CHECK(j.boardMinute == j.departMinute && j.alightMinute == j.arriveMinute);
   }
   // journeyAt finds each journey at every minute it covers, and nothing outside travel.
   const JourneyIndex idx = indexJourneys(js);
@@ -1137,9 +1158,10 @@ static double routeDist(const std::vector<Pt>& r, double x, double y, double* al
 }
 
 // The route the director walks for a journey (RouteProvider: exactly its ends).
-static std::vector<Pt> walkerRoute(const TownDay& d, const Town& t, const StreetGraph& g, const Tuning& tu, const Journey& j) {
+static std::vector<Pt> walkerRoute(const TownDay& d, const Town& t, const StreetGraph& g, const Tuning& tu, const Journey& j,
+                                   bool alight = false) {
   Pt a, b;
-  if (!walkerEnds(d, t, g, tu, j, a, b)) return {};
+  if (!walkerEnds(d, t, g, tu, j, a, b, alight)) return {};
   std::vector<Pt> r = walkRoute(g, tu, a, b);
   r.front() = a;
   if (r.size() < 2) r.push_back(b); else r.back() = b;
@@ -1153,7 +1175,7 @@ static int checkWalkers(const TownDay& d, const Town& t, const StreetGraph& g, c
   int seen = 0;
   onRoad = 0;
   std::set<size_t> used;
-  std::map<size_t, double> lastAlong; // journey -> last arc length
+  std::map<size_t, double> lastAlong; // journey walk (2 x journey + getting out) -> last arc length
   for (int m = 0; m < kMinutesPerDay; m += 3) {
     const std::vector<Walker> ws = walkersAt(d, t, g, tu, js, m, &cache);
     int expect = 0;
@@ -1170,18 +1192,23 @@ static int checkWalkers(const TownDay& d, const Town& t, const StreetGraph& g, c
       const Person& p = t.people[size_t(w.person)];
       CHECK(!p.player && p.stage != Stage::Infant);
       const Whereabouts wh = whereabouts(d, t, tu, w.person, m);
-      // Walking back to the car runs from setting off to boarding; any other walk is the planned one.
-      const double wantAlpha = boarding(j, m) ? double(m - j.departMinute) / double(j.boardMinute - j.departMinute) : wh.travelAlpha;
+      // Walking back to the car runs from setting off to boarding, getting out from alighting to
+      // arriving; any other walk is the planned one.
+      const bool out = alighting(j, m);
+      const double wantAlpha = boarding(j, m) ? double(m - j.departMinute) / double(j.boardMinute - j.departMinute)
+                               : out      ? double(m - j.alightMinute) / double(j.arriveMinute - j.alightMinute)
+                                          : wh.travelAlpha;
       CHECK(wh.act == Activity::Travel && wh.outdoors && std::fabs(wantAlpha - w.alpha) < 1e-12);
       CHECK(std::fabs(w.headingX * w.headingX + w.headingY * w.headingY - 1.0) < 1e-9);
-      const std::vector<Pt> r = walkerRoute(d, t, g, tu, j);
+      const std::vector<Pt> r = walkerRoute(d, t, g, tu, j, out);
       double along = 0;
       CHECK_MSG(!r.empty() && routeDist(r, w.x, w.y, &along) < 1e-6, "on the walk's route");
       const Pt exact = pointAlong(r, w.alpha);
       CHECK(exact.x == w.x && exact.y == w.y);
-      auto it = lastAlong.find(w.journey);
+      const size_t walkKey = 2 * w.journey + (out ? 1 : 0);
+      auto it = lastAlong.find(walkKey);
       if (it != lastAlong.end()) CHECK_MSG(along >= it->second - 1e-6, "moves from start to end");
-      lastAlong[w.journey] = along;
+      lastAlong[walkKey] = along;
       if (w.onRoad) {
         ++onRoad;
         bool inside = false;
@@ -1374,14 +1401,20 @@ static void testWalkers() {
   int drivers = 0;
   for (const Journey& j : ejs) drivers += j.mode == TravelMode::Drive;
   CHECK(drivers > 0);
-  int eagerSeen = 0;
+  int eagerSeen = 0, gotOut = 0;
   for (int m = 0; m < kMinutesPerDay; m += 3)
     for (const Walker& w : walkersAt(d, t, g, eager, ejs, m)) {
       ++eagerSeen;
-      CHECK(!inCar(ejs[w.journey], m)); // a driver only shows while walking to the car
+      const Journey& j = ejs[w.journey];
+      CHECK(!inCar(j, m)); // a driver only shows while walking to or from the car
       CHECK(w.mode != TravelMode::Drive);
+      if (alighting(j, m)) {
+        ++gotOut;
+        CHECK(std::fabs(w.alpha - double(m - j.alightMinute) / double(j.arriveMinute - j.alightMinute)) < 1e-12);
+      }
     }
-  CHECK(eagerSeen < seen);
+  std::printf("  eager drivers: %d walker sightings, %d getting out of the car\n", eagerSeen, gotOut);
+  CHECK(eagerSeen < seen && gotOut > 0);
   // Start at the walk's start, end near its end.
   for (size_t k = 0; k < js.size(); ++k) {
     const Journey& j = js[k];
