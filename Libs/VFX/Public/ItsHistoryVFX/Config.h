@@ -212,6 +212,33 @@ struct FallsDef {
   std::string colour = "#F3F1EC";        // ground.snow: pale, not white
 };
 
+// Wet weather at ground level: splashes and puddle ripples where rain lands,
+// soft puffs where snow settles, drips off eaves during and after rain.
+// Driven by Lighting's state (Rain, Snow, SnowCover, Wet, Puddles).
+struct WetDef {
+  // Per impact kind: rain splash, puddle ripple, snow settle.
+  int maxImpacts[3] = {260, 90, 90};     // at Epic and level 1, in the box around the camera
+  double lifeSec[3] = {0.22, 0.9, 0.9};
+  double startScale[3] = {0.05, 0.04, 0.05};
+  double endScale[3] = {0.18, 0.42, 0.16};
+  double alpha[3] = {0.5, 0.5, 0.3};
+  double rise[3] = {6.0, 0.0, 4.0};      // cm/s the puff lifts off the ground
+  double boxCm = 2400.0;                 // side of the square around the camera
+  double edgeFadeCm = 300.0;             // fade at the box edge (slots wrap there)
+  double snowCoverShare = 0.6;           // settle puffs need some lying snow to show
+  double dripPerMetrePerSec = 0.7;       // eave drips at level 1
+  double dripLifeSec = 0.6;
+  double dripGravityCmPerSec2 = 980.0;
+  double dripScale = 0.03;
+  double dripStretch = 4.0;              // drawn this many times taller than wide
+  double dripAlpha = 0.65;
+  double dripAfterRain = 0.5;            // drip level from Wet alone once the rain stops
+  double eaveHeightShare = 0.55;         // eave height as a share of the building's box height
+  double dripMaxDistanceCm = 2500.0;
+  std::string colourWater = "#C9D2D6";   // grey-blue water catching the sky
+  std::string colourSnow = "#F3F1EC";    // ground.snow
+};
+
 struct Config {
   Quality quality;
   std::vector<FieldDef> fields;  // kKindCount entries, in Kind order
@@ -222,6 +249,7 @@ struct Config {
   BreathDef breath;
   FallsDef falls;
   FootDustDef footDust;
+  WetDef wet;
 };
 
 const Config& defaultConfig();

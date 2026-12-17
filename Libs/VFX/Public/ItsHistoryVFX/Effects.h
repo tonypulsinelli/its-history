@@ -176,6 +176,29 @@ double groundDryness(const Config& c, double season, const Weather& w);
 void footDust(const Config& c, double dryness, double speedCmPerSec, uint64_t personId, double t,
               std::vector<Puff>& out);
 
+// ---- Wet ground: splashes, ripples, settling snow, eave drips ------------------
+
+enum class Impact { Splash = 0, Ripple = 1, SnowSettle = 2 };
+
+struct WetLevels {
+  double impact[3] = {0.0, 0.0, 0.0}; // splash, ripple, snow settle, 0..1
+  double drip = 0.0;                  // eave drips 0..1
+};
+// wet and puddles are Lighting's surface state (0..1).
+WetLevels evaluateWet(const Config& c, const Weather& w, double wet, double puddles);
+
+// Impacts of one kind in the square around the camera, stateless: slots on a
+// fixed world lattice (they wrap, faded, at the box edge, so nothing slides
+// with the camera), born on a clock, shown when their hash is under the level.
+// Puff::x/y are WORLD cm; z is the lift above the ground (the caller adds the
+// ground height). Ripples lie flat. `out` is cleared first.
+void wetImpacts(const Config& c, Impact kind, double level, double quality, double camX, double camY, double t,
+                std::vector<Puff>& out);
+
+// Drips off one eave of `lengthCm`: x along the eave (centred), z falling below
+// it (negative). Draw stretched (WetDef::dripStretch). `out` is cleared first.
+void eaveDrips(const Config& c, double level, double lengthCm, uint64_t eaveId, double t, std::vector<Puff>& out);
+
 // ---- The Falls ------------------------------------------------------------------
 
 // Lighting's FIHWaterState, the fields we read (0..1), plus the Falls' size

@@ -134,3 +134,19 @@ Strong echoes (strength at or above `EchoDef::strongAt`, 60) shed slow amber mot
 
 - **Chimney smoke follows who is home.** Every 5 s the director asks NPC life's planner (`FIHWhereaboutsHooks::Provider`) where each resident is. A resident counts as home when they are indoors at their own home building. `SmokeInput::homeShare` is the share of residents at home. When nobody is home the fire is banked to `SmokeDef::awayUse` (0.2) of its use. When the planner has no answer, the building is "unknown" and smoke follows only the season and the hour, as before.
 - **Foot dust.** Walkers on dry ground kick up small puffs, one per step at a steady cadence on alternating feet, and each puff stays where it was kicked up. `ihv::groundDryness` peaks in mid-summer, and rain, falling snow and lying snow put it out. The amount grows from a walk to a run. The `Vfx_foot_dust` field draws up to 40 walkers within 30 m of the camera. Foot dust is off during the time-skip and the dying beat.
+
+## Wet ground (VFX-11, Ops' "VFX-07" wet card)
+
+Lighting decides the weather. VFX shows how it meets the ground. All four effects come from `ihv::evaluateWet(Weather, Wet, Puddles)`:
+
+- **Rain splashes:** level = Rain.
+- **Puddle ripples:** level = Rain × Puddles. They use the flat ring material `M_ITH_VfxRing`.
+- **Snow settling puffs:** level = Snow, which needs some lying snow (`SnowCover`).
+- **Eave drips:** these run during rain and continue at `dripAfterRain` × Wet after the rain stops.
+
+How they are drawn:
+
+- `ihv::wetImpacts` places impacts on a fixed world lattice inside a 24 m square around the camera. Slots fade and wrap at the square's edge, so nothing slides with the camera.
+- Ground height comes from line traces, cached per 2 m cell, with at most 48 new traces a frame.
+- `ihv::eaveDrips` hangs drops along each building's front and back top edge, at `eaveHeightShare` of its local box height. A drop swells, then falls, stretched like a rain streak.
+- Console: `ih.vfx.Wet` and `ih.vfx.Puddles` override Lighting's values.

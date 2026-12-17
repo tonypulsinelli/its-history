@@ -477,5 +477,45 @@
     "wind_carry_cm_per_sec": 70,
     "max_distance_cm": 3000,
     "colour": "#B8A88A"
+  },
+  "wet": {
+    "splash": {
+      "max_impacts": 260,
+      "life_sec": 0.22,
+      "start_scale": 0.05,
+      "end_scale": 0.18,
+      "alpha": 0.5,
+      "rise": 6
+    },
+    "ripple": {
+      "max_impacts": 90,
+      "life_sec": 0.9,
+      "start_scale": 0.04,
+      "end_scale": 0.42,
+      "alpha": 0.5,
+      "rise": 0
+    },
+    "snow_settle": {
+      "max_impacts": 90,
+      "life_sec": 0.9,
+      "start_scale": 0.05,
+      "end_scale": 0.16,
+      "alpha": 0.3,
+      "rise": 4
+    },
+    "box_cm": 2400,
+    "edge_fade_cm": 300,
+    "snow_cover_share": 0.6,
+    "drip_per_metre_per_sec": 0.7,
+    "drip_life_sec": 0.6,
+    "drip_gravity_cm_per_sec2": 980,
+    "drip_scale": 0.03,
+    "drip_stretch": 4,
+    "drip_alpha": 0.65,
+    "drip_after_rain": 0.5,
+    "eave_height_share": 0.55,
+    "drip_max_distance_cm": 2500,
+    "colour_water": "#C9D2D6",
+    "colour_snow": "#F3F1EC"
   }
 }
