@@ -17,7 +17,7 @@ GRANT_HOOKS = {"yearly", "death", "incarnation", "birth", "readRecord", "visitHe
 FILES = [
     "town", "rare_events", "life_events", "interactions", "knowledge_gating",
     "legacy_templates", "gossip", "achievements", "causal_loops", "ui_strings",
-    "beats", "npc_lines",
+    "beats", "npc_lines", "sim_fallbacks",
 ]
 
 TOKENS = {
@@ -26,6 +26,17 @@ TOKENS = {
     "father", "child", "newest_child", "children_count", "gap", "he_she", "him_her", "his_her",
     "He_She", "His_Her", "relation", "deed",
 }
+
+# sim_fallbacks.json (SIM-27): the sim's own lines. Ids are dotted string-table
+# keys ("fact.friends"); tokens are the arg names the sim fills. A list token
+# ({people}, {streets}, {features}) is filled from "<name>.0", "<name>.1", ...
+SIM_TOKENS = {
+    "name", "other", "third", "mother", "father", "child", "namesake", "ancestor",
+    "past", "testator", "place", "people", "family", "streets", "event", "year",
+    "born", "died", "age", "cause", "fact", "epitaph", "achievement", "loop",
+    "his", "relation", "features",
+}
+SIM_ID_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 
 FACT_KINDS = {
     "Birth", "Death", "Bond", "Breakup", "Wedding", "Conception", "Sabotage",
@@ -90,8 +101,10 @@ def err(file, path, msg):
 
 def walk(file, node, path="", key=None):
     if isinstance(node, dict):
-        if "id" in node and isinstance(node["id"], str) and not ID_RE.match(node["id"]):
-            err(file, path, f"id '{node['id']}' is not lowercase snake_case")
+        id_re = SIM_ID_RE if file == "sim_fallbacks" else ID_RE
+        if "id" in node and isinstance(node["id"], str) and not id_re.match(node["id"]):
+            err(file, path, f"id '{node['id']}' is not lowercase snake_case" +
+                (" with dots (fact.friends)" if file == "sim_fallbacks" else ""))
         if "factKind" in node and node["factKind"] not in FACT_KINDS:
             err(file, path, f"unknown factKind '{node['factKind']}'")
         requested_ok = (file == "legacy_templates" and node.get("simStatus") == "needs_sim"
@@ -123,7 +136,7 @@ def walk(file, node, path="", key=None):
         if m:
             err(file, path, f"rating: '{m.group(0)}' in \"{node[:80]}\"")
         for tok in TOKEN_RE.findall(node):
-            if tok not in TOKENS:
+            if tok not in (SIM_TOKENS if file == "sim_fallbacks" else TOKENS):
                 err(file, path, f"unknown token {{{tok}}}")
         for slot in SLOT_RE.findall(node):
             if slot not in SLOTS:
