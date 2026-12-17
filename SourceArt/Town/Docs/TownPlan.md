@@ -241,8 +241,9 @@ lots by name; the graph only has to make that trip look right.
    kit meshes and dresses by Wear.
 6. **PCG, driven by the data:**
    - *Street* graph per road edge: curbs, gutters, street lights every 30 m, hydrants,
-     power poles on the Flats and outskirts (wires, not buried), parked cars
-     from the era mix (station wagons beside hatchbacks).
+     power poles on the Flats and outskirts (wires, not buried). Parked cars are
+     not dressing: Vehicles parks the town's real fleet at runtime, on the spots the
+     dressing JSON lists.
    - *Parcel* graph per lot: fence line, path to the door, driveway, yard dressing by
      zoning and by the building's Wear (mown to overgrown, toys to rust), using
      `Data/World/decay_rules.json`. Reserve parcels get gardens, garages, sheds or a

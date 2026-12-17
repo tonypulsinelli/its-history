@@ -301,6 +301,9 @@ class StreetDressTests(unittest.TestCase):
         for mesh in self.s.meshes.values():
             pos, _, tris, _ = mesh.slots.get("CarPaint", ([], [], [], []))
             self.assertEqual(len(tris), 0, mesh.name)
+        # and no car glass: in these meshes only the bus shelter uses Glass
+        glass = sum(len(m.slots.get("Glass", ([], [], [], []))[2]) for m in self.s.meshes.values())
+        self.assertLessEqual(glass, 36 * sum(1 for r in self.s.instances if r[0] == "bus_shelter"))
 
 if __name__ == "__main__":
     unittest.main()

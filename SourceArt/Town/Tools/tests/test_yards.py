@@ -401,6 +401,9 @@ class YardTests(unittest.TestCase):
         for mesh in self.y.meshes.values():
             pos, _, tris, _ = mesh.slots.get("CarBody", ([], [], [], []))
             self.assertEqual(len(tris), 0, mesh.name)
+        # and no car glass: in these meshes only the bus shelter uses Glass
+        glass = sum(len(m.slots.get("Glass", ([], [], [], []))[2]) for m in self.y.meshes.values())
+        self.assertLessEqual(glass, 0)
 
 if __name__ == "__main__":
     unittest.main()

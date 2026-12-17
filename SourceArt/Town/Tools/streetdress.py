@@ -652,13 +652,6 @@ class StreetDress:
             box(m, "Metal", c, (0.07, 0.07), z - 0.4, z + 2.9, yaw)
             box(m, "SignGreen", L(0, 0), (0.9, 0.03), z + 2.6, z + 2.8, yaw)
             box(m, "SignGreen", L(0, 0), (0.03, 0.9), z + 2.82, z + 3.0, yaw)
-        elif typ == "parked_car":  # tilted with the road under it
-            W = lambda lx, ly: local(c, yaw, lx, ly)
-            corners = self.car_corners(c, yaw)
-            yd.slanted_box(m, "CarPaint", W, 0.0, 0.0, CAR_LEN, CAR_W, corners, 0.0, 0.85)
-            g = [self.paving_z(local(c, yaw, -0.2 + a * 1.2, b * (CAR_W - 0.15) / 2))
-                 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-            yd.slanted_box(m, "Glass", W, -0.2, 0.0, 2.4, CAR_W - 0.15, g, 0.85, CAR_H)
         elif typ == "bus_stop_sign":
             box(m, "Metal", c, (0.08, 0.08), z - 0.4, z + 2.6, yaw)
             box(m, "SignGreen", L(0, 0.2), (0.03, 0.4), z + 2.0, z + 2.6, yaw)
