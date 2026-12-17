@@ -9,6 +9,7 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -184,14 +185,34 @@ void UIHPlayerBodyComponent::UpdateProp()
 		RemoveProp();
 		return;
 	}
-	if (PropRoot) return;
+	// The hand that is actually drawn: Characters' age body (UIHAgeBodyComponent) hides the
+	// mesh and draws a reshaped poseable copy with child proportions; follow that one.
+	USceneComponent* Hand = nullptr;
+	TInlineComponentArray<UPoseableMeshComponent*> Copies(Owner);
+	for (UPoseableMeshComponent* P : Copies)
+	{
+		if (P && P->IsVisible() && P->DoesSocketExist(kHandSocket)) { Hand = P; break; }
+	}
 	USkeletalMeshComponent* Body = Owner->GetMesh();
+	if (!Hand && Body && Body->IsVisible() && Body->DoesSocketExist(kHandSocket)) Hand = Body;
+	if (!Hand)
+	{
+		RemoveProp();  // no visible hand: no floating umbrella
+		return;
+	}
+	if (PropRoot)
+	{
+		if (PropRoot->GetAttachParent() != Hand) PropRoot->AttachToComponent(Hand, FAttachmentTransformRules::SnapToTargetIncludingScale, kHandSocket);
+		PropRoot->SetUsingAbsoluteRotation(true);
+		PropRoot->SetWorldRotation(FRotator::ZeroRotator);
+		return;
+	}
 	UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, kCylinder);
 	UStaticMesh* Cone = LoadObject<UStaticMesh>(nullptr, kCone);
-	if (!Body || !Cylinder || !Cone) return;
+	if (!Cylinder || !Cone) return;
 
 	PropRoot = NewObject<USceneComponent>(Owner);  // unnamed: a re-shown umbrella never clashes with one awaiting GC
-	PropRoot->SetupAttachment(Body, Body->DoesSocketExist(kHandSocket) ? kHandSocket : NAME_None);
+	PropRoot->SetupAttachment(Hand, kHandSocket);
 	PropRoot->SetUsingAbsoluteRotation(true);  // stays upright whatever the hand does
 	PropRoot->RegisterComponent();
 	PropRoot->SetWorldRotation(FRotator::ZeroRotator);

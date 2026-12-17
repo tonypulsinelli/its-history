@@ -243,10 +243,11 @@ Every townsperson now moves their age, baby to elder, on the ANM-10 body.
 ## ANM-13 umbrella in the rain (for NPC-15)
 
 - `UIHAnimRouterComponent::SetHeldProp(FName)` takes `"umbrella"` or None; it is stored in
-  `FIHAnimState::HeldProp`. The town director calls it from `UIHNpcLife::GetPropOf(PersonId)`.
+  `FIHAnimState::HeldProp`. NPC-15 (pending) will have the town director call it from `UIHNpcLife::GetPropOf(PersonId)`.
 - On the ANM-10 body:
   - `UIHPlayerBodyComponent` shows a simple umbrella in `hand_r`, kept upright: an engine basic-shape
-    shaft and a dark canopy 100 cm wide.
+    shaft and a dark canopy 100 cm wide. It follows the hand that is drawn (Characters' age-body copy
+    when there is one) and is left off when no visible hand has `hand_r`.
   - `UIHLocoAnimInstance` lifts the right arm over any walk, idle or activity: the upper arm swings
     45° forward, the forearm bends 80° up, and it fades over a third of a second.
 - No clip row or asset is needed. A real umbrella mesh (free, logged in LICENSES.md) can replace the

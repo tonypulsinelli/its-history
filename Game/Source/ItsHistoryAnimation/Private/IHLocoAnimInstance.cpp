@@ -64,7 +64,7 @@ FCompactPoseBoneIndex FindBone(const FBoneContainer& BC, const TCHAR* Name)
 	return MeshIdx == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : BC.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIdx));
 }
 
-// ANM-13 umbrella hold: right arm raised forward, forearm up, hand by the head.
+// ANM-13 umbrella hold: right arm raised forward, forearm up, hand about shoulder height in front.
 constexpr float kUmbrellaUpperDeg = 45.f;   // upperarm_r swing forward from the idle pose
 constexpr float kUmbrellaLowerDeg = 80.f;   // lowerarm_r bend up
 constexpr float kPropFadePerSec = 3.f;

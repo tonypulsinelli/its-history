@@ -56,7 +56,7 @@ public:
 
 	// NPC-15/ANM-13: a prop this person carries ("umbrella", or None to put it away). The
 	// ANM-10 body shows a simple umbrella in the right hand and raises that arm over any
-	// walk, idle or activity. The town director calls it from UIHNpcLife::GetPropOf.
+	// walk, idle or activity. NPC-15 (pending) will call it from UIHNpcLife::GetPropOf.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	void SetHeldProp(FName InProp);
 
