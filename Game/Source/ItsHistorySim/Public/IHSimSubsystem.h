@@ -218,6 +218,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
 	int32 GetCemetery() const;
 
+	// Town weather events (SIM-25): a storm or flood the sim has rolled, and how many days remain.
+	// False / 0 while the time-skip owns the sim. Lighting reads these for its sky and water.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
+	bool IsStorming() const;
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
+	bool IsFlooded() const;
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
+	int32 StormDaysLeft() const;
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
+	int32 FloodDaysLeft() const;
+
 	// --- focus and verbs -------------------------------------------------
 
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Verbs")

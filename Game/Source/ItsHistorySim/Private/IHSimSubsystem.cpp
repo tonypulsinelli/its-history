@@ -1063,6 +1063,10 @@ TArray<FIHFactView> UIHSimSubsystem::GetRecentFacts(int32 Max, bool bOnlyPlayerR
 int32 UIHSimSubsystem::GetSchool() const { return IsSimReadable() ? Sim->world().school : -1; }
 int32 UIHSimSubsystem::GetTownHall() const { return IsSimReadable() ? Sim->world().townHall : -1; }
 int32 UIHSimSubsystem::GetCemetery() const { return IsSimReadable() ? Sim->world().cemetery : -1; }
+bool UIHSimSubsystem::IsStorming() const { return IsSimReadable() && Sim->stormingNow(); }
+bool UIHSimSubsystem::IsFlooded() const { return IsSimReadable() && Sim->floodedNow(); }
+int32 UIHSimSubsystem::StormDaysLeft() const { return IsSimReadable() ? int32(Sim->stormDaysLeft()) : 0; }
+int32 UIHSimSubsystem::FloodDaysLeft() const { return IsSimReadable() ? int32(Sim->floodDaysLeft()) : 0; }
 
 // --- focus and verbs ------------------------------------------------------
 
