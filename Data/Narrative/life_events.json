@@ -467,7 +467,7 @@
           "id": "child_behind_the_falls_chicken",
           "label": "Chicken out",
           "effects": { "affinity": { "value": -0.03, "with": "other" } },
-          "resultText": "You say your mom will kill you. {other_first} says moms can't kill you if the Falls do it first. It's not a great argument."
+          "resultText": "You say you'll be grounded till you're forty. {other_first} says you can't be grounded if the Falls get you first. It's not a great argument."
         },
         {
           "id": "child_behind_the_falls_redare",
@@ -1223,9 +1223,9 @@
         },
         {
           "id": "teen_fake_id_undertow_coworker",
-          "label": "Get spotted by your mom's coworker",
+          "label": "Get spotted by a family friend",
           "effects": { "affinity": { "value": -0.05, "with": "mother" } },
-          "resultText": "Not a word. Just a soda, and company till your mom comes. Worse than yelling."
+          "resultText": "Not a word. Just a soda, and company till somebody from home comes. Worse than yelling."
         },
         {
           "id": "teen_fake_id_undertow_jukebox",
@@ -5797,6 +5797,80 @@
       ],
       "simStatus": "implemented",
       "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_adoption_day",
+      "stage": "Adult",
+      "alsoStages": ["Elder"],
+      "ageRange": [21, 70],
+      "status": "proposal",
+      "trigger": { "when": ["fact.Adoption of a living self.child within 60 days"], "cast": { "other": "the town clerk" } },
+      "weight": 10.0,
+      "cooldownYears": 0.2,
+      "location": "town_hall",
+      "text": [
+        "Town Hall, a Tuesday, a stack of forms with a sticker on every place to sign. Then the clerk stamps the last one, and {newest_child} is yours.",
+        "The papers are done. {newest_child} stands in the hallway of {house} holding one small bag, looking at everything like it might be taken back."
+      ],
+      "choices": [
+        {
+          "id": "adult_adoption_day_tour",
+          "label": "Give the grand tour of the house",
+          "effects": { "affinity": { "value": 0.05, "with": "child" } },
+          "resultText": "Every room, every closet, the drawer that sticks. {newest_child} picks a favorite stair and sits on it for an hour."
+        },
+        {
+          "id": "adult_adoption_day_diner",
+          "label": "Celebrate at the diner",
+          "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" }, "wealth": -10 },
+          "resultText": "Pancakes at four in the afternoon. The server brings an extra plate and won't say who paid for it."
+        },
+        {
+          "id": "adult_adoption_day_quiet",
+          "label": "Keep the first night quiet",
+          "effects": { "affinity": { "value": 0.04, "with": "household" } },
+          "resultText": "Soup, a lamp left on in the hall, and the door open a crack. Around midnight, from down the hall, a very small 'goodnight.'"
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "SIM-06 (agreed with Sim core 17 Dec): fact.Adoption of a living self.child within 60 days; {newest_child} covers adopted children. Never says why the child needed a home. Fits single parents and couples of any makeup."
+    },
+    {
+      "id": "adult_house_listed",
+      "stage": "Adult",
+      "alsoStages": ["Elder"],
+      "ageRange": [18, 105],
+      "status": "proposal",
+      "trigger": { "when": ["building(self.household.home).listed"], "cast": { "other": "a member of the historical committee" } },
+      "weight": 6.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": [
+        "A committee member is on the porch with a clipboard and a cast-iron plaque. {house} is officially historic now. So, apparently, is your mailbox.",
+        "The town has put {house} on its historic register. There's a plaque by the door and a letter about which colors you may now paint it."
+      ],
+      "choices": [
+        {
+          "id": "adult_house_listed_proud",
+          "label": "Polish the plaque every Sunday",
+          "effects": { "familiarity": { "value": 0.02, "with": "everyone_present" } },
+          "resultText": "People slow down walking past. Some of them read it aloud. You pretend not to be listening from the window."
+        },
+        {
+          "id": "adult_house_listed_grumble",
+          "label": "Read the rules about the paint",
+          "effects": { "wealth": -5 },
+          "resultText": "Twelve approved shades, all of them some kind of beige. You were going to paint it beige anyway. Now it feels like a defeat."
+        },
+        {
+          "id": "adult_house_listed_story",
+          "label": "Ask what the committee knows about the house",
+          "effects": { "learn": { "value": 1 } },
+          "resultText": "More than you did. Who built it, who added the back room, who kept chickens in it during a hard year. The walls feel different afterward."
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "SIM-17 (agreed 17 Dec): building(self.household.home).listed; fires once per household. Plaque text is templates.HeritagePlaque."
     }
   ]
 }

@@ -63,6 +63,7 @@ other `{...}` fails validation. Each maps to sim data (`Sim/Public/ItsHistory/Mo
 | `{job}` | workplace name | `Building::name` of `Person::workplace` |
 | `{father}` | the father in a birth record | `Fact::actors[2]` of a Birth fact |
 | `{child}` | a child's first name | `Person::children` |
+| `{partner}` | the second parent on an adoption record (SIM-06) | `Fact::actors[2]` of an Adoption fact |
 | `{newest_child}` | first name of self's most recently born living child (the newest of all if none live) | SIM-26 `newestChild` |
 | `{children_count}` | number of children | |
 | `{gap}` | years since the soul's last death | `Soul::lastGapYears` |

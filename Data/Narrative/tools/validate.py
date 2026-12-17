@@ -23,7 +23,7 @@ FILES = [
 TOKENS = {
     "name", "first", "surname", "other", "other_first", "teller", "author",
     "player", "age", "year", "born", "died", "cause", "house", "place", "job",
-    "father", "child", "newest_child", "children_count", "gap", "he_she", "him_her", "his_her",
+    "father", "child", "newest_child", "partner", "children_count", "gap", "he_she", "him_her", "his_her",
     "He_She", "His_Her", "relation", "deed",
 }
 
@@ -38,7 +38,7 @@ RECORD_KINDS = {
     "Diary", "Letter", "DeadLetter", "Headstone", "Almanac",
 }
 # Kinds Narrative has asked Sim for: only allowed on a needs_sim legacy template.
-REQUESTED_RECORD_KINDS = {"Will"}  # SIM-07 wills
+REQUESTED_RECORD_KINDS = {"Will", "AdoptionRecord", "HeritagePlaque"}  # SIM-07 wills, SIM-06 adoption, SIM-17 listing
 
 EFFECT_KEYS = {
     "affinity", "familiarity", "romance", "uncanny", "wealth", "education",

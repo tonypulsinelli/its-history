@@ -168,6 +168,7 @@
         { "path": "causeKeys.items[id].diedLine", "context": "The only allowed wording for a death by suicide; never a method." },
         { "path": "templates.*.format", "context": "Layout of a record: fixed header text plus {slot_*} lines the game fills." },
         { "path": "templates.*.body", "context": "Main line of a public record, in the voice of the Town Hall clerk." },
+        { "path": "templates.AdoptionRecord.body.*", "context": "Main line of an adoption record, in the voice of the Town Hall clerk. couple = two parents, single = one parent." },
         { "path": "templates.*.clerkNote", "context": "Clerk's note at the end of a public record." },
         { "path": "templates.*.formatNoEpitaph", "context": "Headstone layout with no epitaph." },
         { "path": "templates.DeathRecord.byCause.*", "context": "Death register line for this cause." },

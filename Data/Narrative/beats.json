@@ -118,7 +118,7 @@
         },
         {
           "id": "sch_bully_playground",
-          "text": "A bigger kid is keeping the tetherball to himself again.",
+          "text": "A bigger kid is hogging the tetherball again.",
           "stage": "child",
           "choices": [
             {
@@ -128,7 +128,7 @@
               "result": "It works, and it costs you something on the playground."
             },
             {
-              "label": "Challenge him to a game",
+              "label": "Challenge them to a game",
               "performance": 0.0,
               "moodlet": "thrilled",
               "result": "You lose, but now it's a game and not a fight. Everyone plays."
@@ -405,7 +405,7 @@
         },
         {
           "id": "sch_driver_ed",
-          "text": "Driver's ed. The instructor's foot hovers over his own brake the entire time.",
+          "text": "Driver's ed. The instructor's foot hovers over the passenger brake the entire time.",
           "stage": "adolescent",
           "choices": [
             {
@@ -415,10 +415,10 @@
               "result": "You pass. The instructor unclenches for the first time since lunch."
             },
             {
-              "label": "Show him what you can do",
+              "label": "Show the instructor what you can do",
               "performance": -0.03,
               "moodlet": "thrilled",
-              "result": "The parking cone will never be the same. Neither will he."
+              "result": "The parking cone will never be the same. Neither will the instructor."
             }
           ]
         },
@@ -517,13 +517,13 @@
               "label": "Call the vet and wait",
               "performance": 0.01,
               "moodlet": "",
-              "result": "The vet arrives in time, just. He looks at you like you should have tried."
+              "result": "The vet arrives in time, just. The look says you should have tried."
             },
             {
               "label": "Wake the farm manager",
               "performance": 0.03,
               "moodlet": "",
-              "result": "He's grumpy for a minute and grateful for a week."
+              "result": "The farm manager is grumpy for a minute and grateful for a week."
             }
           ]
         },
@@ -629,7 +629,7 @@
               "label": "Round them up on foot",
               "performance": 0.04,
               "moodlet": "",
-              "result": "Two hours, one ditch, six heifers. A trucker honks his support."
+              "result": "Two hours, one ditch, six heifers. A trucker honks in support."
             },
             {
               "label": "Call the neighbors",
@@ -757,7 +757,7 @@
               "label": "Wait for the foreman",
               "performance": 0.0,
               "moodlet": "",
-              "result": "He comes, sighs, and clears it the proper way. Ten minutes lost."
+              "result": "The foreman comes, sighs, and clears it the proper way. Ten minutes lost."
             },
             {
               "label": "Kick the housing",
@@ -780,16 +780,16 @@
           "text": "The oldest sawyer says the mill was safer when you could hear yourself think.",
           "choices": [
             {
-              "label": "Ask what he means",
+              "label": "Ask what that means",
               "performance": 0.02,
               "moodlet": "",
-              "result": "He tells you about the fire in the old days. He doesn't tell you who didn't come out."
+              "result": "You hear about the fire in the old days. Not about who didn't come out."
             },
             {
               "label": "Nod and keep working",
               "performance": 0.01,
               "moodlet": "",
-              "result": "He talks anyway. You learn three things about the blade you'll need someday."
+              "result": "The talk goes on anyway. You learn three things about the blade you'll need someday."
             }
           ]
         },
@@ -809,7 +809,7 @@
               "label": "Bring it to the manager yourself",
               "performance": 0.03,
               "moodlet": "",
-              "result": "He listens, which surprises everyone."
+              "result": "The manager listens, which surprises everyone."
             }
           ]
         },
@@ -828,7 +828,7 @@
               "label": "Push back on the order",
               "performance": 0.01,
               "moodlet": "",
-              "result": "The manager says the subdivision won't build itself. Then he gives you two more days."
+              "result": "The manager says the subdivision won't build itself. Then gives you two more days."
             }
           ]
         },
@@ -856,12 +856,12 @@
           "text": "A new kid on the line keeps standing where the boards come off.",
           "choices": [
             {
-              "label": "Show him where to stand",
+              "label": "Show the kid where to stand",
               "performance": 0.04,
               "moodlet": "proud",
-              "result": "He gets it. Twenty years from now he'll tell the next kid the same thing."
+              "result": "The kid gets it. Twenty years from now the next kid will hear the same thing."
             },
-            { "label": "Yell", "performance": 0.01, "moodlet": "", "result": "He moves. He also flinches for a week." }
+            { "label": "Yell", "performance": 0.01, "moodlet": "", "result": "The kid moves. And flinches for a week." }
           ]
         },
         {
@@ -869,16 +869,16 @@
           "text": "A logging truck is backing in and the driver can't see the yard.",
           "choices": [
             {
-              "label": "Guide him in",
+              "label": "Guide the truck in",
               "performance": 0.03,
               "moodlet": "",
-              "result": "Inch by inch. He leans out and gives you a thumbs up and half a sandwich."
+              "result": "Inch by inch. The driver leans out with a thumbs up and half a sandwich."
             },
             {
               "label": "Get out of the way",
               "performance": 0.0,
               "moodlet": "",
-              "result": "He hits the fence post. The fence post has been hit before."
+              "result": "The truck hits the fence post. The fence post has been hit before."
             }
           ]
         },
@@ -897,7 +897,7 @@
               "label": "Tell the foreman",
               "performance": 0.03,
               "moodlet": "",
-              "result": "He's there in a minute, and grateful for the second minute."
+              "result": "The foreman is there in a minute, and grateful for the second minute."
             }
           ]
         },
@@ -969,10 +969,10 @@
               "result": "Signs, rails, guards on everything. The inspector leaves almost disappointed."
             },
             {
-              "label": "Clean what she'll see",
+              "label": "Clean what the inspector will see",
               "performance": 0.02,
               "moodlet": "",
-              "result": "She sees the back lot anyway. Inspectors always see the back lot."
+              "result": "The inspector sees the back lot anyway. Inspectors always see the back lot."
             }
           ]
         },
@@ -1115,13 +1115,13 @@
               "label": "Celebrate",
               "performance": 0.01,
               "moodlet": "thrilled",
-              "result": "She buys everyone in line a soda. Fifty dollars goes fast and well."
+              "result": "Everyone in line gets a soda on the winner. Fifty dollars goes fast and well."
             },
             {
-              "label": "Remind her about her tab",
+              "label": "Mention the tab",
               "performance": 0.02,
               "moodlet": "",
-              "result": "She pays it off and laughs. Twenty-two dollars of joy left."
+              "result": "The tab gets paid off, with a laugh. Twenty-two dollars of joy left."
             }
           ]
         },
@@ -1249,7 +1249,7 @@
               "label": "Ask for help from the back",
               "performance": 0.03,
               "moodlet": "",
-              "result": "The cook comes out wiping his hands. Together you're a machine."
+              "result": "The cook comes out wiping both hands. Together you're a machine."
             }
           ]
         },
@@ -1360,7 +1360,7 @@
               "label": "Work in order: glasses, plates, pans",
               "performance": 0.05,
               "moodlet": "",
-              "result": "The cook stops yelling, which is how he says thank you."
+              "result": "The cook stops yelling, which is the cook's way of saying thank you."
             },
             {
               "label": "Soak everything and hope",
@@ -1471,16 +1471,16 @@
           "minLevel": 4,
           "choices": [
             {
-              "label": "Show her everything",
+              "label": "Show the inspector everything",
               "performance": 0.04,
               "moodlet": "",
-              "result": "She finds one cracked tile and a calendar from last year. You pass."
+              "result": "The inspector finds one cracked tile and a calendar from last year. You pass."
             },
             {
-              "label": "Distract her with pie",
+              "label": "Distract the inspector with pie",
               "performance": 0.01,
               "moodlet": "good_meal",
-              "result": "She eats the pie. She still inspects the walk-in."
+              "result": "The inspector eats the pie, then inspects the walk-in anyway."
             }
           ]
         },
@@ -1545,13 +1545,13 @@
               "label": "Say something",
               "performance": 0.01,
               "moodlet": "",
-              "result": "He apologizes, which nobody has ever heard him do. The kitchen goes quiet out of respect."
+              "result": "An apology. Nobody has ever heard the line cook apologize. The kitchen goes quiet out of respect."
             },
             {
               "label": "Keep your head down",
               "performance": 0.02,
               "moodlet": "",
-              "result": "You wash it. He notices. Next week he brings you a slice of pie."
+              "result": "You wash it. The line cook notices. Next week there's a slice of pie for you."
             }
           ]
         },
@@ -1636,20 +1636,20 @@
         },
         {
           "id": "clinic_old_patient",
-          "text": "An old patient squeezes your hand and says you remind her of someone long gone.",
+          "text": "An old patient squeezes your hand and says you look like someone long gone.",
           "pastLife": true,
           "choices": [
             {
               "label": "Ask who",
               "performance": 0.0,
               "moodlet": "uncanny",
-              "result": "She tells you. It's a name you've never heard, and you know how it ends."
+              "result": "You hear the name. It's one you've never heard, and you know how it ends."
             },
             {
               "label": "Smile and move on",
               "performance": 0.01,
               "moodlet": "",
-              "result": "She watches you all the way down the hall."
+              "result": "The patient watches you all the way down the hall."
             }
           ]
         },
@@ -1716,16 +1716,16 @@
           "text": "A kid with a split chin who will not stop wriggling.",
           "choices": [
             {
-              "label": "Tell him a story while it's done",
+              "label": "Tell a story while it's done",
               "performance": 0.04,
               "moodlet": "proud",
-              "result": "Pirates. Three stitches. He asks for the end of the story on the way out."
+              "result": "Pirates. Three stitches. On the way out, the kid asks for the end of the story."
             },
             {
-              "label": "Hold him still",
+              "label": "Hold the kid still",
               "performance": 0.02,
               "moodlet": "",
-              "result": "It's done fast. He won't forgive you until he's thirty."
+              "result": "It's done fast. You won't be forgiven until the kid is thirty."
             }
           ]
         },
@@ -1768,7 +1768,7 @@
         },
         {
           "id": "clinic_home_visit",
-          "text": "An old farmer won't come in, so the clinic sends someone out to him.",
+          "text": "An old farmer won't come in, so the clinic sends someone out to the farm.",
           "minLevel": 2,
           "choices": [
             {
@@ -1818,7 +1818,7 @@
               "label": "Flag it for the doctor",
               "performance": 0.03,
               "moodlet": "",
-              "result": "The doctor catches it. She thanks you with a look that lasts a long time."
+              "result": "The doctor catches it, and thanks you with a look that lasts a long time."
             }
           ]
         },
@@ -1976,20 +1976,20 @@
         },
         {
           "id": "paper_advertiser",
-          "text": "Your biggest advertiser doesn't want the story about his parking lot running.",
+          "text": "Your biggest advertiser doesn't want the story about the store's parking lot running.",
           "minLevel": 4,
           "choices": [
             {
               "label": "Run it",
               "performance": 0.03,
               "moodlet": "proud",
-              "result": "He pulls his ad for a month and comes back. There's only one paper."
+              "result": "The ad gets pulled for a month, then comes back. There's only one paper."
             },
             {
               "label": "Hold it a week",
               "performance": 0.02,
               "moodlet": "",
-              "result": "He's grateful. You're less sure about yourself."
+              "result": "The advertiser is grateful. You're less sure about yourself."
             }
           ]
         },
@@ -2303,13 +2303,13 @@
               "label": "Charge for the look",
               "performance": 0.01,
               "moodlet": "",
-              "result": "She pays and drives away. The goose returns that night."
+              "result": "The customer pays and drives away. The goose returns that night."
             },
             {
-              "label": "Ask her to do the noise",
+              "label": "Ask for an impression of the noise",
               "performance": 0.02,
               "moodlet": "thrilled",
-              "result": "She does it. The whole shop stops work to watch. It's a belt."
+              "result": "The customer does it. The whole shop stops work to watch. It's a belt."
             }
           ]
         },
@@ -2438,7 +2438,7 @@
               "label": "Make a list and stick to it",
               "performance": 0.03,
               "moodlet": "",
-              "result": "Fair and orderly. The mayor waits his turn, slightly offended."
+              "result": "Fair and orderly. The mayor waits in line, slightly offended."
             }
           ]
         },
@@ -2454,10 +2454,10 @@
               "result": "Nobody's hurt. You pull them out and they ask if you do this a lot. You do."
             },
             {
-              "label": "Send the junior guy",
+              "label": "Send the junior mechanic",
               "performance": 0.01,
               "moodlet": "",
-              "result": "He gets stuck too. Now there are two."
+              "result": "The junior mechanic gets stuck too. Now there are two."
             }
           ]
         },
@@ -2525,7 +2525,7 @@
               "label": "Learn which wrench before they ask",
               "performance": 0.04,
               "moodlet": "proud",
-              "result": "By Friday the Mechanic stops saying the size. He just holds out his hand."
+              "result": "By Friday the Mechanic stops saying the size. Just holds out a hand."
             },
             {
               "label": "Ask when you get a real job",
