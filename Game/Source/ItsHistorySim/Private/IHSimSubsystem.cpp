@@ -1035,21 +1035,30 @@ TArray<FIHRecordView> UIHSimSubsystem::GetReadRecords() const
 	const int32 Me = GetPlayerPerson();
 	if (Me < 0) return Out;
 	const ih::World& W = Sim->world();
-	TSet<int32> ReadFacts;
+	TMap<int32, int64> ReadOn; // fact -> latest day the player read it
 	for (const ih::KnownFact& K : W.person(ih::PersonId(Me)).knowledge)
 	{
-		if (K.source == ih::KnowledgeSource::Read || K.source == ih::KnowledgeSource::PublicRecord) ReadFacts.Add(int32(K.fact));
+		if (K.source != ih::KnowledgeSource::Read && K.source != ih::KnowledgeSource::PublicRecord) continue;
+		int64& D = ReadOn.FindOrAdd(int32(K.fact), int64(K.learnedOn));
+		D = FMath::Max(D, int64(K.learnedOn));
 	}
-	if (ReadFacts.Num() == 0) return Out;
-	for (int32 i = int32(W.records.size()) - 1; i >= 0; --i) // newest first
+	if (ReadOn.Num() == 0) return Out;
+	struct FHit { int32 Record; int64 Day; };
+	TArray<FHit> Hits;
+	for (int32 i = int32(W.records.size()) - 1; i >= 0; --i) // newest written first (tie order)
 	{
 		const ih::Record& R = W.records[size_t(i)];
 		if (R.destroyed || R.condition < W.cfg.knowledge.recordLegibleBelowCondition) continue;
+		int64 Best = -1;
 		for (const ih::FactId F : R.facts)
 		{
-			if (ReadFacts.Contains(int32(F))) { Out.Add(MakeRecordView(R.id)); break; }
+			if (const int64* D = ReadOn.Find(int32(F))) Best = FMath::Max(Best, *D);
 		}
+		if (Best >= 0) Hits.Add({i, Best});
 	}
+	// Newest read first; records read the same day keep newest-written first.
+	Hits.StableSort([](const FHit& A, const FHit& B) { return A.Day > B.Day; });
+	for (const FHit& H : Hits) Out.Add(MakeRecordView(W.records[size_t(H.Record)].id));
 	return Out;
 }
 
