@@ -478,10 +478,6 @@ static void decayRecords(World& w) {
     double rate;
     const Building& where = w.building(r.location == kNone ? w.townHall : r.location);
     const BuildingStage st = stageOf(w, where);
-    // Town Hall burned (SIM-16): sealed letters waiting for their day were in the safe,
-    // and what's filed after the fire is kept elsewhere until it's rebuilt.
-    const bool hallLost = where.id == w.townHall && w.townHallLostOn != kNone;
-    if (hallLost && ((r.kind == RecordKind::DeadLetter && !r.delivered) || r.writtenOn >= w.townHallLostOn)) continue;
     if (st == BuildingStage::EmptyLot) {
       r.destroyed = true;
       continue;
