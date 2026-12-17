@@ -700,7 +700,6 @@ def extract_all(paths):
     out = {}
     errors = []
     positional = []
-    bad_rules = set()
     listed = set()
     for frule in rules["files"]:
         listed.add(frule["file"])
