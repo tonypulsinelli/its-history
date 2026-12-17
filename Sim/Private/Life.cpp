@@ -139,7 +139,12 @@ PersonId giveBirth(World& w, PersonId motherId) {
 
   std::string text = w.nameOf(id) + " was born to " + w.nameOf(motherId);
   if (fatherId != kNone) text += " and " + w.nameOf(fatherId);
-  const FactId f = w.addFact(FactKind::Birth, 0.35, text, {id, motherId, fatherId});
+  const TextRef bornRef =
+      fatherId != kNone
+          ? simLine("fact.born_to_parents",
+                    {textPerson("name", id), textPerson("mother", motherId), textPerson("father", fatherId)})
+          : simLine("fact.born_to_mother", {textPerson("name", id), textPerson("mother", motherId)});
+  const FactId f = w.addFact(FactKind::Birth, 0.35, bornRef, text, {id, motherId, fatherId});
   w.witness(f);
   if (w.eventFeed) {
     SimEvent e;
@@ -149,12 +154,16 @@ PersonId giveBirth(World& w, PersonId motherId) {
     e.household = w.person(id).household;
     e.building = e.household != kNone ? w.household(e.household).home : kNone;
     e.fact = f;
-    e.text = text;
+    e.text = w.fact(f).text; // the rendered line, as the fact reads
     w.emit(std::move(e));
   }
   std::string record;
-  if (!narrBirthRecord(w, id, motherId, fatherId, record)) record = "Birth: " + text + ", " + w.yearLabel() + ".";
-  w.addRecord(RecordKind::BirthRecord, id, kNone, w.townHall, record, {f});
+  if (narrBirthRecord(w, id, motherId, fatherId, record))
+    w.addRecord(RecordKind::BirthRecord, id, kNone, w.townHall, record, {f});
+  else
+    w.addRecord(RecordKind::BirthRecord, id, kNone, w.townHall,
+                simLine("record.birth", {textFact("fact", f), textDay("year", w.today)}),
+                "Birth: " + text + ", " + w.yearLabel() + ".", {f});
 
   w.thisYear.births++;
   w.stats.births++;
@@ -263,7 +272,10 @@ void killBy(World& w, PersonId victim, PersonId killer, const std::string& cause
   const SoulId soul = killer != kNone ? w.person(killer).soul : kNone;
   const std::string text = intentional ? w.nameOf(killer) + " killed " + w.nameOf(victim)
                                        : w.nameOf(victim) + " died in an accident caused by " + w.nameOf(killer);
-  const FactId f = w.addFact(intentional ? FactKind::Killing : FactKind::Death, intentional ? 0.95 : 0.6, text,
+  const TextRef ref = intentional
+                          ? simLine("fact.killed", {textPerson("name", killer), textPerson("other", victim)})
+                          : simLine("fact.died_in_accident", {textPerson("name", victim), textPerson("other", killer)});
+  const FactId f = w.addFact(intentional ? FactKind::Killing : FactKind::Death, intentional ? 0.95 : 0.6, ref, text,
                              {killer, victim}, soul);
   w.witness(f);
   kill(w, victim, cause, intentional ? DeathKind::Killed : DeathKind::Accident);
@@ -350,7 +362,7 @@ void generateTown(World& w) {
   const auto& tc = w.cfg.town;
   const auto& ec = w.cfg.economy;
   w.treasury = ec.startingTreasury;
-  w.addFact(FactKind::Town, 0.9, "The town was founded", {});
+  w.addFact(FactKind::Town, 0.9, simLine("fact.town_founded"), "The town was founded", {});
 
   auto addBuilding = [&](BuildingKind kind, const std::string& name, int def) {
     Building b;

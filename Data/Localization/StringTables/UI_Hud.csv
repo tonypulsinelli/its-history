@@ -1,0 +1,10 @@
+Key,SourceString,Comment,MaxChars
+ui.hud.clock_am,{hour}:{minute} AM,"HUD clock before noon. {hour} = 1-12, {hour24} = 0-23, {minute} = two digits. Use the language's usual clock.",220
+ui.hud.clock_pm,{hour}:{minute} PM,"HUD clock from noon. {hour} = 1-12, {hour24} = 0-23, {minute} = two digits. Use the language's usual clock.",220
+ui.hud.day_friday,Friday,Weekday name on the HUD clock.,220
+ui.hud.day_monday,Monday,Weekday name on the HUD clock.,220
+ui.hud.day_saturday,Saturday,Weekday name on the HUD clock.,220
+ui.hud.day_sunday,Sunday,Weekday name on the HUD clock.,220
+ui.hud.day_thursday,Thursday,Weekday name on the HUD clock.,220
+ui.hud.day_tuesday,Tuesday,Weekday name on the HUD clock.,220
+ui.hud.day_wednesday,Wednesday,Weekday name on the HUD clock.,220

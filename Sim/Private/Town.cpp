@@ -65,7 +65,8 @@ void joinHousehold(World& w, PersonId pid, HouseholdId hh) {
     Person& p = w.person(pid);
     if (!p.hasFlag("leftHome")) p.flags.push_back("leftHome");
     p.leftHomeOn = w.today;
-    const FactId f = w.addFact(FactKind::MovedOut, 0.2, w.nameOf(pid) + " moved out of the family home", {pid});
+    const FactId f = w.addFact(FactKind::MovedOut, 0.2, simLine("fact.moved_out_of_family_home", {textPerson("name", pid)}),
+                               w.nameOf(pid) + " moved out of the family home", {pid});
     w.witness(f);
   }
   if (old != kNone && w.person(pid).soul != kNone)
@@ -126,21 +127,31 @@ void moveHousehold(World& w, HouseholdId hhId, BuildingId house) {
     if (!ours && w.rng.chance(w.cfg.legacy.newOccupantDiscardChance)) r.destroyed = true;
   }
   std::string names;
+  std::vector<PersonId> movers;
   for (PersonId m : hh.members) {
     const Person& p = w.person(m);
     if (p.ageYears(w.today) >= w.cfg.population.adultAge) {
       b.pastOwners.push_back(m);
-      names += (names.empty() ? "" : " and ") + p.fullName();
+      movers.push_back(m);
     }
     if (p.soul != kNone) w.soul(p.soul).homes.push_back(HomeRef{house, b.generation, m});
   }
-  if (names.empty() && !hh.members.empty()) names = w.nameOf(hh.members[0]);
-  const FactId f = w.addFact(FactKind::MovedIn, 0.3, names + " moved into " + b.name, hh.members);
+  if (movers.empty() && !hh.members.empty()) movers.push_back(hh.members[0]);
+  for (size_t i = 0; i < movers.size(); ++i)
+    names += (i == 0 ? "" : i + 1 == movers.size() ? " and " : ", ") + w.nameOf(movers[i]);
+  TextRef moved = textList(simLine("fact.moved_in", {textBuilding("place", int32_t(house))}), "people", movers);
+  const FactId f = w.addFact(FactKind::MovedIn, 0.3, moved, names + " moved into " + b.name, hh.members);
   w.witness(f);
   const PersonId head = hh.members.empty() ? kNone : hh.members[0];
   std::string record;
-  if (!narrDeed(w, house, head, record)) record = "Deed: " + b.name + " to " + names + ", " + w.yearLabel() + ".";
-  w.addRecord(RecordKind::Deed, head, kNone, w.townHall, record, {f});
+  if (narrDeed(w, house, head, record)) {
+    w.addRecord(RecordKind::Deed, head, kNone, w.townHall, record, {f});
+  } else {
+    TextRef deed = textList(simLine("record.deed", {textBuilding("place", int32_t(house)), textDay("year", w.today)}),
+                            "people", movers);
+    w.addRecord(RecordKind::Deed, head, kNone, w.townHall, deed,
+                "Deed: " + b.name + " to " + names + ", " + w.yearLabel() + ".", {f});
+  }
 }
 
 void rehomeOrphans(World& w, HouseholdId hhId) {
@@ -201,8 +212,10 @@ void rehomeOrphans(World& w, HouseholdId hhId) {
       }
   }
   std::string names;
-  for (PersonId k : kids) names += (names.empty() ? "" : " and ") + w.nameOf(k);
-  const FactId f = w.addFact(FactKind::MovedIn, 0.4, names + " were taken in by the " + family + " family", kids);
+  for (size_t i = 0; i < kids.size(); ++i)
+    names += (i == 0 ? "" : i + 1 == kids.size() ? " and " : ", ") + w.nameOf(kids[i]);
+  const TextRef ref = textList(simLine("fact.taken_in", {textKey("family", family)}), "people", kids);
+  const FactId f = w.addFact(FactKind::MovedIn, 0.4, ref, names + " were taken in by the " + family + " family", kids);
   w.witness(f, w.household(target).members);
 }
 
@@ -210,7 +223,8 @@ void emigrate(World& w, PersonId pid) {
   Person& p = w.person(pid);
   if (!p.alive() || p.soul != kNone) return;
   formMemoriesOf(w, pid);
-  const FactId f = w.addFact(FactKind::MovedOut, 0.3, w.nameOf(pid) + " left town", {pid});
+  const FactId f = w.addFact(FactKind::MovedOut, 0.3, simLine("fact.left_town", {textPerson("name", pid)}),
+                             w.nameOf(pid) + " left town", {pid});
   w.witness(f);
   if (w.eventFeed) {
     SimEvent e;
@@ -274,7 +288,9 @@ void yearlyCareers(World& w) {
         p.careerLevel = 0;
         p.careerWorkplace = kNone;
         p.jobBarredUntil = w.today + k.jobBarDays;
-        const FactId f = w.addFact(FactKind::Town, 0.3, w.nameOf(id) + " was let go from " + w.building(was).name, {id});
+        const FactId f = w.addFact(FactKind::Town, 0.3,
+                                   simLine("fact.let_go", {textPerson("name", id), textBuilding("place", int32_t(was))}),
+                                   w.nameOf(id) + " was let go from " + w.building(was).name, {id});
         w.witness(f);
       }
       continue;
@@ -284,8 +300,10 @@ void yearlyCareers(World& w) {
       p.careerLevel++;
       p.careerSince = w.today;
       if (p.careerLevel >= 3) {
-        const FactId f = w.addFact(FactKind::Town, 0.2 + 0.05 * p.careerLevel,
-                                   w.nameOf(id) + " was promoted at " + w.building(p.workplace).name, {id});
+        const FactId f = w.addFact(
+            FactKind::Town, 0.2 + 0.05 * p.careerLevel,
+            simLine("fact.promoted", {textPerson("name", id), textBuilding("place", int32_t(p.workplace))}),
+            w.nameOf(id) + " was promoted at " + w.building(p.workplace).name, {id});
         w.witness(f);
       }
     }
@@ -326,12 +344,25 @@ void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage 
   w.emit(std::move(e));
 }
 
+static const char* stageLineId(BuildingStage s) {
+  switch (s) {
+    case BuildingStage::Pristine: return "fact.now_well_kept";
+    case BuildingStage::Worn: return "fact.now_worn";
+    case BuildingStage::Shabby: return "fact.now_shabby";
+    case BuildingStage::Derelict: return "fact.now_derelict";
+    case BuildingStage::Ruin: return "fact.now_ruin";
+    case BuildingStage::EmptyLot: return "fact.now_empty_lot";
+  }
+  return "fact.now_derelict";
+}
+
 static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage after) {
   emitStage(w, b, before, after);
   if (after <= before) return;
   if (after < BuildingStage::Derelict) return;
   std::string text = b.name + " is now " + toString(after);
-  const FactId f = w.addFact(FactKind::Building, after >= BuildingStage::Ruin ? 0.45 : 0.25, text, {});
+  const FactId f = w.addFact(FactKind::Building, after >= BuildingStage::Ruin ? 0.45 : 0.25,
+                             simLine(stageLineId(after), {textBuilding("place", int32_t(b.id))}), text, {});
   if (b.occupant != kNone) w.witness(f, w.household(b.occupant).members);
   if (after == BuildingStage::EmptyLot) {
     for (auto& r : w.records)
@@ -411,7 +442,8 @@ static void weeklyLandmarks(World& w) {
     l.condition = std::max(0.0, std::min(100.0, l.condition));
     const BuildingStage after = landmarkStage(w, l);
     if (after > before && after >= BuildingStage::Derelict)
-      w.addFact(FactKind::Building, after >= BuildingStage::Ruin ? 0.45 : 0.25, l.name + " is now " + toString(after), {});
+      w.addFact(FactKind::Building, after >= BuildingStage::Ruin ? 0.45 : 0.25,
+                simLine(stageLineId(after), {textKey("place", l.name)}), l.name + " is now " + toString(after), {});
   }
 }
 
@@ -429,14 +461,16 @@ static void openAndCloseLandmarks(World& w) {
       // The town grew back into it.
       w.treasury -= w.cfg.economy.rebuildLandmarkCost;
       l.condition = 80;
-      w.addFact(FactKind::Building, 0.45, l.name + " was rebuilt", {});
+      w.addFact(FactKind::Building, 0.45, simLine("fact.rebuilt", {textKey("place", l.name)}), l.name + " was rebuilt",
+                {});
       st = landmarkStage(w, l);
     }
     const bool standing = st != BuildingStage::Ruin && st != BuildingStage::EmptyLot;
     const bool shouldOpen = pop >= need && standing;
     if (shouldOpen == l.open) continue;
     l.open = shouldOpen;
-    w.addFact(FactKind::Town, 0.6, l.name + (shouldOpen ? " opened its doors" : " closed down"), {});
+    w.addFact(FactKind::Town, 0.6, simLine(shouldOpen ? "fact.opened" : "fact.closed", {textKey("place", l.name)}),
+              l.name + (shouldOpen ? " opened its doors" : " closed down"), {});
   }
 }
 
@@ -465,7 +499,10 @@ static void openAndClose(World& w) {
     }
     if (shouldOpen != b.open) {
       b.open = shouldOpen;
-      const FactId f = w.addFact(FactKind::Town, 0.6, b.name + (shouldOpen ? " opened its doors" : " closed down"), {});
+      const FactId f =
+          w.addFact(FactKind::Town, 0.6,
+                    simLine(shouldOpen ? "fact.opened" : "fact.closed", {textBuilding("place", int32_t(b.id))}),
+                    b.name + (shouldOpen ? " opened its doors" : " closed down"), {});
       (void)f;
     }
   }
@@ -566,7 +603,9 @@ bool applyForJob(World& w, PersonId pid, BuildingId at) {
     out.careerLevel = 0;
     out.careerWorkplace = kNone;
     out.laidOffOn = w.today;
-    const FactId lf = w.addFact(FactKind::Town, 0.2, w.nameOf(weakest) + " lost a place at " + b.name, {weakest});
+    const FactId lf = w.addFact(FactKind::Town, 0.2,
+                                simLine("fact.lost_place", {textPerson("name", weakest), textBuilding("place", int32_t(b.id))}),
+                                w.nameOf(weakest) + " lost a place at " + b.name, {weakest});
     w.witness(lf);
   }
   Person& p = w.person(pid);
@@ -574,7 +613,9 @@ bool applyForJob(World& w, PersonId pid, BuildingId at) {
   p.careerWorkplace = at;
   p.careerLevel = 1;
   p.careerSince = w.today;
-  const FactId f = w.addFact(FactKind::Town, 0.25, w.nameOf(pid) + " was taken on at " + b.name, {pid}, p.soul);
+  const FactId f = w.addFact(FactKind::Town, 0.25,
+                             simLine("fact.taken_on", {textPerson("name", pid), textBuilding("place", int32_t(b.id))}),
+                             w.nameOf(pid) + " was taken on at " + b.name, {pid}, p.soul);
   w.witness(f);
   return true;
 }
@@ -593,7 +634,8 @@ static BuildingId buildOrRebuildHouse(World& w) {
     }
     b.condition = 80;
     emitStage(w, b, before, stageOf(w, b));
-    w.addFact(FactKind::Building, 0.35, b.name + " was rebuilt", {});
+    w.addFact(FactKind::Building, 0.35, simLine("fact.rebuilt", {textBuilding("place", int32_t(b.id))}),
+              b.name + " was rebuilt", {});
     return b.id;
   }
   int houses = 0;
@@ -618,7 +660,8 @@ static BuildingId buildOrRebuildHouse(World& w) {
   b.builtOn = w.today;
   w.buildings.push_back(b);
   emitStage(w, w.buildings.back(), BuildingStage::EmptyLot, stageOf(w, w.buildings.back()));
-  w.addFact(FactKind::Building, 0.35, b.name + " was built", {});
+  w.addFact(FactKind::Building, 0.35, simLine("fact.built", {textBuilding("place", int32_t(b.id))}), b.name + " was built",
+            {});
   return b.id;
 }
 
@@ -737,7 +780,8 @@ static void immigration(World& w) {
       }
     }
     moveHousehold(w, hh, house);
-    const FactId f = w.addFact(FactKind::MovedIn, 0.4, "The " + family + " family moved to town", members);
+    const FactId f = w.addFact(FactKind::MovedIn, 0.4, simLine("fact.family_moved_to_town", {textKey("family", family)}),
+                               "The " + family + " family moved to town", members);
     w.witness(f);
     w.thisYear.immigrants += int(members.size());
     w.stats.immigrants += int(members.size());
@@ -820,7 +864,10 @@ static void flood(World& w) {
   std::string where;
   for (size_t i = 0; i < kc.floodStreets.size(); ++i)
     where += (i == 0 ? "" : i + 1 == kc.floodStreets.size() ? " and " : ", ") + kc.floodStreets[i];
-  const FactId f = w.addFact(FactKind::Town, 0.6, "The river flooded " + (where.empty() ? std::string("the low streets") : where), actors);
+  const TextRef ref = kc.floodStreets.empty() ? simLine("fact.flood_low_streets")
+                                              : textKeys(simLine("fact.flood"), "streets", kc.floodStreets);
+  const FactId f = w.addFact(FactKind::Town, 0.6, ref,
+                             "The river flooded " + (where.empty() ? std::string("the low streets") : where), actors);
   w.witness(f);
 }
 
@@ -835,7 +882,7 @@ void weeklyTownLife(World& w) {
     if (it != w.townEventsHeld.end() && it->second >= windowStart) continue; // already on this year
     if (w.population() < e.minPopulation) continue; // too small a town this week
     w.townEventsHeld[e.name] = w.today;
-    w.addFact(FactKind::Town, 0.3, e.title + " was held", {});
+    w.addFact(FactKind::Town, 0.3, simLine("fact.town_event_held", {textKey("event", e.title)}), e.title + " was held", {});
   }
   // Weather: exactly one World::rng draw per week, whatever the season or the town.
   // u < storm chance is a storm (for the week); u < chance x floodShareOfStorms also floods.

@@ -587,6 +587,45 @@ struct ITSHISTORYUI_API FIhDayRowVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bGood = false; // habit helps health
 };
 
+// Notebook "Finds" (UI-26): records this life has read that a past self left or
+// that tell of one, and past homes this life has felt. Words from Libs/UI Finds.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhFindVM
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 RecordId = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Heading;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Title;
+	// The record's words as the sim wrote them, line breaks kept.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Body;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Meta;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Wear;
+	// About or by a past self: Echo amber.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEcho = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText EchoLine;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhFoundHomeVM
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BuildingId = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Name;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Line;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhFindsVM
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Header;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Empty;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEmpty = true;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhFindVM> Finds;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText HomesHeader;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhFoundHomeVM> Homes;
+};
+
 USTRUCT(BlueprintType)
 struct ITSHISTORYUI_API FIhDayPlanVM
 {

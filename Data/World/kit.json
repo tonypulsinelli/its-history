@@ -659,6 +659,46 @@
       ],
       "wall_layer": "siding",
       "_note": "Barn-like shed for Lumber Mill / Auto Shop; door variant 'double' as roller doors."
+    },
+    "farmhouse": {
+      "footprint": [
+        2,
+        4
+      ],
+      "storeys": [
+        2,
+        2
+      ],
+      "facade": [
+        [
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Door_1x1",
+          "SM_Wall_Window_1x1"
+        ],
+        [
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1"
+        ]
+      ],
+      "roof": "gable",
+      "extras": [
+        "SM_Porch_1x1",
+        "SM_Chimney",
+        "SM_Steps_1x1",
+        "SM_Mailbox"
+      ],
+      "wall_layer": "siding",
+      "siding_pick": "siding",
+      "trim_pick": "trim",
+      "roof_pick": [
+        "shingle",
+        "slate"
+      ],
+      "_fit": "1200 x 600 body + 200 porch (steps inside it) = 800 deep, 50 cm yard each side, in the 1300 x 1100 Workplace lot. Two house storeys (storey 300, not the commercial 400): floor tops at z 40 and 360 like House A.",
+      "_note": "Hollow Creek Farms (the farm co-op). Facade cells along actor X centred at -450, -150, +150, +450: ground floor windows at -450 and -150, door at +150, window at +450; upper floor windows in all four. Windows are SM_Wall_Window_1x1 (glass 120 x 150, sill 90) centred in their cell. Interiors' room plan: Data/Interiors (INT-09)."
     }
   },
   "assembly": {
@@ -696,7 +736,8 @@
         "Newspaper": "storefront",
         "Diner": "diner",
         "Lumber Mill": "workshop",
-        "Auto Shop": "workshop"
+        "Auto Shop": "workshop",
+        "Hollow Creek Farms": "farmhouse"
       }
     },
     "not_sim_buildings": "church (and the street itself) are town dressing in the World art sub-level of Wren Street, not sim buildings.",

@@ -30,7 +30,7 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **VFX** — Niagara: weather particles, leaves, dust, smoke, the Echo amber glow, the time-skip transition | `Game/Content/ItsHistory/VFX/`, `Game/Source/ItsHistoryVFX/` (built with Slice), `SourceArt/VFX/`, `Libs/VFX/`, `Data/VFX/`, runner entries `Game/Scripts/ith_vfx_*.py` | `Sim/Public/`, `Data/World/`, `Data/Lighting/` (weather state; VFX never decides weather), Cinematics' time-skip progress, UI's Echo colour |
 | **Pipeline and Performance** — packaged builds, asset and licence validation, shot diffs, runner tooling | `Tools/Pipeline/` (asset and licence validator, packaging, shot diffs; its tests run in `local-ci.sh`), runner entries `Game/Scripts/ith_pipeline_*.py` (Slice OKs each), `Docs/Studios/pipeline.md`; shares QA-12 perf budgets with QA | everything |
 | **Vehicles and Traffic** — cars, buses and bikes of a blended modern/80s-90s town, traffic on Town's roads, parked cars on lots | `Game/Content/ItsHistory/Vehicles/`, `Game/Source/ItsHistoryVehicles/` (built with Slice), `SourceArt/Vehicles/`, `Libs/Vehicles/` (traffic planner, sim-core rules), `Data/Vehicles/` (vehicle roster, traffic tuning), runner entries `Game/Scripts/ith_veh_*.py` | `Data/Town/` (roads, lots), `Data/NPC/`, `Sim/Public/`, `Data/Lighting/` |
-| **Localization** — string tables and translations for every player-facing text, font coverage, text-length checks | `Data/Localization/` (string tables per language, glossary), `Libs/Localization/` (engine-free text formatter: plurals, gender, ordinals, pseudo-loc; sim-core rules), `Game/Content/ItsHistory/Localization/`, `Tools/Localization/` (extraction and length checks; tests run in `local-ci.sh`), `Docs/Studios/localization.md` | `Data/Narrative/`, `Libs/UI/`, `Game/Source/ItsHistoryUI/`, UI fonts |
+| **Localization** — string tables and translations for every player-facing text, font coverage, text-length checks | `Data/Localization/` (string tables per language, glossary), `Libs/Localization/` (engine-free text formatter: plurals, gender, ordinals, pseudo-loc; sim-core rules), `Game/Content/ItsHistory/Localization/`, `Tools/Localization/` (extraction and length checks; tests run in `local-ci.sh`), `Docs/Studios/localization.md`, runner entries `Game/Scripts/ith_loc_*.py` and `Game/Config/Localization/` (the Unreal gather target; LOC writes, Slice reviews) | `Data/Narrative/`, `Libs/UI/`, `Game/Source/ItsHistoryUI/`, UI fonts |
 | **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
 
 Each studio may also write its own page at `Docs/Studios/<studio>.md`.
@@ -201,6 +201,16 @@ Checks still run, for free:
   `.github/local-ci.sh Libs/UI`, but a change to `Sim/`, `Config/`, `Data/`
   or `CMakeLists.txt` needs the full run, because every lib compiles the sim.
   Paste its last lines (`LOCAL CI PASSED at <sha>`) into the PR's Proof.
+  The full run also builds nested standalone projects (such as
+  `Tools/QA/LibFuzz`) and a one-exe link check that fails on symbol clashes
+  between libs. `--changed` picks what your branch touched; a run that stays
+  partial prints `LOCAL CI (changed only) PASSED`, which is a pre-push check,
+  not merge proof.
+- **Localization never fails other studios.** `local-ci.sh` runs
+  `loc.py check`: broken CSVs and pseudo-loc disagreement fail, but text
+  drift, new overflows and new hard-coded strings from other studios only
+  print `loc check WARNING`. Localization runs `--strict` on its own PRs and
+  picks the warnings up.
 - **MSVC, on Tony's PC:** Slice's runner builds the Unreal project, which
   compiles the sim and every wrapped lib with MSVC and prints the hashcheck.
   Any PR that touches `Sim/`, `Libs/` or `Game/` needs a PC build before it

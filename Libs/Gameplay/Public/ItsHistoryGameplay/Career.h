@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ihg {
 
@@ -50,5 +51,26 @@ CareerOutcome applySeason(const CareerConfig& c, CareerState& s, double performa
 double wageMultiplier(const CareerConfig& c, int level);
 // Title for a level at a workplace ("" when no ladder is defined).
 std::string jobTitle(const GameplayConfig& cfg, const std::string& workplace, int level);
+
+// --- Looking for work (GPL-12) ---------------------------------------------------------
+// The sim hires (PlayerApi::applyForJob, SIM-23); these only choose when to ask
+// and where. SimJobs.h builds the openings from a running sim.
+
+// A workplace the sim would take the player at, apart from free places: open,
+// schooled enough, not the player's own. In the sim's buildings order.
+struct JobOpening {
+  int building = -1;               // ih::BuildingId
+  double wage = 1.0;               // WorkplaceDef::wageMultiplier
+  int freeSlots = 0;               // jobSlots less the workers who stay (retiring ones don't)
+  double weakestPerformance = 2.0; // the weakest staying worker's sim performance; > 1 when none
+};
+
+// Index into `openings` of the place to apply at, or -1: a place with a free
+// slot, best wage first; else (with outdoWeakest) a full place whose weakest
+// worker the player outperforms, best wage first. Ties go to the earlier entry.
+int pickOpening(const std::vector<JobOpening>& openings, double myPerformance, bool outdoWeakest);
+
+// Whether to ask for work this season: roll01(seed, season, "job_hunt") < chance.
+bool applyThisSeason(double chance, uint64_t personSeed, int64_t season);
 
 } // namespace ihg

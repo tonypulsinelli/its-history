@@ -181,6 +181,14 @@ static void testDeterminism() {
   CHECK(roomKindFromString("landing", k) && k == RoomKind::Hall);
   CHECK(roomKindFromString("back_room", k) && k == RoomKind::BackRoom);
   CHECK(!roomKindFromString("attic", k));
+  CHECK(roomKindFromString("corridor", k) && k == RoomKind::Hall);
+  CHECK(roomKindFromString("back_hall", k) && k == RoomKind::Hall);
+  CHECK(roomKindFromString("washroom", k) && k == RoomKind::Bath);
+  CHECK(roomKindFromString("storeroom", k) && k == RoomKind::BackRoom);
+  CHECK(roomKindFromString("diner_kitchen", k) && k == RoomKind::Kitchen);
+  CHECK(roomKindFromString("shop", k) && k == RoomKind::Workplace);
+  CHECK(roomKindFromString("diner", k) && k == RoomKind::Workplace);
+  CHECK(roomKindFromString("staff_room", k) && k == RoomKind::Workplace);
   for (int i = 0; i < int(RoomKind::Count); ++i) CHECK(roomKindFromString(toString(RoomKind(i)), k) && int(k) == i);
 }
 

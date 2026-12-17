@@ -98,8 +98,9 @@ public:
 	void SetObstacles(const TArray<FVector>& PositionsCm, float RadiusCm = 60.f);
 
 	/**
-	 * Hook: NPC life's drives and bike rides for played day DayIndex
-	 * (UIHNpcLife::GetJourneys, Mode Drive/Bike, skip 0 m rows). Homes it names drive
+	 * Hook: NPC life's drives and bike rides for played day DayIndex. Normally not
+	 * needed: the subsystem pulls UIHNpcLife::GetJourneys itself on every new day;
+	 * a push for a day overrides the pull. Homes it names drive
 	 * exactly these instead of the guessed trips (ihveh::mergeNpcDrives). Kept until the
 	 * day changes. Call it at the start of the played day: a call for the current day
 	 * re-plans the rest of it, and cars already on the road restart where their next trip leaves.
@@ -122,6 +123,8 @@ public:
 
 private:
 	void LoadData();
+	/** Takes today's Drive/Bike journeys from UIHNpcLife (GetJourneys) unless someone pushed them. */
+	void PullNpcDrives(int32 DayIndex);
 	bool Rebuild(const FIHDate& Date, UIHSimSubsystem& Sim);
 	void ReadConditions(int32 Week);
 	float ClockHour(const UIHSimSubsystem& Sim) const;
@@ -139,6 +142,7 @@ private:
 
 	TArray<FIHVehNpcDrive> NpcDrives;
 	int32 NpcDrivesDay = -1;
+	bool bNpcDrivesPushed = false;
 
 	int32 BuiltDay = -1;
 	int32 BuiltRun = -1;

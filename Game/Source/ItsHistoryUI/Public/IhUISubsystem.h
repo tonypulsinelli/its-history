@@ -214,6 +214,10 @@ public:
 	bool SkipAhead();
 	UFUNCTION(BlueprintCallable, Category = "It's History|Gameplay")
 	void LiveOutTheYears();
+	// Notebook "Finds" (UI-26): records this life has read that touch a past self
+	// or anyone, newest first with Echo amber on top, and past homes felt this life.
+	UFUNCTION(BlueprintPure, Category = "It's History|Notebook")
+	FIhFindsVM GetFinds() const;
 	// "Your day" (UI-09). The plan is empty (bAvailable false) without a life.
 	UFUNCTION(BlueprintPure, Category = "It's History|Gameplay")
 	FIhDayPlanVM GetDayPlan() const;
@@ -499,6 +503,11 @@ private:
 	bool bNearbyExternal = false;
 	// A past-life home within reach of the player's character (RefreshNearbyFromWorld).
 	FText NearbyPlaceEcho;
+	// UI-26: this life's finds. Homes whose echo this life felt, in order; and,
+	// until Slice's GetReadRecords is on main, the records read through verbs.
+	TArray<int32> FeltHomeIds;
+	TArray<int32> ReadRecordIds;
+	void ResetLifeFinds();
 
 	// This life's omens, refreshed from the sim (raw path) or from the Almanac
 	// record and the sim's omen facts (contract path).

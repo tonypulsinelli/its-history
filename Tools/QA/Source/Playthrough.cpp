@@ -189,6 +189,7 @@ RunRow playRun(const SimConfig& cfg, const std::string& policyName, uint64_t see
       if (opt.saveCheck && sim.state() == RunState::Afterlife && !copy) {
         ++row.saveChecks;
         const std::string bytes = sim.save();
+        row.saveBytesMax = std::max(row.saveBytesMax, bytes.size());
         copy.reset(new Simulation(cfg, seed));
         prepare(*copy, copyLikeness, "loaded copy");
         std::string err;
@@ -230,6 +231,9 @@ RunRow playRun(const SimConfig& cfg, const std::string& policyName, uint64_t see
   row.records = int(w.records.size());
   row.peopleEver = int(w.people.size());
   row.wallSec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+  // After the clock stops, so wall_s (and ms per sim year) never includes this save.
+  row.saveBytesFinal = sim.save().size();
+  row.saveBytesMax = std::max(row.saveBytesMax, row.saveBytesFinal);
   return row;
 }
 

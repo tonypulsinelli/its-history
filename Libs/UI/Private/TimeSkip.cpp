@@ -2,6 +2,8 @@
 // on purpose (bible: changes are discovered by walking around, not listed).
 #include "UICommon.h"
 
+#include "ItsHistoryUI/UIText.h"
+
 namespace ih {
 namespace ui {
 
@@ -50,11 +52,11 @@ std::string skipCultureLine(const char* name, double delta) {
   if (std::fabs(delta) < 0.05) return std::string();
   const bool up = delta > 0;
   const std::string n(name);
-  if (n == "Trust") return up ? "People trust each other more than they did." : "People trust each other less.";
-  if (n == "Romance") return up ? "Love is in fashion." : "Fewer people fall in love here now.";
-  if (n == "Prosperity") return up ? "The town is doing well." : "Money is tighter than it was.";
-  if (n == "Fear") return up ? "People keep their doors locked now." : "The town breathes easier.";
-  if (n == "Memory") return up ? "The town keeps its stories." : "The town is forgetting.";
+  if (n == "Trust") return tr(up ? "ui.timeskip.trust_up" : "ui.timeskip.trust_down");
+  if (n == "Romance") return tr(up ? "ui.timeskip.romance_up" : "ui.timeskip.romance_down");
+  if (n == "Prosperity") return tr(up ? "ui.timeskip.prosperity_up" : "ui.timeskip.prosperity_down");
+  if (n == "Fear") return tr(up ? "ui.timeskip.fear_up" : "ui.timeskip.fear_down");
+  if (n == "Memory") return tr(up ? "ui.timeskip.memory_up" : "ui.timeskip.memory_down");
   return std::string();
 }
 
@@ -92,30 +94,30 @@ TimeSkipVM buildTimeSkip(const TownSnapshot& before, const World& after, SoulId 
     const std::string name = safeText(b.name);
     const BuildingStage now = detail::buildingStage(after, b);
     if (size_t(b.id) >= before.buildings.size()) {
-      changes.push_back({b.id, BuildingChangeKind::Built, false, name + " was built.", 40});
+      changes.push_back({b.id, BuildingChangeKind::Built, false, tr("ui.timeskip.built", {{"name", name}}), 40});
       continue;
     }
     const TownSnapshot::BuildingState& was = before.buildings[size_t(b.id)];
     if (b.generation > was.generation) {
       changes.push_back({b.id, BuildingChangeKind::Rebuilt, was.pastHome,
-                         was.pastHome ? "Your old house, " + name + ", was torn down and rebuilt." : name + " was rebuilt.",
+                         tr(was.pastHome ? "ui.timeskip.old_house_rebuilt" : "ui.timeskip.rebuilt", {{"name", name}}),
                          was.pastHome ? 130 : 60});
       continue;
     }
     if (was.open != b.open && b.kind != BuildingKind::House) {
       changes.push_back({b.id, b.open ? BuildingChangeKind::Opened : BuildingChangeKind::Closed, false,
-                         b.open ? name + " opened its doors." : name + " closed down.", 50});
+                         tr(b.open ? "ui.timeskip.opened" : "ui.timeskip.closed", {{"name", name}}), 50});
     }
     if (was.stage != now) {
       const int delta = int(now) - int(was.stage);
       const int mag = delta < 0 ? -delta : delta;
       if (!was.pastHome && now < BuildingStage::Derelict && delta > 0) continue; // ordinary wear
       std::string text;
+      const std::vector<TextArg> args = {{"name", name}, {"stage", buildingStageText(now)}};
       if (was.pastHome)
-        text = delta > 0 ? "Your old house, " + name + ", is " + toString(now) + " now."
-                         : "Your old house, " + name + ", is " + toString(now) + " again.";
+        text = tr(delta > 0 ? "ui.timeskip.old_house_stage_now" : "ui.timeskip.old_house_stage_again", args);
       else
-        text = delta > 0 ? name + " is " + toString(now) + " now." : name + " was fixed up.";
+        text = tr(delta > 0 ? "ui.timeskip.stage_now" : "ui.timeskip.fixed_up", args);
       changes.push_back({b.id, BuildingChangeKind::StageChanged, was.pastHome, text,
                          (was.pastHome ? 100 : 20) + mag * 5});
     }
@@ -142,17 +144,19 @@ TimeSkipVM buildTimeSkip(const TownSnapshot& before, const World& after, SoulId 
     n.id = k.id;
     n.name = detail::fullNameOf(after, k.id);
     n.label = k.label;
-    n.labelText = toString(n.label);
+    n.labelText = relationLabelText(n.label);
     n.alive = p.alive();
     n.leftTown = p.emigrated;
     n.birthYear = after.yearOf(p.birthDay);
     n.deathYear = p.deathDay != kNone ? after.yearOf(p.deathDay) : 0;
     // Someone who left town is not ageing here: their age when they left.
     n.ageNow = detail::ageYearsAt(p, p.emigrated ? detail::departureDay(after, k.id, before.day) : after.today);
-    n.line = n.name + " (" + n.labelText + "). ";
-    if (n.alive) n.line += "Still here, " + std::to_string(n.ageNow) + " now.";
-    else if (n.leftTown) n.line += "Left town, aged " + std::to_string(n.ageNow) + ".";
-    else n.line += "Died in " + after.yearLabel(p.deathDay) + ", aged " + std::to_string(n.ageNow) + ".";
+    const std::vector<TextArg> args = {{"name", n.name}, {"relation", n.labelText}, {"age", n.ageNow}};
+    if (n.alive) n.line = tr("ui.timeskip.knew_alive", args);
+    else if (n.leftTown) n.line = tr("ui.timeskip.knew_left", args);
+    else
+      n.line = tr("ui.timeskip.knew_died",
+                  {{"name", n.name}, {"relation", n.labelText}, {"age", n.ageNow}, {"year", after.yearLabel(p.deathDay)}});
     n.line = safeText(n.line);
     vm.peopleYouKnew.push_back(n);
   }

@@ -193,3 +193,63 @@ children read at adult size). Same skeleton as the clips, so nothing is retarget
 - Missing mesh or clips: one warning in the log, the pegs stay. The log line
   `ih.anim.body: N clips under ...; idle X, walk Y, run Z` names what it picked.
 - Stopgap until MetaHuman bodies and Motion Matching (ANM-03) land; the sim hash is untouched.
+
+## ANM-12 age movement on the body
+
+Every townsperson now moves their age, baby to elder, on the ANM-10 body.
+- **Who fills it:** the router fills its age motion itself from the person's age and
+  `FIHCharacterLook::BodyMass` through `UIHCharacterLooks::AgeMotionFor` (Characters' `ihc::motionFor`
+  on the compiled-in `defaultAgeMotion()`, kept equal to `Data/Characters/age_motion.json` by test), refreshed when age moves a week. The look's Posture still
+  joins Stoop. A caller of `SetAgeMotionFull`/`SetAgeMotion` takes over for good (fitness, injuries).
+- **What the body does** (`UIHLocoAnimInstance`, after the GASP idle/walk/run blend):
+  - Stoop bends spine_01..05 forward up to 42° at Stoop 1; neck and head counter-rotate so the head
+    comes back up (about 15% of the bend left as a droop).
+  - Arm swing below the adult 0.65 pulls the arms toward the idle pose (at most 85%).
+  - `PlayRateScale` (1 / stride) makes shorter, quicker steps.
+  - Bounce above the adult 0.45 lifts the pelvis twice per stride (6 cm per unit over adult: about
+    2 cm for a 13 year old, up to 3 cm for a slight child).
+  - ToddleWobble rolls the pelvis up to 7° per stride, with a slow sway when idle.
+- **Cvars:**
+  - `ih.anim.agepose 0` turns the layer off for an A/B view.
+  - `ih.anim.age.override <years>` makes the PLAYER move as if that age (motion only, the look's
+    posture ignored; size, stage and clips still follow the sim). Use it for PC proof shots, e.g. 8, 15 and 85, with `ih.anim.body 2`
+    so the townsfolk show their own ages.
+- **Limits:** the clips are still GASP's adult loops; the layer shapes them. Real child, teen and
+  elder takes (100STYLE "Old", keyframed toddlers) slot in through the router rows later.
+
+## ANM-04 everyday clips on the body
+
+- **What plays:** when the sim or director sets `ActivityAnim`, the router resolves the row. `UIHLocoAnimInstance`
+  then plays that row's clip on its own skeleton. It fades in over 0.25 s, loops at the row's PlayRate, and fades
+  out before the next row. The age layer still applies (an elder stays stooped while talking). Arm damping fades
+  out as an activity fades in.
+- **How the clip is found:** through `UIHAnimRouterComponent::GetActivityClipFor(Skeleton)`, which calls
+  `UIHAnimCatalogSubsystem::FindClipOnSkeleton`. It uses the same names as `FindClip`, but only a clip on that
+  skeleton counts.
+- **Clip folders:**
+  - The body is GASP's UEFN mannequin, so its copies live in `Retargeted/UEFN/Mixamo` and `Retargeted/UEFN/UAL`.
+  - The MetaHuman copies stay in `Retargeted/Mixamo` and `Retargeted/UAL`.
+- **Pipeline (PC):**
+  1. Run `ith_anim_import_mixamo` again. It keeps the clips and adds `RTG_IH_Mixamo_to_UEFN`, which targets the
+     mannequin IK rig picked by name (env `ITH_UEFN_IKRIG` overrides).
+  2. Then run `ith_anim_retarget` with `ITH_ANM_JOBS=mixamo_everyday_uefn` (job disabled until that first run
+     proves the retargeter).
+- **UAL:** `ith_anim_import_ual` also builds `RTG_IH_UAL_to_UEFN`. Job `ual_cc0_uefn` (disabled) puts the mapped UAL clips
+  in `Retargeted/UEFN/UAL`; run it with `ITH_ANM_JOBS=ual_cc0_uefn` after the FBX x100 import.
+- **Off switch:** `ih.anim.activity 0` turns the activity clips off (locomotion only).
+- Plain `FindClip` (the router's `CurrentClip`, death plans) skips `Retargeted/UEFN/*`: those copies are for the body only.
+- A missing clip is looked up again every 2 s while the row holds (the catalog may still be loading).
+
+## ANM-13 umbrella in the rain (for NPC-15)
+
+- `UIHAnimRouterComponent::SetHeldProp(FName)` takes `"umbrella"` or None; it is stored in
+  `FIHAnimState::HeldProp`. NPC-15 (pending) will have the town director call it from `UIHNpcLife::GetPropOf(PersonId)`.
+- On the ANM-10 body:
+  - `UIHPlayerBodyComponent` shows a simple umbrella in `hand_r`, kept upright: an engine basic-shape
+    shaft and a dark canopy 100 cm wide. It follows the hand that is drawn (Characters' age-body copy
+    when there is one) and is left off when no visible hand has `hand_r`.
+  - `UIHLocoAnimInstance` lifts the right arm over any walk, idle or activity: the upper arm swings
+    45° forward, the forearm bends 80° up, and it fades over a third of a second.
+- No clip row or asset is needed. A real umbrella mesh (free, logged in LICENSES.md) can replace the
+  basic shapes later. The engine `/Engine/BasicShapes` meshes are loaded at runtime, as the shot director
+  and Build preview already do.
