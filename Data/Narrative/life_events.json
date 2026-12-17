@@ -1494,14 +1494,14 @@
         {
           "id": "adult_buy_house_known",
           "label": "Take the stairs you somehow already know",
-          "requires": ["{house} in soul.homes"],
+          "requires": ["self.household.home in soul.homes"],
           "effects": { "uncanny": 0.03, "achievementProgress": { "achievement": "Home Again", "amount": 1 } },
           "resultText": "You skip the third stair without looking. The realtor notices. The third stair has always creaked."
         }
       ],
       "simStatus": "needs_sim",
       "alsoStages": ["Elder"],
-      "note": "QA-31c: 'self.household.home == none' could never hold right after a purchase. Now on SIM-31's deed.boughtBy(self.household) within 30 days (a Deed for a move into a house; not a bare lot or an inheritance). The sim already writes the deed, the money and the MovedIn fact, so the scene adds none of them."
+      "note": "QA-31c: 'self.household.home == none' could never hold right after a purchase. Now on SIM-32's deed.boughtBy(self.household) within 30 days (#293): a Deed to self's household for a move into a house; a bare lot doesn't count, and an heir moving in does. The sim already writes the deed, the money and the MovedIn fact, so the scene adds none of them."
     },
     {
       "id": "adult_calloway_objection",
@@ -5880,7 +5880,7 @@
       "cooldownYears": 99,
       "location": "town_hall",
       "text": [
-        "Town Hall burned in the night. By morning it's a black shell on Main Street, still ticking as it cools. The basement archive went with it: births, deaths, deeds, letters. All of it.",
+        "Town Hall burned in the night. By morning it's a black shell on Main Street, still ticking as it cools. The basement archive went with it: births, deaths, deeds. Nearly all of it.",
         "Where Town Hall stood there's a fence, a smell that won't leave, and a hand-lettered sign taped to it: COUNCIL MEETS AT THE DINER UNTIL FURTHER NOTICE."
       ],
       "choices": [
@@ -5903,8 +5903,8 @@
           "resultText": "Half the town is out there in coats over pajamas. Somebody brings coffee. Nobody says much. It's the most together the town has been in years."
         }
       ],
-      "simStatus": "implemented",
-      "note": "QA-31 / SIM-16 (Allegedly): Town Hall can burn (rare civic event, about 0.2% a year) and stand as an EmptyLot until the treasury rebuilds it about 6 years later. Public records kept there are lost; the Almanac is permanent and survives. Fires once per life while the lot is empty. Sealed letters waiting for their day survive the fire."
+      "simStatus": "needs_sim",
+      "note": "QA-23 (#299, Allegedly): Town Hall can burn in hard times (about 2% a year then) and stands as an EmptyLot until the treasury can pay and times recover, or 20 years pass. Public records kept there are lost; sealed letters waiting for their day and the Almanac survive. building(town_hall).stage is parsed on main but only evaluated from #299, so this waits on it. Fires once per life while the lot is empty."
     }
   ]
 }
