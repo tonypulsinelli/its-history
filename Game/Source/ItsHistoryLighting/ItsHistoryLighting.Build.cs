@@ -40,6 +40,12 @@ public class ItsHistoryLighting : ModuleRules
 				RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/Lighting/" + Path.GetFileName(File), File, StagedFileType.NonUFS);
 			}
 		}
+		// LGT-16: World art's per-life grades (Data/World/grades.json), read by AIHLightingAtmosphere.
+		string Grades = Path.Combine(RepoRoot, "Data", "World", "grades.json");
+		if (File.Exists(Grades))
+		{
+			RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/World/grades.json", Grades, StagedFileType.NonUFS);
+		}
 
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "ItsHistorySim"

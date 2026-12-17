@@ -558,61 +558,61 @@
         "id": "beloved",
         "kind": "friends",
         "param": 8,
-        "text": "Be loved by eight friends at once."
+        "text": "Eight at your table at once, and every one of them glad you came."
       },
       {
         "id": "sworn_enemy",
         "kind": "enemy",
         "param": 0,
-        "text": "Make an enemy who would see you buried."
+        "text": "Someone in this town will hate you, and you'll hate them right back."
       },
       {
         "id": "vows",
         "kind": "married",
         "param": 0,
-        "text": "Take vows before the whole town."
+        "text": "Say \"I do\" where it counts, and let the clerk write it down."
       },
       {
         "id": "heir",
         "kind": "child",
         "param": 3,
-        "text": "Bring three children into the world."
+        "text": "Bring three children into the world, and learn all their names."
       },
       {
         "id": "old_bones",
         "kind": "age",
         "param": 80,
-        "text": "See eighty winters."
+        "text": "See eighty winters, and complain about most of them."
       },
       {
         "id": "ink",
         "kind": "diaries",
         "param": 25,
-        "text": "Fill twenty-five diaries with your days."
+        "text": "Twenty-five diaries in your own hand, kept under your own roof."
       },
       {
         "id": "own_grave",
         "kind": "past_headstone",
         "param": 0,
-        "text": "Stand where your old bones lie."
+        "text": "Stand at a stone on the bluff that has been expecting you."
       },
       {
         "id": "own_hand",
         "kind": "past_record",
         "param": 0,
-        "text": "Read words written by a hand that was once yours."
+        "text": "Read a page in handwriting you'd swear was your own."
       },
       {
         "id": "own_name",
         "kind": "past_story",
         "param": 0,
-        "text": "Hear yourself spoken of by someone who never met you."
+        "text": "Hear a secondhand story about someone you'll recognize too well."
       },
       {
         "id": "old_roof",
         "kind": "home_again",
         "param": 0,
-        "text": "Sleep again under an old roof."
+        "text": "Live under a roof that already knows where you keep the spoons."
       }
     ]
   },

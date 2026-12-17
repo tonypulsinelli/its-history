@@ -13,7 +13,7 @@ translations and files a card instead of editing source text (see `Docs/STUDIOS.
 |---|---|
 | `Libs/Localization/` | Engine-free C++17 (sim-core rules): `format()` in UE `FText::Format` syntax with `plural`, `ordinal` and `gender`; CLDR plural rules for 22 cultures; `pseudoLocalize()`; length measure; string-table CSV reader/writer; CLI `its_history_loc_cli`. Libs/UI may link it; `Sim/` never does (Sim emits ids and args). |
 | `Tools/Localization/loc.py` | `extract`, `pseudo`, `budgets`, `lint-code`, `check`, `report` (stdlib Python). `check` runs in `local-ci.sh` through ctest. |
-| `Tools/Localization/UE/` | The Unreal localization target "Game" (eight `Game_*.ini`), the `DefaultGame`/`DefaultEditor` snippets, and the runner entry draft `ith_loc_gather.py`. Slice adopts these into `Game/`. See its README. |
+| `Game/Config/Localization/`, `Game/Scripts/ith_loc_*.py` | The Unreal localization target "Game" and one runner entry per pipeline step (LOC-06, Slice reviews). See `Docs/Studios/localization-unreal.md`. |
 | `Data/Localization/StringTables/` | One Unreal string-table CSV per Narrative file (`ItsHistory.Narrative_<Stem>`). Generated; never edit by hand. |
 | `Data/Localization/Pseudo/` | The same tables pseudo-localized (en-XA). Generated. |
 | `Data/Localization/extract_rules.json` | Which Narrative JSON fields are player text and how each key is built. A new Narrative field fails `check` until it is classified here. |
@@ -393,9 +393,7 @@ Free OFL 1.1 fallbacks (licence text checked on the upstream repos, Dec 2026; OF
    per culture in the composite fonts (section 3) when the first non-Latin culture is scheduled.
 
 **Slice**
-1. SLC-LOC-1 (P0): take the UE localization config (`Tools/Localization/UE/Config/Localization/*.ini` into
-   `Game/Config/Localization/`, snippets into DefaultEditor.ini/DefaultGame.ini) and the runner entry
-   `Game/Scripts/ith_loc_gather.py`; first PC run proves the UNVERIFIED list in `Tools/Localization/UE/README.md`.
+1. SLC-LOC-1 (P0): DONE in LOC-06 (LOC's PR, Slice OK): the UE config and runner entries are in `Game/`; the first PC run proves the UNVERIFIED list in `Docs/Studios/localization-unreal.md`.
 2. SLC-LOC-2 (P0): add `"Localization"` to the studio list in `ItsHistory.Build.cs` (data staging) and register the
    string tables with `LOCTABLE_FROMFILE_GAME` at module startup (README "String tables").
 3. SLC-LOC-3 (P1): `FIHStrings` reads ui_strings through the string table for the active culture (keep the JSON fallback);

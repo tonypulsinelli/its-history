@@ -35,6 +35,23 @@
       "chunk": 10
     },
     {
+      "name": "mixamo_everyday_uefn",
+      "enabled": false,
+      "source_ids": [
+        "mixamo"
+      ],
+      "source": "/Game/ItsHistory/Animation/Source/Mixamo",
+      "retargeter": "RTG_IH_Mixamo_to_UEFN",
+      "source_mesh": "SK_IH_MixamoProxy",
+      "target_mesh": "/Game/ItsHistory/Animation/GASP/Characters/UEFN_Mannequin/Meshes/SKM_UEFN_Mannequin",
+      "dest": "/Game/ItsHistory/Animation/Retargeted/UEFN/Mixamo",
+      "note": "ANM-04: the same 48 everyday clips on GASP's UEFN mannequin, which is the visible ANM-10 body (UIHLocoAnimInstance plays the router's activity row via FindClipOnSkeleton). RTG_IH_Mixamo_to_UEFN is built by ith_anim_import_mixamo (target IK rig picked by name, env ITH_UEFN_IKRIG overrides). Run the importer once first. Disabled until a PC run shows RTG_IH_Mixamo_to_UEFN exists: run it with ITH_ANM_JOBS=mixamo_everyday_uefn.",
+      "overwrite": true,
+      "prefix": "AS_IH_",
+      "rename_to_rows": "AS_MX_",
+      "chunk": 10
+    },
+    {
       "name": "ual_cc0",
       "enabled": false,
       "source_ids": [

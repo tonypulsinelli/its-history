@@ -39,7 +39,7 @@ public class ItsHistoryUI : ModuleRules
 	// free functions (LifeLength: ih::realSecondsPerSimDay). Checked with nm on
 	// the standalone build. Always compiled.
 	static readonly string[] SimFreeLibSources = {
-		"AchievementCatalog", "BuildPanels", "ContentSafety", "DayPlan", "GameplayCards", "HouseKit", "LifeLength", "Settings", "SettingsMenu", "Signs", "SkipOverlay", "SpeechBubbles", "Theme", "UIText"
+		"AchievementCatalog", "BuildPanels", "ContentSafety", "DayPlan", "GameplayCards", "HouseKit", "LifeLength", "Settings", "SettingsMenu", "Signs", "Finds", "SkipOverlay", "SpeechBubbles", "Theme", "UIText"
 	};
 
 	const bool bUseRawSim = false;
@@ -129,6 +129,11 @@ public class ItsHistoryUI : ModuleRules
 		string NpcHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryNPC", "Public", "IHNpcLife.h");
 		string NpcApi = File.Exists(NpcHeader) ? File.ReadAllText(NpcHeader) : "";
 		ExternalDependencies.Add(NpcHeader);
+		// UI-26: the records this life has read (Slice SLC-25, UIHSimSubsystem::GetReadRecords).
+		string SimViewsHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistorySim", "Public", "IHSimSubsystem.h");
+		string SimViewsApi = File.Exists(SimViewsHeader) ? File.ReadAllText(SimViewsHeader) : "";
+		ExternalDependencies.Add(SimViewsHeader);
+		PrivateDefinitions.Add("IH_UI_SIM_READ_RECORDS=" + (HasDeclaration(SimViewsApi, "TArray<FIHRecordView> GetReadRecords() const") ? "1" : "0"));
 		PrivateDefinitions.Add("IH_UI_NPC_PEOPLE_AT=" + (HasDeclaration(NpcApi, "void GetPeopleAt(int32 BuildingId") ? "1" : "0"));
 		// UIHCinematicsSubsystem (Cinematics studio): the time-skip sequence the
 		// time-skip screen dresses (UI-10). Cinematics depends only on ItsHistorySim.
