@@ -28,7 +28,7 @@ class BlockoutTests(unittest.TestCase):
     def test_plans_for_every_recipe(self):
         import tempfile
         recipes = sorted({r["house"] for r in B.read_csv("rooms.csv")})
-        self.assertEqual(recipes, ["diner", "house_a", "school", "storefront"])
+        self.assertEqual(recipes, ["diner", "farmhouse", "house_a", "school", "storefront", "town_hall", "workshop"])
         with tempfile.TemporaryDirectory() as tmp:
             for recipe in recipes:
                 out = P.main(["--recipe", recipe, os.path.join(tmp, recipe + ".svg")])
