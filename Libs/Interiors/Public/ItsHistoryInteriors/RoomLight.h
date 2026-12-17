@@ -84,8 +84,40 @@ struct RoomPresence {
 // is occupied when there are people, asleep when they all are.
 RoomPresence roomPresence(bool people, bool householdAsleep, bool workRoom, bool openNow);
 
+// The test override on an interior (AIHInteriorActor::ForceOccupied, the -ihintproof run):
+// -1 = none (`computed` as is), 0 = vacant (nobody in, so nobody asleep), 1 = occupied (in, and
+// asleep stays as computed: a household that has gone to bed is still asleep; an empty house has
+// nobody to be asleep). Any other value: none.
+RoomPresence forcePresence(const RoomPresence& computed, int forceOccupied);
+
 // Lighting's upkeep 0..1 from the sim's Building::condition 0..100 (NaN: kept up, as dress()
 // reads a NaN wear as 0).
 double upkeepFromCondition(double condition);
+
+// ---------------------------------------------------------------------------
+// The interior light proof (-ihintproof, AIHInteriorProof)
+// ---------------------------------------------------------------------------
+// A camera for one proof view, in the interior actor's space (cm): where it stands and the
+// point it looks at.
+struct ProofCamera {
+  double x = 0, y = 0, z = 0;
+  double lookX = 0, lookY = 0, lookZ = 0;
+};
+// The street view: on the lot's centre line, `distance` cm out in front (-Y), `height` cm up,
+// looking at the front's centre line (x 0, y 0) at `lookZ`.
+ProofCamera streetProofCamera(double distance, double height, double lookZ);
+// Inside a room (rooms.csv box, storeys.csv floor top): `inset` cm in from the corner farthest
+// from the room's first windows.csv window (so the view takes in that window; a room with no
+// window: the x0/y1 corner), `eye` cm above the floor, looking at the room's centre at
+// `lookHeight` above the floor. False if the recipe has no such room. An inset over half the
+// room's width or depth is clamped to the room's middle.
+bool roomProofCamera(const Data& data, const std::string& recipe, const std::string& room,
+                     double inset, double eye, double lookHeight, ProofCamera& out);
+// The proof's clock hours: noon, dusk, evening, late night.
+const std::vector<double>& proofHours();
+// A shot's file stem: <building>_<view>_<HHMM>_<occ|vac|cur>, e.g. house_a_living_1930_occ.
+// occupancy: 1 occ, 0 vac, anything else cur (no override: a build without Lighting).
+std::string proofShotName(const std::string& building, const std::string& view, double hour,
+                          int occupancy);
 
 } // namespace ihi

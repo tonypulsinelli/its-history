@@ -1,6 +1,7 @@
 #include "IHInteriorsSubsystem.h"
 
 #include "IHInteriorActor.h"
+#include "IHInteriorProof.h"
 #include "IHInteriorsLog.h"
 #include "IHInteriorsSimBridge.h"
 
@@ -17,8 +18,10 @@ THIRD_PARTY_INCLUDES_END
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 
 #ifndef IHI_BUILD_PIECES
@@ -102,6 +105,11 @@ void UIHInteriorsSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Super::OnWorldBeginPlay(InWorld);
 	Bind();
 	Refresh(true);
+	// INT-07 proof run (Interiors.md "Proof run"), as Lighting's subsystem spawns -ihlightproof.
+	if (FParse::Param(FCommandLine::Get(), TEXT("ihintproof")))
+	{
+		InWorld.SpawnActor<AIHInteriorProof>(AIHInteriorProof::StaticClass(), FTransform::Identity);
+	}
 }
 
 void UIHInteriorsSubsystem::Bind()

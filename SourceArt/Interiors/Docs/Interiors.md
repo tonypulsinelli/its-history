@@ -311,6 +311,83 @@ with no window is asked once with size 0. Engine-free parts: `Libs/Interiors` `R
   the outdoor light inside every call), so a town of 40 interiors costs ~5 ms once per sim day
   (2.4 s at Normal pace). Asked of Lighting: a batch call that evaluates the outdoor state once.
 
+### Proof run (`-ihintproof`)
+
+The Interiors twin of Lighting's `-ihlightproof` (`AIHLightProof`), for Slice's PC runner:
+
+```
+ItsHistory.exe /Engine/Maps/Entry -game -ihintproof -ihseed=1 -ResX=1920 -ResY=1080 -windowed [-ihshotsdir=<dir>]
+UnrealEditor.exe Game/ItsHistory.uproject /Engine/Maps/Entry -game -ihintproof -ihseed=1 -ResX=1920 -ResY=1080 -windowed
+```
+
+`UIHInteriorsSubsystem::OnWorldBeginPlay` spawns `AIHInteriorProof` when the command line has
+`-ihintproof`. Don't combine it with `-ihlightproof` or `-ihshots`: each drives the camera and Lighting's
+override. `-ihseed=1` makes the town repeatable (without it `IHGameMode` rolls a seed).
+
+1. Waits 6 s, for shader jobs to finish, for the sim's phase to be `Living`, and (up to
+   `InteriorWaitSeconds`, 40 s) for both buildings to be dressed. Then it pauses the sim (no step re-dresses
+   or re-asks Lighting while it shoots), hides the HUD and puts a `CameraActor` in as the view target.
+2. Buildings: **House A** = the player's home if it is a `house_a`, else the `house_a` interior with
+   the lowest building id; the **storefront** = the `storefront` interior with the lowest id. A missing
+   one is logged (`IH_INTPROOF_SKIP house_a: ...` / `IH_INTPROOF_SKIP storefront: ...`) and skipped.
+3. Views, in the interior actor's space (front door on -Y): `street` stands at (0, -1400, 350) and
+   looks at (0, 0, 300), FOV 65; `living` stands 40 cm in from the corner of the rooms.csv box farthest from
+   the room's first window, 160 cm above storeys.csv's floor top, and looks at the box's centre 120 cm
+   above the floor, FOV 90 (`ihi::streetProofCamera`, `ihi::roomProofCamera` in `RoomLight.h`; tests
+   `proof_cameras`). House A's room is `living` (camera (45, 250, 200)), the storefront's `up_living` on
+   floor 1 (camera (540, 90, 620)).
+4. Shots: for each building, view, hour of `ihi::proofHours()` (12, 19.5, 21.5, 23.5) and occupancy
+   (occupied, then vacant): `AIHInteriorActor::ForceOccupied` = 1 / 0 on that interior,
+   `AIHLightingAtmosphere::SetLightOverride(1, Hour, 0)` (season 1 Summer, clear), and after
+   `RefreshDelaySeconds` (0.5 s, once Lighting's clock took the hour) the interior's `SetClockHour(Hour)`
+   (a workplace's opening hours follow the shot) and `UIHInteriorsSubsystem::RefreshRoomLights()`. At
+   `SettleSeconds` (4 s, Lighting's proof wait) `FScreenshotRequest::RequestScreenshot` to
+   `<dir>/<building>_<view>_<HHMM>_<occ|vac>.png` (`ihi::proofShotName`), default dir `Saved/IntProof`.
+   Only the room light changes: nothing re-dresses. 2 buildings x 2 views x 4 hours x 2 = 32 shots.
+5. At the end it clears the overrides, logs `IH_INTPROOF_DONE <count>` and quits with
+   `FPlatformMisc::RequestExit(false)`, as Lighting's proof does.
+
+**`ForceOccupied`** (`AIHInteriorActor`, `int32`, Transient): -1 none (the sim's people), 0 vacant,
+1 occupied. Only the room light reads it (`ihi::forcePresence`): vacant = not occupied and not asleep;
+occupied keeps asleep as computed (a household in bed at 23.30 stays asleep; an empty house has nobody
+to be asleep). Call `RefreshRoomLight` after setting it. No effect without Lighting.
+
+Log lines (category `LogItsHistoryInteriors`, verbosity Display), in this order:
+
+```
+IH_INTPROOF_START dir=<dir> IHI_LIGHTING=<0|1>
+IH_INTPROOF_BUILDING house_a id=<id> playerHome=<0|1> hash=<InteriorHash>
+IH_INTPROOF_BUILDING storefront id=<id> name=<sim name> hash=<InteriorHash>
+IH_INTPROOF_PLAN <n> shots, seed <seed>, lighting=<0|1>
+IH_SHOT <name> <path>                                  (per shot, as Lighting's proof)
+IH_INTPROOF building=<house_a|storefront> view=<street|living> hour=<h.hh> occ=<occ|vac|cur> fromLighting=<0|1> lampLights=<n> windowLights=<n> glass=<sum> room=<living|up_living> roomOcc=<0|1|-1> roomAsleep=<0|1|-1> roomLamps=<0..1> skyHour=<h.hh> id=<building id> file=<path>
+IH_INTPROOF_DONE <count>
+```
+
+- `fromLighting` = `IsRoomLightFromLighting()`; `lampLights` = lamp point lights visible in the whole
+  building (`GetVisibleLampLightCount`); `windowLights` = window rect lights on (`GetLitWindowLightCount`);
+  `glass` = the sum of `GlassEmissive` over the building's windows (`GetWindows`); `room*` = that
+  living room's `FIHInteriorRoomLight` (`bOccupied`, `bAsleep`, `Lamps`; -1 when Lighting never answered);
+  `skyHour` = Lighting's `GetHour()` when the shot was taken (should equal `hour`).
+- With Lighting the 32 shot names are, in order, for `<b>` = `house_a` then `storefront` and `<v>` = `street`
+  then `living`: `<b>_<v>_1200_occ`, `<b>_<v>_1200_vac`, `<b>_<v>_1930_occ`, `<b>_<v>_1930_vac`,
+  `<b>_<v>_2130_occ`, `<b>_<v>_2130_vac`, `<b>_<v>_2330_occ`, `<b>_<v>_2330_vac`; the run ends with
+  `IH_INTPROOF_DONE 32`.
+- What to expect: at 12.00 `windowLights` > 0 in both occupancies; at 19.30, 21.30 and
+  (unless the household is asleep, `roomAsleep=1`) 23.30 occupied shots have `lampLights` > 0 and
+  `glass` > 0; every vacant shot has `roomOcc=0`, and `lampLights=0` and `glass=0` unless Lighting keeps a
+  light on in empty rooms. `fromLighting=1` throughout.
+- **Without Lighting** (`IHI_LIGHTING=0`, or no `AIHLightingAtmosphere` in the world) it logs
+  `IH_INTPROOF_NOLIGHTING built without ItsHistoryLighting (IHI_LIGHTING=0): shots at the current hour, no occupancy override`
+  (or `IH_INTPROOF_NOLIGHTING no AIHLightingAtmosphere in the world (...)`), takes one shot per view at the
+  sim's current hour named `<b>_<v>_<HHMM>_cur` with `occ=cur fromLighting=0 windowLights=0 glass=0.000
+  roomOcc=-1 roomAsleep=-1`, and ends with `IH_INTPROOF_DONE 4`.
+
+**No-Lighting build without renaming files:** set the environment variable `IHI_NO_LIGHTING=1` before
+building; `ItsHistoryInteriors.Build.cs` then defines `IHI_LIGHTING=0` (and prints
+`ItsHistoryInteriors: IHI_NO_LIGHTING=1, building with IHI_LIGHTING=0`). Any other value, or unset: detected
+as usual. UBT caches its makefile, so build with `-NoUBTMakefiles` (or touch the Build.cs) when flipping it.
+
 ## Bad data (QA-LF-INT-1/2)
 
 The loader refuses nan/inf and numbers past ±1e6, floors outside 0..9, and rooms on a storey `storeys.csv` doesn't list for their recipe. `dress()` treats a NaN wear as 0 and caps it at 100, JSON escapes control characters, and a job with no letters gives no `job_` tag.

@@ -551,6 +551,7 @@ void AIHInteriorActor::UpdateRoomLight(bool bForce)
 	Key = MixKey(Key, FloatBits(Upkeep));
 	Key = MixKey(Key, (bInHours ? 1u : 0u) | (bLampsOn ? 2u : 0u));
 	for (uint8 S : SleepStages) Key = MixKey(Key, S);
+	Key = MixKey(Key, uint32(ForceOccupied + 2));
 	if (!bForce && bRoomLightLive && Key == LastLightKey && FMath::Abs(Hour - LastLightHour) < LampSettings.HourStep) return;
 	LastLightKey = Key;
 	LastLightHour = Hour;
@@ -563,7 +564,7 @@ void AIHInteriorActor::UpdateRoomLight(bool bForce)
 	{
 		FIHInteriorRoomLight& Room = RoomLights[R];
 		const FRoomSetup& Setup = RoomSetups[R];
-		const ihi::RoomPresence In = ihi::roomPresence(bPeople, bHouseholdAsleep, Setup.bWorkRoom, bInHours);
+		const ihi::RoomPresence In = ihi::forcePresence(ihi::roomPresence(bPeople, bHouseholdAsleep, Setup.bWorkRoom, bInHours), ForceOccupied);
 		Room.bOccupied = In.occupied;
 		Room.bAsleep = In.asleep;
 
@@ -628,6 +629,26 @@ void AIHInteriorActor::UpdateRoomLight(bool bForce)
 #else
 	(void)bForce;
 #endif
+}
+
+int32 AIHInteriorActor::GetVisibleLampLightCount() const
+{
+	int32 Count = 0;
+	for (const UPointLightComponent* Light : LampLights)
+	{
+		if (Light && Light->IsVisible()) ++Count;
+	}
+	return Count;
+}
+
+int32 AIHInteriorActor::GetLitWindowLightCount() const
+{
+	int32 Count = 0;
+	for (const URectLightComponent* Light : WindowLights)
+	{
+		if (Light && Light->IsVisible()) ++Count;
+	}
+	return Count;
 }
 
 float AIHInteriorActor::GetFloorZ(int32 Floor) const

@@ -13,7 +13,8 @@ using UnrealBuildTool;
 // Build mode's furniture (BLD-03) blocks the slots under it when the Build
 // module's read API is there: detected by reading its public header, so this
 // module builds against any main and switches the hook on by itself. Room light
-// from Lighting (INT-07, IHI_LIGHTING) is detected the same way.
+// from Lighting (INT-07, IHI_LIGHTING) is detected the same way; the environment
+// variable IHI_NO_LIGHTING=1 forces it off (Slice tests the no-Lighting build with it).
 public class ItsHistoryInteriors : ModuleRules
 {
 	public ItsHistoryInteriors(ReadOnlyTargetRules Target) : base(Target)
@@ -41,6 +42,8 @@ public class ItsHistoryInteriors : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "ItsHistorySim"
 		});
+		// The -ihintproof run (AIHInteriorProof) waits for shader jobs (ShaderCompiler.h), as Lighting's proof does.
+		PrivateDependencyModuleNames.Add("RenderCore");
 
 		// Build mode's placed furniture (UIHBuildSubsystem::FindPlan / GetPieces / GetLotCells).
 		string BuildApi = ReadOrEmpty(Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryBuild", "Public", "IHBuildSubsystem.h"));
@@ -56,11 +59,20 @@ public class ItsHistoryInteriors : ModuleRules
 		// INT-07: room light from the Lighting studio's model (AIHLightingAtmosphere::Get and
 		// EvaluateRoomLight, LGT-08), the same way: only when that module and its API are there.
 		// Without it the lamps keep INT-03's fixed candela and the windows get no light.
+		// Environment switch for Slice's runner: IHI_NO_LIGHTING=1 builds this module as if Lighting
+		// weren't there (IHI_LIGHTING=0), to test that build without renaming files. Anything else, or
+		// unset: detected as above. UBT caches the makefile, so after changing it rebuild with
+		// -NoUBTMakefiles (or touch this file) for the switch to take effect.
 		string LightingDir = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryLighting");
 		string LightingApi = ReadOrEmpty(Path.Combine(LightingDir, "Public", "IHLightingAtmosphere.h"));
 		bool bLighting = Directory.Exists(LightingDir)
 			&& LightingApi.Contains("static AIHLightingAtmosphere* Get(const UObject* WorldContext);")
 			&& LightingApi.Contains("FIHRoomLight EvaluateRoomLight(FName RoomKind, bool bOccupied, bool bAsleep, float WindowAzimuthDeg,");
+		if (System.Environment.GetEnvironmentVariable("IHI_NO_LIGHTING") == "1")
+		{
+			bLighting = false;
+			System.Console.WriteLine("ItsHistoryInteriors: IHI_NO_LIGHTING=1, building with IHI_LIGHTING=0");
+		}
 		if (bLighting)
 		{
 			PrivateDependencyModuleNames.Add("ItsHistoryLighting");

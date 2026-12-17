@@ -235,6 +235,71 @@ void testUpkeep() {
 
 } // namespace
 
+void testForcePresence() {
+  g_test = "force_presence";
+  ihi::RoomPresence asleep;
+  asleep.occupied = true;
+  asleep.asleep = true;
+  ihi::RoomPresence empty;
+  // -1 (and anything else): as computed.
+  const ihi::RoomPresence same = ihi::forcePresence(asleep, -1);
+  CHECK(same.occupied && same.asleep);
+  const ihi::RoomPresence odd = ihi::forcePresence(empty, 7);
+  CHECK(!odd.occupied && !odd.asleep);
+  // 0: vacant, so nobody asleep.
+  const ihi::RoomPresence vac = ihi::forcePresence(asleep, 0);
+  CHECK(!vac.occupied && !vac.asleep);
+  // 1: occupied; asleep stays computed.
+  const ihi::RoomPresence occAsleep = ihi::forcePresence(asleep, 1);
+  CHECK(occAsleep.occupied && occAsleep.asleep);
+  const ihi::RoomPresence occEmpty = ihi::forcePresence(empty, 1);
+  CHECK(occEmpty.occupied && !occEmpty.asleep);
+  // Through roomPresence: a shut work room forced occupied is in, not asleep.
+  const ihi::RoomPresence work = ihi::forcePresence(ihi::roomPresence(true, true, true, false), 1);
+  CHECK(work.occupied && !work.asleep);
+}
+
+void testProofCameras() {
+  g_test = "proof_cameras";
+  const ihi::ProofCamera street = ihi::streetProofCamera(1350.0, 350.0, 300.0);
+  CHECK(street.x == 0.0 && street.y == -1350.0 && street.z == 350.0);
+  CHECK(street.lookX == 0.0 && street.lookY == 0.0 && street.lookZ == 300.0);
+
+  // House A's front room: box x 5..280, y -180..290 on floor 0 (z 40), window liv_east at
+  // (280, -50): the farthest corner is (5, 290), the back-left.
+  ihi::ProofCamera c;
+  CHECK(ihi::roomProofCamera(data(), "house_a", "living", 40.0, 160.0, 120.0, c));
+  CHECK(c.x == 45.0 && c.y == 250.0 && c.z == 200.0);
+  CHECK(c.lookX == 142.5 && c.lookY == 55.0 && c.lookZ == 160.0);
+  // The storefront's flat front room: box x 130..580, y -220..130 on floor 1 (z 460), first
+  // window ul_front_1 at (300, -220): the farthest corner is (580, 130).
+  CHECK(ihi::roomProofCamera(data(), "storefront", "up_living", 40.0, 160.0, 120.0, c));
+  CHECK(c.x == 540.0 && c.y == 90.0 && c.z == 620.0);
+  CHECK(c.lookX == 355.0 && c.lookY == -45.0 && c.lookZ == 580.0);
+  // Inside the box, whatever the room.
+  for (const ihi::Room& r : data().rooms) {
+    CHECK(ihi::roomProofCamera(data(), r.house, r.id, 40.0, 160.0, 120.0, c));
+    CHECK(r.box.contains(c.x, c.y));
+  }
+  // A huge inset stops at the middle.
+  CHECK(ihi::roomProofCamera(data(), "house_a", "living", 10000.0, 160.0, 120.0, c));
+  CHECK(c.x == 142.5 && c.y == 55.0);
+  CHECK(!ihi::roomProofCamera(data(), "house_a", "no_such_room", 40.0, 160.0, 120.0, c));
+  CHECK(!ihi::roomProofCamera(data(), "no_such_recipe", "living", 40.0, 160.0, 120.0, c));
+}
+
+void testProofShots() {
+  g_test = "proof_shots";
+  const std::vector<double>& h = ihi::proofHours();
+  CHECK(h.size() == 4 && h[0] == 12.0 && h[1] == 19.5 && h[2] == 21.5 && h[3] == 23.5);
+  CHECK(ihi::proofShotName("house_a", "street", 12.0, 1) == "house_a_street_1200_occ");
+  CHECK(ihi::proofShotName("house_a", "living", 19.5, 0) == "house_a_living_1930_vac");
+  CHECK(ihi::proofShotName("storefront", "living", 23.5, 1) == "storefront_living_2330_occ");
+  CHECK(ihi::proofShotName("storefront", "street", 21.5, -1) == "storefront_street_2130_cur");
+  CHECK(ihi::proofShotName("x", "y", 7.26, 1) == "x_y_0716_occ");
+  CHECK(ihi::proofShotName("x", "y", 23.999, 0) == "x_y_0000_vac");
+}
+
 int main(int argc, char** argv) {
   const char* filter = argc > 1 ? argv[1] : nullptr;
   struct T {
@@ -245,6 +310,8 @@ int main(int argc, char** argv) {
       {"lighting_room_kinds", testLightingRoomKinds}, {"sleep_stages", testSleepStages},
       {"sleep_hours_npc", testSleepHoursMatchNpc},    {"asleep", testAsleep},
       {"presence", testPresence},          {"upkeep", testUpkeep},
+      {"force_presence", testForcePresence}, {"proof_cameras", testProofCameras},
+      {"proof_shots", testProofShots},
   };
   int ran = 0;
   for (const T& t : tests) {

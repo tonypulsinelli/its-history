@@ -132,6 +132,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
 	void RefreshRoomLight() { UpdateRoomLight(true); }
 
+	/**
+	 * Test override of who is in, for the room light only (the -ihintproof run, look-dev): -1 none
+	 * (the sim's people), 0 vacant, 1 occupied (asleep stays computed: ihi::forcePresence). Never
+	 * re-dresses. Call RefreshRoomLight after changing it.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Transient, Category = "ItsHistory|Interiors", meta = (ClampMin = "-1", ClampMax = "1"))
+	int32 ForceOccupied = -1;
+
+	/** Lamp point lights drawn now (proof logs). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
+	int32 GetVisibleLampLightCount() const;
+
+	/** INT-07 window rect lights drawn now (0 without Lighting). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
+	int32 GetLitWindowLightCount() const;
+
 	/** INT-07: every room's light as of the last evaluation (empty until Lighting answered). */
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
 	TArray<FIHInteriorRoomLight> GetRoomLights() const { return bRoomLightLive ? RoomLights : TArray<FIHInteriorRoomLight>(); }
