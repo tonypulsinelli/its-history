@@ -140,9 +140,8 @@ class Mesh:
             pos.append(p)
             uv.append((p[0], p[1]))
         for t in out:
-            a, b, c = xy[t[0]], xy[t[1]], xy[t[2]]
-            if abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) < 0.01:
-                continue  # a sliver (< 0.005 m2)
+            if _thin(xy[t[0]], xy[t[1]], xy[t[2]]):
+                continue
             tris.append((base + t[0], base + t[1], base + t[2]))
             hints.append(hint)
         return True
@@ -157,9 +156,8 @@ class Mesh:
             pos.append(p)
             uv.append((p[0], p[1]))
         for i in range(len(arc) - 1):
-            a, b = arc[i], arc[i + 1]
-            if abs((a[0] - centre[0]) * (b[1] - centre[1]) - (a[1] - centre[1]) * (b[0] - centre[0])) < 0.01:
-                continue  # a sliver (< 0.005 m2)
+            if _thin(centre, arc[i], arc[i + 1]):
+                continue
             tris.append((base, base + 1 + i, base + 2 + i))
             hints.append(hint)
 
@@ -314,6 +312,51 @@ def _in_tri(p, a, b, c):
     def side(u, v, w):
         return (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
     return side(a, b, p) >= -1e-9 and side(b, c, p) >= -1e-9 and side(c, a, p) >= -1e-9
+
+
+def _thin(a, b, c):
+    """True for a sliver: under 0.005 m2, or under 3 cm wide (twice the area / longest edge)."""
+    area2 = abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+    longest = max(math.hypot(b[0] - a[0], b[1] - a[1]), math.hypot(c[0] - b[0], c[1] - b[1]),
+                  math.hypot(a[0] - c[0], a[1] - c[1]))
+    return area2 < 0.01 or area2 / max(longest, 1e-9) < 0.03
+
+
+class _Tops:
+    """Heights of a mesh's up-facing triangles at a point (what lies under a new piece)."""
+    CELL = 4.0
+
+    def __init__(self, mesh):
+        self.tris, self.grid = [], {}
+        for slot in sorted(mesh.slots):
+            pos, _, tris, _ = mesh.slots[slot]
+            for t in tris:
+                A, B, C = pos[t[0]], pos[t[1]], pos[t[2]]
+                if abs((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) < 1e-9:
+                    continue
+                k = len(self.tris)
+                self.tris.append((A, B, C))
+                xs, ys = (A[0], B[0], C[0]), (A[1], B[1], C[1])
+                for i in range(int(math.floor(min(xs) / self.CELL)), int(math.floor(max(xs) / self.CELL)) + 1):
+                    for j in range(int(math.floor(min(ys) / self.CELL)), int(math.floor(max(ys) / self.CELL)) + 1):
+                        self.grid.setdefault((i, j), []).append(k)
+
+    def lowest(self, p, pad=0.3):
+        """Lowest top within pad metres of p (sampled at p and 8 points round it), or None."""
+        out = None
+        for dx, dy in ((0, 0), (pad, 0), (-pad, 0), (0, pad), (0, -pad),
+                       (pad, pad), (-pad, pad), (pad, -pad), (-pad, -pad)):
+            q = (p[0] + dx, p[1] + dy)
+            for k in self.grid.get((int(math.floor(q[0] / self.CELL)), int(math.floor(q[1] / self.CELL))), ()):
+                A, B, C = self.tris[k]
+                d = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1])
+                l1 = ((B[1] - C[1]) * (q[0] - C[0]) + (C[0] - B[0]) * (q[1] - C[1])) / d
+                l2 = ((C[1] - A[1]) * (q[0] - C[0]) + (A[0] - C[0]) * (q[1] - C[1])) / d
+                l3 = 1.0 - l1 - l2
+                if min(l1, l2, l3) >= -1e-9:
+                    z = l1 * A[2] + l2 * B[2] + l3 * C[2]
+                    out = z if out is None else min(out, z)
+        return out
 
 
 def _segments_meet(p, q, r, s_):
@@ -733,6 +776,7 @@ class Builder:
         where the two streets' outer edges meet, and skirts into the ground."""
         self.corners = []
         up = (0.0, 0.0, 1.0)
+        below = _Tops(self.streets_mesh)  # the streets and pads as built, before any corner
         for nid in sorted(self.pad_radius):
             c, ends = self.junction_ends(nid)
             real = [e for e in ends if not e["slice"]]
@@ -741,15 +785,22 @@ class Builder:
             # the road fill sits a hair under the pad and under every street end and verge
             fill_z = min(self.node_z[nid] + PAD_LIFT, min(e["z"] for e in real) - 0.02) - 0.01
 
+            def under(q):
+                """A fill point: under the pad and under every street top already there."""
+                q = self._out_of_wren(q)
+                zs_ = below.lowest(q)
+                return (q[0], q[1], fill_z if zs_ is None else min(fill_z, zs_ - 0.02))
+
             def fill(points):
-                self.streets_mesh.fan_open("Road", (c[0], c[1], fill_z),
-                                           [(q[0], q[1], fill_z) for q in map(self._out_of_wren, points)])
+                self.streets_mesh.fan_open("Road", under(c), [under(q) for q in points])
             for A in real:
-                # the pad is a circle and a street's end is square: fill the slivers between
+                # The pad is a circle and a street's end is square: fill the street's whole
+                # band from the junction centre out to its end line.
                 left = (-A["d"][1], A["d"][0])
                 w = A["hw"] + A["sw"]
-                fill([(A["p"][0] - left[0] * w, A["p"][1] - left[1] * w), A["p"],
-                      (A["p"][0] + left[0] * w, A["p"][1] + left[1] * w)])
+                band = [(c[0] - left[0] * w, c[1] - left[1] * w), (A["p"][0] - left[0] * w, A["p"][1] - left[1] * w),
+                        (A["p"][0] + left[0] * w, A["p"][1] + left[1] * w), (c[0] + left[0] * w, c[1] + left[1] * w)]
+                self.streets_mesh.polygon("Road", [under(q) for q in band])
             for k, A in enumerate(ends):
                 B = ends[(k + 1) % len(ends)]
                 if A["slice"] or B["slice"] or A is B:
@@ -953,8 +1004,8 @@ class Surface:
     WHAT = {"Road": "road", "BridgeDeck": "road", "Sidewalk": "sidewalk", "Verge": "verge", "Path": "path",
             "Curb": "sidewalk"}
 
-    def __init__(self, gen):
-        mesh = Builder(gen).run().streets_mesh
+    def __init__(self, gen, mesh=None):
+        mesh = mesh or Builder(gen).run().streets_mesh
         self.tris, self.grid = [], {}
         for slot in sorted(mesh.slots):
             pos, _, tris, _ = mesh.slots[slot]

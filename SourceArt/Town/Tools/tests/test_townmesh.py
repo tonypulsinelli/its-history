@@ -302,6 +302,49 @@ class JunctionCornerTests(unittest.TestCase):
         self.assertGreater(total, 20000)
         self.assertEqual(bare[:10], [])
 
+    def test_whole_band_behind_each_end_is_paved(self):
+        # from the junction centre out to each street's end line, across its full width
+        bare, total = [], 0
+        for nid, c, A, B, gap in self.gaps():
+            if A[3] in tm.SLICE_STREETS:
+                continue
+            e = next(e for e in self.b.roads["edges"] if e["street"] == A[3] and nid in (e["from"], e["to"])
+                     and not e["pedestrianOnly"])
+            pts, _ = self.b.sections(e)
+            end = pts[0] if e["from"] == nid else pts[-1]
+            reach = math.hypot(end[0] - c[0], end[1] - c[1])
+            left = (-A[1][1], A[1][0])
+            for i in range(0, int(reach / 0.25)):
+                for j in range(-40, 41):
+                    o = j * 0.25
+                    if abs(o) > A[2] - 0.1:
+                        continue
+                    p = (c[0] + A[1][0] * i * 0.25 + left[0] * o, c[1] + A[1][1] * i * 0.25 + left[1] * o)
+                    if abs(p[0]) < tm.SLICE_TOWN_X + 0.2 and abs(p[1]) < tm.SLICE_TOWN_Y + 0.2:
+                        continue
+                    total += 1
+                    if self.surface.top(p)[0] is None:
+                        bare.append((nid, A[3], round(p[0], 2), round(p[1], 2)))
+        self.assertGreater(total, 5000)
+        self.assertEqual(bare[:10], [])
+
+    def test_new_road_never_floats_over_a_street(self):
+        # the road fill goes under what was there; it may only show where nothing was
+        plain = tm.Builder(self.gen)
+        plain.build_corners = lambda: setattr(plain, "corners", [])
+        old = tm.Surface(self.gen, plain.run().streets_mesh)
+        worst = []
+        for nid in self.b.pad_radius:
+            c = next((n["location"][0] / 100.0, n["location"][1] / 100.0) for n in self.b.roads["nodes"] if n["id"] == nid)
+            for i in range(-48, 49):
+                for j in range(-48, 49):
+                    p = (c[0] + i * 0.25 + 0.013, c[1] + j * 0.25 + 0.007)
+                    z0, _ = old.top(p)
+                    z1, what = self.surface.top(p)
+                    if z0 is not None and what == "road" and z1 > z0 + 0.05:
+                        worst.append((nid, round(p[0], 2), round(p[1], 2), round(z1 - z0, 3)))
+        self.assertEqual(worst[:10], [])
+
     def _verts(self, b):
         out = set()
         for slot, (pos, _, tris, _) in b.streets_mesh.slots.items():
