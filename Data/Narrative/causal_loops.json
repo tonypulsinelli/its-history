@@ -537,12 +537,12 @@
         "The player's character dies (not by suicide) while a sworn enemy is alive: their affinity toward that person is at or below social.enemyThreshold.",
         "No earlier loop fires. The gap is rolled as normal, including the unfinished-thread pull a sworn enemy already gives.",
         "The rolled gap is twenty years or less.",
-        "Within that window and no later than twenty years after the death, some pregnancy is in the enemy's household (the enemy is a parent or lives there).",
+        "Within that window and no later than twenty years after the death, some pregnancy is in the enemy's family: the enemy is the baby's parent, grandparent or great-grandparent (reincarnation.hauntKinDepth 3), or lives in the baby's household.",
         "When all hold, the soul is forced into the first such birth."
       ],
       "breaksIf": [
         "The gap rolls over twenty years.",
-        "The enemy dies or moves away and their household has no birth in the window: normal birth choice resumes."
+        "No birth in the enemy's family within the window: normal birth choice resumes."
       ],
       "simRule": {
         "ruleId": "haunting",
@@ -567,7 +567,7 @@
           "kind": "legend",
           "legendId": "legend_grudge_cradle",
           "where": "told by Elders",
-          "text": "Die hating somebody and you'll be born under their roof, so you can finish the argument. Grandma said that about every colicky baby in the valley."
+          "text": "Die hating somebody and you'll be born into their family, so you can finish the argument. Grandma said that about every colicky baby in the valley."
         },
         {
           "kind": "npc_line",

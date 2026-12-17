@@ -18,6 +18,10 @@
 // variant in CamelCase (kitgen.variant_mesh_name), e.g. SM_Pool_Small,
 // SM_Pool_SmallRemnant, SM_Basement_1x1_Remnant.
 //
+// Interiors' props (BLD-12): a catalog kit_module "INT:<propId>" is a row of
+// Data/Interiors/props.csv, drawn with Interiors' mesh
+// /Game/ItsHistory/Interiors/Props/SM_INT_<propId> at its own cm size.
+//
 // Plain C++, no UObjects: AIHBuildPreview owns the loaded meshes.
 #pragma once
 #include "CoreMinimal.h"
@@ -36,6 +40,7 @@ struct FIHBuildKitModule
 	float GradeZ = 0.f;                 // ground level inside a below-grade module: place at Z = -GradeZ
 	EIHBuildKitMount Mount = EIHBuildKitMount::None;
 	bool bCatalogSized = false;         // kit_build.json: Size = [catalog d, catalog w, height]
+	bool bCentrePivot = false;          // Interiors' props: pivot at the footprint centre, base at z 0 (front +X)
 	TArray<FString> Variants;           // the first is the base mesh
 	TMap<FString, FVector> VariantSizes;
 	TMap<FString, FString> CatalogVariant; // catalog piece id -> variant
@@ -72,6 +77,7 @@ public:
 
 private:
 	void Load();
+	void LoadInteriorProps(); // Data/Interiors/props.csv as "INT:<propId>" modules (BLD-12)
 	bool LoadFile(const FString& Path, TArray<FString>* OutModuleFiles);
 
 	TMap<FString, FIHBuildKitModule> Modules;

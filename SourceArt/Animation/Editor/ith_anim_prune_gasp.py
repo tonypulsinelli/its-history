@@ -52,7 +52,8 @@ GASP = C.CONTENT_ROOT + "/GASP"
 GROUPS = {
     "mover": ("BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode",
               "SandboxCharacter_Mover_Ragdoll"),
-    "demo_game": ("GM_Sandbox", "PC_Sandbox", "AC_VisualOverrideManager", "SandboxCharacter_CMC"),
+    # AC_PreCMCTick: the CMC demo pawn's tick component; it blocked this group in dry25.
+    "demo_game": ("GM_Sandbox", "PC_Sandbox", "AC_VisualOverrideManager", "SandboxCharacter_CMC", "AC_PreCMCTick"),
 }
 NAMES = tuple(n for g in GROUPS.values() for n in g)
 # NOT pruned: SandboxCharacter_Mover_ABP (GASP's Motion Matching chooser
