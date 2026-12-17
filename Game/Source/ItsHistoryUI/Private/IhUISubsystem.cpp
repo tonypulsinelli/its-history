@@ -545,6 +545,12 @@ void UIhUISubsystem::HandleVerbDone(const FIHVerbOption& Verb, const FIHVerbResu
 		AboutPerson = Record.Subject;
 		Year = Record.YearWritten;
 	}
+	// UI-26: a record this life read goes to the Notebook's Finds (latest last).
+	if (Result.bSuccess && Verb.Record >= 0 && (Verb.Verb == EIHVerb::ReadRecord || Verb.Verb == EIHVerb::VisitHeadstone))
+	{
+		ReadRecordIds.Remove(Verb.Record);
+		ReadRecordIds.Add(Verb.Record);
+	}
 	FIHVerbResult Safe = Result;
 	Safe.Message = ShownText(Result.Message.ToString(), AboutPerson, Year);
 	Safe.StoryText = ShownString(Result.StoryText, AboutPerson, Year);
@@ -577,6 +583,11 @@ void UIhUISubsystem::HandleFocusChanged(const FIHFocus& Focus)
 void UIhUISubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 {
 	const bool bAuto = UIhUISettings::Get()->bAutoScreens;
+	// UI-26: a new life has read nothing and felt nothing yet.
+	if (NewPhase == EIHPhase::TimeSkip || NewPhase == EIHPhase::Boot || NewPhase == EIHPhase::Ended)
+	{
+		ResetLifeFinds();
+	}
 	if (NewPhase != EIHPhase::Living && GameplayBridge)
 	{
 		// Gameplay drops its moments when the life ends: so do its cards.
@@ -1374,6 +1385,100 @@ bool UIhUISubsystem::IsLivingForGameplay() const
 	return GameplayBridge && GameplayBridge->IsRunning() && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living;
 }
 
+void UIhUISubsystem::ResetLifeFinds()
+{
+	FeltHomeIds.Reset();
+	ReadRecordIds.Reset();
+}
+
+FIhFindsVM UIhUISubsystem::GetFinds() const
+{
+	std::vector<ih::ui::FindInput> Records;
+	std::vector<ih::ui::FoundHomeInput> Homes;
+	const bool bReadable = SimSubsystem && SimSubsystem->GetPhase() != EIHPhase::TimeSkip;
+	if (bReadable)
+	{
+		TArray<FIHRecordView> ReadViews;
+#if IH_UI_SIM_READ_RECORDS
+		ReadViews = SimSubsystem->GetReadRecords(); // newest first
+#else
+		for (int32 i = ReadRecordIds.Num() - 1; i >= 0; --i)
+		{
+			FIHRecordView R;
+			if (SimSubsystem->GetRecord(ReadRecordIds[i], R))
+			{
+				ReadViews.Add(R);
+			}
+		}
+#endif
+		for (int32 i = 0; i < ReadViews.Num(); ++i)
+		{
+			const FIHRecordView& R = ReadViews[i];
+			ih::ui::FindInput In;
+			In.id = R.Id;
+			In.kind = static_cast<ih::ui::FindKind>(FMath::Min(static_cast<int32>(R.Kind), static_cast<int32>(ih::ui::FindKind::Will)));
+			// ShownString: a suicide's method out (by subject id, past selves), the content rule.
+			In.title = IhUI::ToUtf8(ShownString(R.Title, R.Subject, R.YearWritten));
+			In.text = IhUI::ToUtf8(ShownString(R.Text, R.Subject, R.YearWritten));
+			In.yearWritten = R.YearWritten;
+			FIHBuildingView Where;
+			if (R.Location >= 0 && SimSubsystem->GetBuilding(R.Location, Where))
+			{
+				In.place = IhUI::ToUtf8(Where.Name);
+			}
+			In.condition = R.Condition;
+			In.echo = R.bEcho;
+			In.readOrder = ReadViews.Num() - i;
+			Records.push_back(In);
+		}
+		for (int32 i = 0; i < FeltHomeIds.Num(); ++i)
+		{
+			FIHBuildingView B;
+			if (SimSubsystem->GetBuilding(FeltHomeIds[i], B) && B.bPastLifeHome)
+			{
+				ih::ui::FoundHomeInput H;
+				H.buildingId = B.Id;
+				H.name = IhUI::ToUtf8(B.Name);
+				H.feltOrder = i + 1;
+				Homes.push_back(H);
+			}
+		}
+	}
+	const ih::ui::FindsVM VM = ih::ui::buildFinds(Records, Homes);
+	FIhFindsVM Out;
+	Out.Header = IhUI::ToText(VM.header);
+	Out.Empty = IhUI::ToText(VM.empty);
+	Out.bEmpty = VM.isEmpty;
+	Out.HomesHeader = IhUI::ToText(VM.homesHeader);
+	for (const ih::ui::FindRowVM& Row : VM.finds)
+	{
+		FIhFindVM F;
+		F.RecordId = Row.id;
+		F.Heading = IhUI::ToText(Row.heading);
+		F.Title = IhUI::ToText(Row.title);
+		std::string Joined;
+		for (size_t l = 0; l < Row.lines.size(); ++l)
+		{
+			Joined += (l ? "\n" : "") + Row.lines[l];
+		}
+		F.Body = IhUI::ToText(Joined);
+		F.Meta = IhUI::ToText(Row.meta);
+		F.Wear = IhUI::ToText(Row.wear);
+		F.bEcho = Row.echo;
+		F.EchoLine = IhUI::ToText(Row.echoLine);
+		Out.Finds.Add(F);
+	}
+	for (const ih::ui::FoundHomeRowVM& Row : VM.homes)
+	{
+		FIhFoundHomeVM H;
+		H.BuildingId = Row.buildingId;
+		H.Name = IhUI::ToText(Row.name);
+		H.Line = IhUI::ToText(Row.line);
+		Out.Homes.Add(H);
+	}
+	return Out;
+}
+
 FIhDayPlanVM UIhUISubsystem::GetDayPlan() const
 {
 	if (!IsLivingForGameplay())
@@ -1949,6 +2054,7 @@ void UIhUISubsystem::StartNewRun(EIHLifePreset LifeLength, int32 Seed)
 	{
 		GameplayBridge->ClearQueue();
 	}
+	ResetLifeFinds();
 	SimSubsystem->StartNewRun(Seed);
 }
 
@@ -2157,6 +2263,7 @@ void UIhUISubsystem::RefreshNearbyFromWorld()
 		if (Actor && FVector::Dist2D(Actor->GetActorLocation(), Here) <= Radius * 1.5f)
 		{
 			PlaceEcho = FText::Format(LOCTEXT("EchoPlace", "You lived at {0} once. Only you feel it."), ShownText(B.Name));
+			FeltHomeIds.AddUnique(B.Id); // UI-26: the Notebook's "Places you know"
 			break;
 		}
 	}
