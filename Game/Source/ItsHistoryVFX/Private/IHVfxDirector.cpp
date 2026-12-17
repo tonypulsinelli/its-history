@@ -871,7 +871,8 @@ int32 AIHVfxDirector::UpdateWet(const FMoment& M, double Time, bool bHide)
 			{
 				double Z = 0.0;
 				if (!GroundZ(P.x, P.y, M.Camera.Z, Z)) continue;
-				const FVector At(P.x, P.y, Z + P.z);
+				// +6 cm: roads and pavements have no collision and sit a few cm above the traced ground.
+				const FVector At(P.x, P.y, Z + 6.0 + P.z);
 				// Ripples lie flat on the water; splashes and snow puffs face the camera.
 				const FRotator Face = K == int32(ihv::Impact::Ripple)
 					? FRotator::ZeroRotator
